@@ -58,7 +58,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     }
   }
   function restore() {
-    canvas.clear(doc.background);
+    canvas.clear();
     for (const entry of done) paint(entry.stroke);
   }
   function apply(raw: DrawingOperation, emit: boolean, alreadyPainted = false): DrawingResult {
@@ -72,10 +72,15 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     const open = tail && !tail.stroke.last ? tail : undefined;
     if (op.kind === "stroke") {
       const s = op.payload;
-      if (s.layerId !== layer?.id || s.tool !== "pen") return invalid;
+      if (s.layerId !== layer?.id) return invalid;
       if (open) {
         const first = open.stroke;
-        if (s.strokeId !== first.strokeId || s.color !== first.color || s.sizePx !== first.sizePx)
+        if (
+          s.strokeId !== first.strokeId ||
+          s.tool !== first.tool ||
+          s.color !== first.color ||
+          s.sizePx !== first.sizePx
+        )
           return invalid;
         if (!alreadyPainted) paint(s, first.points.at(-1));
         first.points.push(...s.points);
@@ -129,7 +134,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       if (
         drag ||
         done.at(-1)?.stroke.last === false ||
-        tool.tool !== "pen" ||
+        (tool.tool !== "pen" && tool.tool !== "brush" && tool.tool !== "eraser") ||
         tool.layerId !== layer.id ||
         !/^#[0-9a-f]{8}$/i.test(tool.color) ||
         !Number.isInteger(tool.sizePx) ||
@@ -137,7 +142,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         tool.sizePx > 100
       )
         return invalid;
-      style = { tool: "pen", color: tool.color, layerId: tool.layerId, sizePx: tool.sizePx };
+      style = { tool: tool.tool, color: tool.color, layerId: tool.layerId, sizePx: tool.sizePx };
       return ok;
     },
     input({ kind, pointerId, point }) {
