@@ -1,5 +1,11 @@
 # Ändringshistorik
 
+## Fas 1 · Pensel, suddgummi och lokal ritjournal
+
+* Ritmotorn ritar mjuk pensel och suddar i ritlagret. Historiken kan spela upp alla tre verktyg och återställa samma pixeldata.
+* Journalen lagrar kompletta drag och historikändringar i IndexedDB. Den kontrollerar format, kontrollsumma och revisioner. Äldre eller avvikande historik avvisas innan en befintlig sparning skrivs över.
+* Webbens lokala ritprov finns på svenska och engelska. Det använder den gemensamma ritmotorn för färg, bredd och historik.
+
 ## Fas 1 · Penna i webbläsaren
 
 * Ritmotorns Canvas-koppling hanterar mus, pekinmatning och avbrutna drag. Vid omskalning behåller dokumentet sin upplösning. Edge-provet körs med `pnpm --filter @jackbox/drawing-engine test:browser`.
