@@ -83,7 +83,14 @@ async function encodeChecked(checked: ReturnType<typeof validate>) {
   return bytes;
 }
 
-export async function restorePenJournal(bytes: Uint8Array, expected: DrawingId) {
+export type RestoredJournal = {
+  initial: DrawingDocument;
+  operations: DrawingOperation[];
+  discarded: number;
+  engine: ReturnType<typeof createPenDocument>;
+};
+
+export async function restorePenJournal(bytes: Uint8Array, expected: DrawingId): Promise<RestoredJournal> {
   if (!(bytes instanceof Uint8Array) || bytes.length <= 32 || bytes.length > MAX_BYTES + 32)
     throw Error("invalidLength");
   const body = bytes.slice(32);
@@ -167,7 +174,7 @@ export async function savePenJournal(
   await transact(id, { revision, bytes }, snapshot);
   return { revision, discarded: snapshot.discarded };
 }
-export async function loadPenJournal(scope: string, drawingId: DrawingId) {
+export async function loadPenJournal(scope: string, drawingId: DrawingId): Promise<RestoredJournal | null> {
   const record = await transact(key(scope, drawingId));
   if (record === undefined) return null;
   const result = await restorePenJournal(record.bytes, drawingId);
