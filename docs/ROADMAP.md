@@ -2,6 +2,8 @@
 
 **2026-12-13 · Robert godkände fas 0.** [Beslut och avgränsningar](PHASE_0.md). Grupp 1 utgår från bascommitten på main. Prioritera drawing-engine och dess första lokala prov före integration av övriga grenar.
 
+**Fas 1 pågår** från `fc841b4`. Grupp 1 börjar med lokalt penndrag, historik och pixelkontroll i ritmotorn. Webb provar gästingång och språk, multiplayer provar lobbyregler och auth-profiles provar sessioner med testdubblar. Auth-profiles samordnar kommande databasschema med arkitekten. Servern tillhör game-engine i grupp 2. Ingen migration eller anslutning till externa tjänster ingår i första steget.
+
 Varje fas ska avslutas med fungerande, verifierbart resultat och git-commit; gå inte vidare genom att markera otestad funktion klar. Samordna kontrakt först. Profiler och åskådare ingår i första spelbara produktleveransen även om motorprototypen byggs innan backend. Alla 16 grundverktyg, båda editorlägena, lager, filter och spellägen ska finnas i produktmålet; etappindela föreslagna extra verktyg, aldrig tyst bortprioritera.
 
 | Fas | Huvudmål | Startvillkor | Leveransgrind |

@@ -11,10 +11,14 @@ Kör i projektroten med versionerna i [ADR 0001](decisions/0001-local-toolchain.
 | `pnpm test` | Node-testfiler i `shared/types/tests` inklusive exempelmotiv, testklocka, transport och stafettens ring. |
 | `pnpm build` | Kompilerar kontrakt, deklarationer och Canvas-provet. Läser alla tre byggda paketingångar. |
 | `pnpm test:performance` | Beräknar rådata och trafik för givna antaganden. |
-| `pnpm check` | Samtliga fem steg ovan, i ordning. Körs även i den förberedda CI-filen. |
+| `pnpm check` | Samtliga fem steg ovan, sedan varje ansluten moduls `check:module`. Körs även i den förberedda CI-filen. |
 | `pnpm test:canvas` | Efter bygge, isolerat pixelprov i lokalt installerad Edge på Windows eller Chrome på andra system. Se [mätprotokoll](decisions/0002-drawing.md). |
 
 ID i testnamn visar koppling till scenarierna nedan. Ett prov av ett schema eller en testdubbel uppfyller bara en del av ett sådant scenario. [Granskningsunderlaget](PHASE_0.md) anger vad som körts. Kommande moduler behöver egna tester, Playwright med oberoende klienter, `test:e2e` när det finns ett flöde och isolerad testdatabas. Använd styrd klocka för deadlines. Rapportera miljö och faktiska kommandon.
+
+## Grupp 1
+
+Varje leverans ansluter sitt lokala prov via paketets `check:module`. Roten bygger de gemensamma kontrakten först. Kör `pnpm -r --if-present run check:module` för enbart anslutna moduler efter bygget. Kontrollera i utskriften att rätt paket verkligen kördes. Tomma startpaket saknar skript. Webbläsarprov med lokal installation körs separat. Vid granskning av ritmotorn krävs ett pixelprov av den nya motorn. Det tidigare Canvas-provet mäter bara tekniken.
 
 ## Definition of Done
 Krav kopplat till test-ID eller dokumenterat manuellt test. Funktionell test täcker både fel och lyckad väg, lint/typecheck/build gröna för relevanta paket, tvåspråkig text, tillgänglighet, inga direkta behörighetsbypass. Nytt kontrakt har schema och fixtures. Dokumentera failed/skipped tests. Samordnare kräver granskning och test efter merge, inte bara agentens rapport.
