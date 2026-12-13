@@ -105,3 +105,87 @@ test("D01 D03 L01 drawing, undo/redo and language switch preserve pen and canvas
   assert.equal(await page.locator("html").getAttribute("lang"), "en");
   assert.deepEqual(errors, []);
 });
+
+test("D08 D03 restore multiple tools and history, preserve canvas when storage fails", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => {
+    server.close();
+  });
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1024, height: 850 } });
+  page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const canvas = page.locator("canvas");
+  const state = (name: string) => page.locator(`#notice[data-state="${name}"]`).waitFor();
+  async function image() {
+    await page.evaluate(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    return canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  }
+  await page.goto(new URL("/draw/sv", url).href);
+  await state("notice");
+  const blank = await image();
+  await canvas.click();
+  await state("saved");
+  const pen = await image();
+  assert.ok(pen !== blank);
+  await page.locator("#tool").selectOption("brush");
+  await canvas.click({ position: { x: 50, y: 50 } });
+  await state("saved");
+  const both = await image();
+  assert.ok(pen !== both);
+  await page.locator("#tool").selectOption("eraser");
+  await page.getByRole("slider").press("End");
+  await canvas.click();
+  await state("saved");
+  const erased = await image();
+  assert.ok(erased !== both && erased !== blank);
+  await page.locator("#undo").click();
+  await state("saved");
+  assert.ok((await image()) === both);
+  await page.reload();
+  await state("restored");
+  assert.ok((await image()) === both);
+  await page.locator("#redo").click();
+  await state("saved");
+  assert.ok((await image()) === erased);
+  await page.goto(new URL("/draw/en", url).href);
+  await state("restored");
+  assert.ok((await image()) === erased);
+  await page.evaluate(() => {
+    const transact = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...args) {
+      if (args[1] === "readwrite") throw new DOMException("Test quota", "QuotaExceededError");
+      return transact.apply(this, args);
+    };
+  });
+  await canvas.click();
+  await state("saveError");
+  assert.ok((await page.locator("#notice").innerText()).includes("Could not save"));
+  assert.ok((await image()) !== erased);
+  await page.locator("#language").click();
+  assert.ok((await page.locator("#notice").innerText()).includes("kunde inte sparas"));
+  await page.locator("#undo").click();
+  assert.ok((await image()) === erased);
+  await page.reload();
+  await state("restored");
+  assert.ok((await image()) === erased);
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = () => {
+      throw new DOMException("Test denied", "SecurityError");
+    };
+  });
+  await page.reload();
+  await state("loadError");
+  await canvas.click();
+  assert.ok((await image()) !== blank);
+  await state("loadError");
+  assert.deepEqual(errors, []);
+});

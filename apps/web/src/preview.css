@@ -244,7 +244,7 @@ canvas {
   align-items: center;
   gap: 0.5rem;
 }
-.tools label:nth-child(2) {
+.tools label:nth-child(3) {
   flex: 1 1 14rem;
 }
 .tools input[type="color"] {
@@ -279,4 +279,18 @@ canvas {
   .tools {
     gap: 0.6rem;
   }
+}
+.tools select {
+  font: inherit;
+  color: inherit;
+  background: #121322;
+  border: 2px solid #666582;
+  min-height: 46px;
+  padding: 0 0.6rem;
+  border-radius: 0.85rem;
+}
+#notice[data-state="saveError"],
+#notice[data-state="loadError"] {
+  color: #ffb5b5;
+  font-weight: bold;
 }
