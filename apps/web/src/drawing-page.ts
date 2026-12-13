@@ -10,6 +10,7 @@ const modules = new Map([
   ["/playground.js", new URL("./playground.js", import.meta.url)],
   ["/modules/localization/index.js", new URL("../../../modules/localization/index.js", import.meta.url)],
   ["/engine/index.js", new URL(engine)],
+  ["/engine/storage/journal.js", new URL(import.meta.resolve("@jackbox/drawing-engine/journal"))],
   ["/engine/input/canvas.js", new URL("input/canvas.js", engine)],
   ["/engine/raster.js", new URL("raster.js", engine)],
   ["/types/drawing.js", new URL(types)],
@@ -28,7 +29,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string) {
   return `<!doctype html><html lang="${locale}"><head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>${t.title}</title><style nonce="${nonce}">${styles}</style>
- <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-engine":"/engine/index.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
+ <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
  <script type="module" src="/playground.js"></script>
  </head><body>
  <main class="studio">
@@ -39,12 +40,18 @@ export function drawingPage(locale: Locale, styles: string, nonce: string) {
  <section id="workspace" hidden>
  <div class="paper"><canvas aria-label="${t.surface}" width="1920" height="1080"></canvas></div>
  <div class="tools">
+<label><span id="toolLabel">${t.tool}</span>
+<select id="tool">
+<option id="pen" value="pen">${t.pen}</option>
+<option id="brush" value="brush">${t.brush}</option>
+<option id="eraser" value="eraser">${t.eraser}</option>
+</select></label>
  <label><span id="colorLabel">${t.color}</span> <input type="color" id="color" value="#30204b"></label>
  <label><span id="sizeLabel">${t.width}</span> <input id="size" type="range" min="1" max="100" value="16"><output for="size">16</output></label>
  <button id="undo" disabled>${t.undo}</button>
  <button id="redo" disabled>${t.redo}</button>
  </div>
- <p id="notice">${t.notice}</p>
+ <p id="notice" role="status">${t.notice}</p>
  </section></main>
  </body></html>`;
 }

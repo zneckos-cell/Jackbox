@@ -1,5 +1,6 @@
 import { createPenDocument, bindPenCanvas } from "@jackbox/drawing-engine";
-import { DrawingId, LayerId } from "@jackbox/types/drawing";
+import { loadPenJournal, savePenJournal } from "@jackbox/drawing-engine/journal";
+import { DrawingId, LayerId, type DrawingOperation, type DrawingDocument } from "@jackbox/types/drawing";
 import type { Locale } from "@jackbox/types";
 import { drawingMessages } from "../../../modules/localization/index.ts";
 
@@ -17,9 +18,17 @@ const output = element<HTMLOutputElement>("output");
 const undo = element<HTMLButtonElement>("#undo");
 const redo = element<HTMLButtonElement>("#redo");
 const language = element<HTMLButtonElement>("#language");
-function newDocument() {
-  return createPenDocument({
-    drawingId: DrawingId.parse(crypto.randomUUID()),
+// One local scratchpad per browser origin. Never share keys with a game room.
+const scope = "web-playground";
+const drawingId = DrawingId.parse("e990b8a8-88e6-40a0-81d0-c11a4d214123");
+type Draft = {
+  initial: DrawingDocument;
+  engine: ReturnType<typeof createPenDocument>;
+  operations: DrawingOperation[];
+};
+function newDocument(): Draft {
+  const initial: DrawingDocument = {
+    drawingId,
     width: 1920,
     height: 1080,
     formatVersion: 1,
@@ -37,9 +46,60 @@ function newDocument() {
       },
     ],
     committedFilters: [],
-  });
+  };
+  return { initial, engine: createPenDocument(initial), operations: [] };
 }
-function mount(engine: ReturnType<typeof createPenDocument>, applied = 0, reverted = 0) {
+
+function mount({ initial, engine, operations }: Draft, canSave: boolean) {
+  const tool = element<HTMLSelectElement>("#tool");
+  const notice = element("#notice");
+  type Status = "notice" | "restored" | "saving" | "saved" | "saveError" | "loadError";
+  let currentStatus: Status = "notice";
+  function status(value: Status) {
+    currentStatus = value;
+    notice.dataset.state = value;
+    notice.textContent = drawingMessages[locale][value];
+  }
+  status(canSave ? (operations.length ? "restored" : "notice") : "loadError");
+  let running = false;
+  let dirty = false;
+  async function save() {
+    dirty = false;
+    try {
+      const result = await savePenJournal(scope, initial, operations);
+      if (!dirty && result.revision === operations.length && !result.discarded) status("saved");
+    } catch {
+      status("saveError");
+    } finally {
+      running = false;
+      if (dirty) queueSave();
+    }
+  }
+  function queueSave() {
+    if (!canSave) return;
+    status("saving");
+    dirty = true;
+    if (running) return;
+    running = true;
+    window.setTimeout(save, 0);
+  }
+  let applied = 0,
+    reverted = 0;
+  function track(op: DrawingOperation) {
+    if (op.kind === "stroke" && op.payload.last) {
+      applied++;
+      reverted = 0;
+    }
+    if (op.kind === "undo") {
+      applied--;
+      reverted++;
+    }
+    if (op.kind === "redo") {
+      applied++;
+      reverted--;
+    }
+  }
+  for (const op of operations) track(op);
   const layer = engine.getDocumentMeta().orderedLayers[0];
   if (!layer) throw Error("missingLayer");
   const layerId = layer.id;
@@ -66,14 +126,19 @@ function mount(engine: ReturnType<typeof createPenDocument>, applied = 0, revert
     redo.textContent = t.redo;
     element("#colorLabel").textContent = t.color;
     element("#sizeLabel").textContent = t.width;
-    element("#notice").textContent = t.notice;
+    element("#toolLabel").textContent = t.tool;
+    for (const key of ["pen", "brush", "eraser"] as const) element(`#${key}`).textContent = t[key];
+    notice.textContent = t[currentStatus];
     canvas.setAttribute("aria-label", t.surface);
   };
 
   function updatePen() {
     output.value = size.value;
-    engine.setTool({ tool: "pen", layerId, color: `${color.value}ff`, sizePx: size.valueAsNumber });
+    const selected = tool.value === "brush" || tool.value === "eraser" ? tool.value : "pen";
+    color.disabled = selected === "eraser";
+    engine.setTool({ tool: selected, layerId, color: `${color.value}ff`, sizePx: size.valueAsNumber });
   }
+  tool.onchange = updatePen;
   color.oninput = updatePen;
   size.oninput = updatePen;
   updatePen();
@@ -82,18 +147,10 @@ function mount(engine: ReturnType<typeof createPenDocument>, applied = 0, revert
     canvas.addEventListener(event, updatePen);
 
   engine.onCommittedOperation((op) => {
-    if (op.kind === "stroke" && op.payload.last) {
-      applied++;
-      reverted = 0;
-    }
-    if (op.kind === "undo") {
-      applied--;
-      reverted++;
-    }
-    if (op.kind === "redo") {
-      applied++;
-      reverted--;
-    }
+    operations.push(op);
+    if (op.kind === "stroke" && !op.payload.last) return;
+    track(op);
+    queueSave();
     undo.disabled = applied === 0;
     redo.disabled = reverted === 0;
   });
@@ -104,7 +161,13 @@ function mount(engine: ReturnType<typeof createPenDocument>, applied = 0, revert
     if (engine.redo().ok) view.refresh();
   };
   window.addEventListener("keydown", (event) => {
-    if (event.target instanceof HTMLInputElement || event.altKey || !(event.ctrlKey || event.metaKey)) return;
+    if (
+      event.target instanceof HTMLInputElement ||
+      event.target instanceof HTMLSelectElement ||
+      event.altKey ||
+      !(event.ctrlKey || event.metaKey)
+    )
+      return;
     const key = event.key.toLowerCase();
     if (key !== "z" && key !== "y") return;
     event.preventDefault();
@@ -114,4 +177,12 @@ function mount(engine: ReturnType<typeof createPenDocument>, applied = 0, revert
     if (!e.persisted) view.dispose();
   });
 }
-mount(newDocument());
+let draft: Draft | null = null;
+let canSave = true;
+try {
+  draft = await loadPenJournal(scope, drawingId);
+} catch {
+  // Protect unreadable data. Let the user keep drawing in memory.
+  canSave = false;
+}
+mount(draft ?? newDocument(), canSave);
