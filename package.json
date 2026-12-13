@@ -1,0 +1,24 @@
+{
+  "name": "jackbox-workspace",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Private game platform workspace",
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "engines": { "node": ">=24.24.0 <25 || >=26.13.1 <27" },
+  "scripts": {
+    "lint": "biome lint --error-on-warnings .github/workflows/phase-zero.yml package.json biome.json tsconfig.json shared/types/package.json shared/types/tsconfig.build.json shared/types/src shared/types/tests scripts/phase-zero",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"shared/types/tests/*.test.ts\"",
+    "build": "tsc -p shared/types/tsconfig.build.json && tsc -p scripts/phase-zero/tsconfig.json && node shared/types/tests/exports.mjs",
+    "test:performance": "node scripts/phase-zero/renderer-budget.ts",
+    "test:canvas": "node scripts/phase-zero/run-canvas.ts",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:performance"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "26.6.12",
+    "playwright-core": "1.62.1",
+    "typescript": "6.0.3"
+  }
+}

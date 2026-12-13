@@ -1,0 +1,71 @@
+# Testning och acceptanskriterier
+
+## Lokalt prov i fas 0
+
+Kör i projektroten med versionerna i [ADR 0001](decisions/0001-local-toolchain.md). Ingen .env, tjänst, testdatabas eller nyckel krävs. `pnpm install --frozen-lockfile --ignore-scripts` installerar beroenden. Med redan fyllt paketlager kan `--offline` läggas till.
+
+| Kommando | Kontroll |
+| --- | --- |
+| `pnpm lint` | Biome på kontrakt, tester och provskript. Även varning ger fel. |
+| `pnpm typecheck` | Strikt TypeScript för samma TS-källor. |
+| `pnpm test` | Node-testfiler i `shared/types/tests` inklusive exempelmotiv, testklocka, transport och stafettens ring. |
+| `pnpm build` | Kompilerar kontrakt, deklarationer och Canvas-provet. Läser alla tre byggda paketingångar. |
+| `pnpm test:performance` | Beräknar rådata och trafik för givna antaganden. |
+| `pnpm check` | Samtliga fem steg ovan, i ordning. Körs även i den förberedda CI-filen. |
+| `pnpm test:canvas` | Efter bygge, isolerat pixelprov i lokalt installerad Edge på Windows eller Chrome på andra system. Se [mätprotokoll](decisions/0002-drawing.md). |
+
+ID i testnamn visar koppling till scenarierna nedan. Ett prov av ett schema eller en testdubbel uppfyller bara en del av ett sådant scenario. [Granskningsunderlaget](PHASE_0.md) anger vad som körts. Kommande moduler behöver egna tester, Playwright med oberoende klienter, `test:e2e` när det finns ett flöde och isolerad testdatabas. Använd styrd klocka för deadlines. Rapportera miljö och faktiska kommandon.
+
+## Definition of Done
+Krav kopplat till test-ID eller dokumenterat manuellt test. Funktionell test täcker både fel och lyckad väg, lint/typecheck/build gröna för relevanta paket, tvåspråkig text, tillgänglighet, inga direkta behörighetsbypass. Nytt kontrakt har schema och fixtures. Dokumentera failed/skipped tests. Samordnare kräver granskning och test efter merge, inte bara agentens rapport.
+
+| ID | Scenario | Pass |
+| --- | --- | --- |
+| R01 | Skapa rum, gå med via kod och Discordkopierad länk i annan browser | Samma rum, unika nick, inget konto krävs |
+| R02 | Tryck Start utan allas Ready/bekräftelse; lägg till spectator | Ingen för tidig start; spectator väntar ej |
+| R03 | Någon byter roll/regler innan sista start | Startbekräftelser återställs; race med start atomärt |
+| R04 | Vanlig spelare ändrar regler/poäng via direkt API | Nekas på server |
+| R05 | Host lämnar/reconnect; rum låst/kick | Legitima reconnect, en host, kickad ej åter i skyddad kanal |
+| R06 | Omladdning eller kort nätavbrott | Samma PlayerId, tidigare state, inga dubletter |
+| A01 | Gäst skapar rum, ritläge, host, export | Samma kärnfunktioner som konto |
+| A02 | Registrering, verifiering, resetpassword | Token verifieras; lösenord aldrig exponeras eller sparas i appkod |
+| A03 | Kom ihåg på egen maskin / utan kryss | Avsedd sessionpersistens, utloggning, rensad data, utgånget token hanteras |
+| A04 | Privata profiler, full RLS test matris | Enbart ägaren säkra data, e-post aldrig i room response |
+| A05 | Gästuppgradering, dubbelförsök och annan gästs token | Data länkas endast till rätt identity, inga dubbletter |
+| D01 | 16 grundverktyg på mus och touch | Verifierade pixlar/funktioner enligt DRAWING_ENGINE; ingen oavsiktlig scroll |
+| D02 | Zoom, pan, hög-DPI och mobilrotation | Samma dokumentkoordinater och exporterade proportioner |
+| D03 | 100 historikoperationer inklusive fill, text, filter, lager, clear | Ångra/redo återställer korrekt eller dokumenterad minnespolicy vid stress |
+| D04 | Skapa/dölj/lås/reorder/opacity/sammanfoga lager | Rätt komposit, skyddade lager kan inte manipuleras, undo fungerar |
+| D05 | Varje filter preview/commit på lager/hela bilden | Rätt effekt i fysiska pixlar; avbryt bevarar original |
+| D06 | Byta editorläge mitt i drag mellan färdiga operationer | Inget tappat dokument eller tid, aktiva lager säkert |
+| D07 | Lokal studio, spara/öppna redigerbart, PNG | Lager bevaras, final sammansättning korrekt, nätverk onödigt |
+| D08 | Refresh, offline, crash under ritning | Rimlig senaste checkpoint och journal återställs; kvotfel tydligt |
+| D09 | Försök importera extern PNG/SVG/clipboard under match | Nekas; endast intern bilddel där tillåtet |
+| S01 | Åskådare byter mellan två ritare under ritning | Rätt snapshot, löpande drag, ingen gammal subscriptionsläcka |
+| S02 | Lag, drop/duplicate/reorder ops, reconnect, olika zoom | Gap repaired, revisions/komposit matchar, ingen duplicate change |
+| S03 | Aktiv försöker prenumerera på annans op/snapshot via network | Nekas även om ID är känt; host följer rollbegränsning |
+| S04 | Åskådare skriver op, röst, redigerar slutbild | Write nekas, frivillig röst bara där tillåtet, bild frozen |
+| S05 | Växla active→spectator→active samma runda | Server vägrar skriva; kan begära aktiv nästa tillåtna fas |
+| G01 | 5 spelare, 5 rundor | Alla får välja en gång; 25 giltiga finalbilder när alla deltar |
+| G02 | Tre förslag + egen, timeout, kategorier, reroll | Inga använda motiv; locale rätt; giltigt serverfallback |
+| G03 | Tidsgräns även när inga klienter är online | Servertransition, ingen sen manipulation, återhämtning |
+| G04 | Paus/resume, dubbel transition och tidigt Klar | Korrekt kvarvarande tid; exakt en overgang; fryst final |
+| G05 | Anonym röstning, egen bild, out-of-range och dubbelröst | Behörighetskontroll, ett giltigt betyg 1..10 |
+| G06 | Reveal, två olika reaktioner, toggle, två samtidiga requests | Distinkta counts, ingen självreaktion, fryser på Next |
+| G07 | Åskådare/inaktiv avstår röst | Blockerar ej (host kan stänga); antal röstade transparent |
+| G08 | Beräknad ranking, tie, noll röster, sena deltagare | Förväntat enligt godkänd regel, ingen felaktig avrundning |
+| G09 | Kategoripriser, tie, noll kategori | Samma bild kan vinna mer, delad pris, noll hoppas över |
+| G10 | Galleri, sortering, ZIP/PNG, rematch | Rätt 25 bilder och metadata, behörig export, ny session samma rum |
+| T01 | Gemensam stafett N=2/5/12 | Varje deltagare beskriver/ritar en gång, endast tillåten skriver |
+| T02 | Parallell stafett N=2/3/5/12 | En unik tilldelning/person/fas, N slutbilder, N steg, ingen korsläsning |
+| T03 | Lås tidigare lager, kaosläge och skip | Skydd gäller server, bevarade snapshots även när tomt steg |
+| T04 | Visa steg och instruktioner, slutbilder och GIF om scope | Rätt före/efter ordning och attribution, robust byte av bild |
+| L01 | sv/en från start till röstning och stafett | Alla keys och fallback korrekt; hostens motivlocale separat |
+| L02 | Tangentbord, skärmläsare, reduced motion, touch, ljud av | Tydlig fokus, kontrast, inga färg-only status eller tvingade ljudeffekter |
+| SEC01 | Direkt API, annan roomId, känd drawingId, utgången session | Deny by default, inga metadata/signedURL-läckor |
+| SEC02 | Stora/malformade ops, nick/prompt markup, race, retry | Validerat, begränsat, ingen exekverad text, inga dubletter |
+| SEC03 | Kontrollera byggda bundles, Git, loggar | Inga service secrets, e-post eller privata tokens |
+| SEC04 | Rensningsjobb / kontoexport / radering | Endast behörig, ingen borttagning av andra deltagares data |
+
+## Prestanda och reproducerbarhet
+Referensenheter: en vanlig Windows-dator och Androidtelefon representativ för äldre enheter; extra desktop/mobilbrowser där möjligt. Mät 1920×1080, 1/5/20 lager, text, fyllning, filter, 100 undo, 3 min kontinuerligt drag. Lokala mål 60 FPS och omedelbart penndrag; mät frame time p50/p95 och minne, ingen oändlig tillväxt. Live 2/5/12 ritare och åskådare, målvärde <500 ms över bra nät (median/p95 rapporteras), med realistisk bandbredd och stress. Utforska nätlatens, 1–5 % packet loss/transport disruptions, offline en kort stund; slutrevision matchar. Mät snapshot/ops-bytes och lagring per session för kostnadsestimat. Dokumentera faktisk maskin/browser, konfig och mätresultat. Om mål ej nås, besluta optimering eller informerad scope/limitjustering med Robert, inte låtsas benchmark godkänt.

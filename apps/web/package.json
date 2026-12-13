@@ -1,0 +1,10 @@
+{
+  "name": "@jackbox/web",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Scaffold placeholder, no runtime implementation yet.",
+  "dependencies": {
+    "@jackbox/types": "workspace:*"
+  }
+}

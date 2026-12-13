@@ -1,0 +1,14 @@
+[
+  {"id":"cat-chair","sv":"En katt på en stol","en":"A cat on a chair","categories":["easy","kids"],"adult":false},
+  {"id":"dinosaur-dentist","sv":"En dinosaurie hos tandläkaren","en":"A dinosaur at the dentist","categories":["absurd","kids"],"adult":false},
+  {"id":"flying-cow","sv":"En flygande ko","en":"A flying cow","categories":["easy","kids"],"adult":false},
+  {"id":"penguin-angry","sv":"En arg pingvin","en":"An angry penguin","categories":["easy","kids"],"adult":false},
+  {"id":"horse-gym","sv":"En häst på gymmet","en":"A horse at the gym","categories":["absurd","kids"],"adult":false},
+  {"id":"moon-cat","sv":"En katt på månen","en":"A cat on the moon","categories":["fantasy","kids"],"adult":false},
+  {"id":"dragon-toothache","sv":"En drake med tandvärk","en":"A dragon with a toothache","categories":["fantasy","kids"],"adult":false},
+  {"id":"viking-vacation","sv":"En viking på semester","en":"A Viking on vacation","categories":["situations","kids"],"adult":false},
+  {"id":"penguin-interview","sv":"En pingvin på arbetsintervju","en":"A penguin at a job interview","categories":["absurd","kids"],"adult":false},
+  {"id":"wizard-tipsy","sv":"En berusad trollkarl","en":"A tipsy wizard","categories":["adult"],"adult":true},
+  {"id":"space-cheese","sv":"En astronaut som försvarar sig med en ost","en":"An astronaut defending themselves with cheese","categories":["absurd","kids"],"adult":false},
+  {"id":"robot-cook","sv":"En robot som bakar pannkakor","en":"A robot making pancakes","categories":["situations","kids"],"adult":false}
+]

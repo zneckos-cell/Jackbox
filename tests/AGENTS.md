@@ -1,0 +1,2 @@
+# Testagent
+Ägare: testing. Läs docs/TESTING.md, ROADMAP.md, CONTRACTS.md och modulkrav. Fokus integrations-, e2e-, säkerhets- och prestandatester. Använd separata browser contexts för multiplayer, inte samma lokala inloggningssession. Skapa testfixtures och isolerad testdata. Dokumentera riktiga testkommandon, miljö och utfall. Rapportera buggar till respektive ägare, ändra inte produktionsmoduler direkt utan samordning.

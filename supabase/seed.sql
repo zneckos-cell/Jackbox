@@ -1,0 +1,3 @@
+-- Deliberately no SQL statements yet: the schema and RLS are not approved.
+-- See docs/DATABASE.md and docs/prompts-seed.example.json.
+-- Phase 0/1 data owner will generate validated seed migrations.

@@ -1,0 +1,7 @@
+{
+  "name": "@jackbox/server",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Scaffold placeholder, no runtime implementation yet."
+}

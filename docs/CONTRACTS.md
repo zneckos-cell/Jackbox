@@ -1,0 +1,62 @@
+# Samarbetskontrakt · 0.1.0 godkänt av Robert för fas 0
+
+Samordnaren äger [källan](../shared/types/src/index.ts). **BESLUTAT 2026-12-13** gäller version 0.1.0 med, `schemaVersion = 1` och `formatVersion = 1`. Inga äldre lagrade data behöver migreras. Före varje inkompatibel ändring krävs ny version, migreringsanteckning, fixtures och samordning. Okända versioner avvisas. Paketet är privat. Inget har skickats till ett paketregister.
+
+## Kodens omfattning i denna version
+
+| Import | Gräns |
+| --- | --- |
+| `@jackbox/types/drawing` | ID, dokument, lager, preview, operationer, snapshot, fryst referens, läsare och skrivbar motor. Enda ingången för ritmotorn. |
+| `@jackbox/types` | Även identitet, profiler, rum, inställningar, kommandon, kvitton, spelvyer, händelser, plugin, transport, poäng, språk och behörigheter. |
+| `@jackbox/types/testing` | `roomFixture()`, `FakeClock` och `mockDrawingServer`. Endast lokala testdata. |
+
+Använd `parseCommand` och `parseOperation` för UTF-8-bytes. Sätt även gränser i transporten innan hela kroppen tas emot. Övriga schemas har `parse` och `safeParse`. Testgränserna är 16 KiB per kommando, 64 KiB per operation, 16 operationer per testbatch, 64 punkter per preview, 512 per beständig del och 64 MiB per snapshot. Verifiera längd, hash och avkodad resursåtgång separat. Antal och storlekar är förslag.
+
+* `createRoom` och `join` har ännu inget internt roomId. Servern skapar eller slår upp rummet. Övriga kommandon anger roomId. Lobbyadministration använder `expectedLobbyRevision` och spelfaser `sessionId` samt `expectedPhaseRevision`. Rollbyte mitt i spel kräver dessutom kontroll av aktuell fas och låst uppställning på servern. `ViewerContext` är internt. Ge aldrig klienten hela detta objekt.
+* `GameView.phase.phaseKey` styr vilka data som får finnas. `clock` skiljer aktiv deadline från paus, null betyder ingen tidsgräns. `GameEvent` förmedlar enbart mottagarens aktuella vy eller sanerade rumsvy. Nytt visnings-ID vid anonym röstning enligt [ADR 0003](decisions/0003-server.md). `Score` bevarar summa och antal. Noll röster är obedömt.
+* `orderedLayers` anger ordningen utan ett extra index. `PreviewSegment` är tillfälligt. `stroke` omfattar penna, pensel och sudd. `CommittedOperation` tillför resultatets revision. Kontroll av existerande lager, lås, uppdragsägare och återspelning hör till motorn och servern. Se [ADR 0002](decisions/0002-drawing.md).
+* Testtransporten har en enda fas och ett dokument i minnet. Den återger en given snapshot och efterföljande journal. Varken databas, nätverk, riktig autentisering, fristående tidsjobb, rasterkodning eller pixelvalidering ingår. Slutresultat, prisutdelning, galleri och stafettpresentation har fasnamn men behöver egna datavyer och kommandon före respektive integration. Använd inga konkurrerande lokala protokoll.
+
+Följande avsnitt beskriver målbilden. Vid skillnader i namn anger tabellen och kodens exporter ovan vad som faktiskt kan användas i provet.
+
+## Identiteter och förtroende
+opaque RoomId, SessionId, PlayerId, AccountId, DrawingId, RoundId, ChainId, LayerId, OperationId, CommandId. Skilj publik rumskod från RoomId och spelarmedlemskapstoken. Guest vs account session binds av server till stabilt PlayerId per rum. Ogenomskinliga ID:n skapar inte behörighet av sig själva.
+* PlayerSummary { playerId, nickname, role: active|spectator, isHost, connected, ready, startConfirmed }
+* ViewerContext på server: subject identity, room membership, role, assignedDrawingIds, permissions. Klientens playerId/hostflagga är inte bevis.
+* Settings: gameKey, locale, promptLocale, durationMs, roundsPolicy, categories, childFriendly, customPromptEnabled, earlyFinish, spectatorsEnabled, spectatorsCanVote, spectatorLiveEnabled, allowRoleChange, anonymous, reactionTypes, relaySettings. Validera och frys per session.
+* ServerTimestamp: UTC milliseconds; PhaseKey och monotont phaseRevision. Kontraktet för serverTime och deadline ska användas av alla timer-renderers.
+
+## Gemensamma spelkommandon
+CommandEnvelope { commandId, schemaVersion, roomId, sessionId?, expectedPhaseRevision?, kind, payload }; server hämtar identitet från session. Små typade payloads, inte "ändra godtyckligt state". Exempel command kinds: join/leave, setReady, confirmStart, setSettings, selectPrompt, submitDrawing, vote, toggleReaction, advance, pause, resume, kick, setRole, transferHost, rematch, changeGame. Återanslutning autentiserar existerande medlemskap.
+CommandResult { commandId, ok, latestRevision, errorCode? } med lokaliserbara felkoder. Idempotens per autentiserad aktör och kommandonyckel; upprepade nätverksförsök förändrar inte state två gånger. Event { eventId, schemaVersion, roomId, sessionId?, revision, kind, serverTimeMs, payload } till tillåten vy, och hämta snapshot för recovery.
+
+## RoomSnapshot och GameView
+RoomSnapshot: roomId, code, hostPlayerId, players, lobbyRevision, settings, activeSessionSummary, serverTime. GameView: sessionId, gameKey, phaseKey, phaseRevision, serverTimeMs, deadlineMs?, pausedRemainingMs?, ownPermissions, per-view data.
+Föreslagna faser:
+* Rita & rösta: lobby → promptSelect → draw → voting → reveal → (nästa voting eller roundResults) → nästa promptSelect eller finalResults → awards → gallery → lobby.
+* Ritstafett: lobby → describe → draw → (nästa describe eller relayReveal) → valfri finalVote → awards/gallery → lobby.
+* Paus är overlay state som stoppar deadline och blockerar berörda kommandon, inte omskrivning av alla faser.
+* Snapshot för valperson får tre motiv; andra endast vem väljer och deadline. Under voting anonym klientvy innehåller endast tillåten finalbild, prompt och information om att egen röst inte tillåts. När avslöjande, visa author och sammanställning. Åskådare får tillåten livekanal separat.
+GamePlugin interface, konkretisera i kod: initialState(config, participants, seed), validateCommand(state, actor, command, clock), reduce(authorized command, state), handleDeadline(state, expectedPhaseRevision, clock), projectView(state, viewer). Rena övergångar där möjligt; IO via repositories/adapters och atomära transaktioner. Engine äger generiska transitions, plugin äger spelregler. Definiera testbar FakeClock.
+
+## Ritdokument
+DrawingDocument { drawingId, formatVersion, engineVersion, width, height, background, revision, orderedLayers, committedFilters, ... }
+LayerMeta { id, name, order, visible, opacity, locked, blendMode, ownerContributionId? }; pixel content separat från metadata. JSON + binärt format beslutas efter benchmark, med storleksgräns och validering.
+DrawingOperation { opId, drawingId, formatVersion, baseRevision, resultingRevision? (server/author), kind, payload }; typer som strokeBegin/strokeSegments/strokeEnd, erase, fill, shape, text, layerCreate/remove/duplicate/reorder/rename/visibility/lock/opacity/merge/blend/transform, filterApply/remove, undo/redo, clear, pasteInternalPatch. Särskilj tillfällig streamingstroke och committad undo-enhet. Revision är ordnad per dokument; identitet/ägare hämtas server-side. Alla payloads måste ha bounded dimension/koordinater, antal punkter, färg, opacitet och bytes. Reject okänd version, inga råa HTML-kommandon.
+DrawingSnapshot { drawingId, documentVersion, revision, contentHash, bytesRef, createdAt }; final FrozenDrawingRef { drawingId, revision, finalImageRef, documentRef?, status }. Snapshot bytes kan vara komprimerad raster/lagerbundle. Ordning och hashsemantik ska definieras (t.ex. kontrollsumma för serialiserad snapshot, ej cross-browser pixelhash utan test).
+DrawingEngine API (utkast):
+* createDocument(options), loadDocument(snapshot), getDocumentMeta()
+* setTool(options), input(pointer event), applyOperation(op)
+* undo/redo, exportPNG(), exportProject(), createSnapshot(), onCommittedOperation(listener), onPreviewSegment(listener)
+* setViewport, resizeViewport, render(target); lokal viewport är inte ritoperation.
+Engine returnerar felkoder samt publika event; ingen IO till multiplayer, ingen direkt publik DOM-komponent. Testa rendering genom Canvas-adapter eller realistisk browser. Tillgång till write/read-only separeras.
+
+## DrawingSync
+DrawingTransport: appendAuthenticatedOps(batch), subscribeAuthorizedDrawing(drawingId, afterRevision), fetchSnapshotAndCursor(drawingId), submitFinal(expectedRevision). Klient upprätthåller outbox lokalt, retry med dedupe, server tilldelar verifierad ordning/validerar deadline, upptäcker gaps; hämtar snapshot och replay från cursor. Varken andra aktiva eller åskådare kan modifiera ritningen. Authoritative final snapshot fryst vid handoff/deadline; snapshots från framtida revision nekas. Åskådare får aldrig sändningsrätt; kunskap om drawingId räcker ej. Renderer i readonly behöver kunna visa rasterpatchar och händelser. API för att byta åskådad ritare avregistrerar tidigare prenumeration och hanterar race med gammal response.
+
+## Votes / reactions / awards
+Vote { drawingId, voterPlayerId, rating (int 1..10), confirmedAt }; unik drawing+person. Reaction { drawingId, voterPlayerId, type, active }; unik drawing+person+type. Server räknar/fryser endast enligt behörighet och aktuell fas. Award metadata: awardType, scope=image|player|session, subjectIds[], value, voteCount?; flera subjectIds vid delad utmärkelse. Definiera lexikografiskt stabil presentationsordning, aldrig avrunda som tie-break. Spelspecifika scoringstrategier publiceras via game engine/awards gränssnitt.
+## Localization, auth och profiler
+locale sv|en, stabil key, interpolering med säkert escapad text; promptId + två språkfält. AuthGateway har signIn, signUp, signOut, resetPassword, resumeSession, upgradeGuest, profiles adapter. GuestCredential/token skyddas och roteras där möjligt, aldrig lägg i URL. Profiles har offentligt tillåten nickname/avatar (rumsvy) och privat kontodata, separata views. Config får endast exponerade variabler med explicit allowlist.
+## Leveransfas 0
+Samordnare förankrar namn/schema, events/payloads, state machine, deadline-policy, schemaVersion och databasgräns. Skapa schemas, fixtures och mockad transport så UI/motor/engine kan utvecklas utan riktiga endpoints. Publicera vilka exporter agenter får importera. Bump kontrakt + migreringsanteckning vid varje ändring, meddela alla beroenden före merge.

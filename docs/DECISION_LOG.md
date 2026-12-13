@@ -1,0 +1,39 @@
+# Beslutslogg
+
+2026-12-13 · Robert godkände [fas 0](PHASE_0.md), ADR 0001–0005, kontrakt 0.1.0 och lokal bascommit. D01–D12 står kvar. Mätmål ska verifieras i fas 1 och senare. Drift och publicering kräver separat beslut.
+
+## Beslutade funktioner från samtalet
+| ID | Beslut |
+| --- | --- |
+| D01 | Spelplattform med separata privata rum och rumskod, flera spel. |
+| D02 | Traditionell spelledare/Host, inga omröstningar om regler, dubbla Ready/Start för aktiva. |
+| D03 | Rita & rösta, 3 min rita samma uppgift, betyg 1–10, turordning för motiv; reaktioner efter avslöjande och kategoripriser. |
+| D04 | Alla 16 grundritverktyg; ritapplikationen får mest utvecklingstid. |
+| D05 | Enkelt/avancerat läge, lager och förutbestämda filter. |
+| D06 | Samma ritmotor med lokal respons, lokal återställning och realtid för liveåskådare. |
+| D07 | Åskådarläge, välj vilken aktiva spelares bild man tittar på, möjlighet att delta socialt utan att rita. |
+| D08 | Tre färdiga motiv och ett fjärde fritextalternativ. |
+| D09 | Svenska/engelska från början. |
+| D10 | Frivilliga profiler från första versionen, e-postbaserad lösenordsåterställning och ihågkomst på egen dator. |
+| D11 | Ritstafetten med både gemensam och parallell variant, instruktion på 30 sek, fortsätt på befintlig rityta. |
+| D12 | Monorepo och tydliga moduler; utvecklingsunderlag för flera Codexagenter i separata worktrees. |
+
+## Förslag som bevarats (inte fastslagna som absoluta)
+* Fristående ritstudio, ändra/ladda ner redigerbara teckningar, 1920×1080 canvas i spel, max 20 lager och 100 historiksteg som mål.
+* Samtliga föreslagna ytterligare avancerade verktyg och filter, blandningslägen, panelanpassning, GIF, galleri, ZIP-export.
+* 12 aktiva spelare; 500 tvåspråkiga motiv; 200 tecken i eget motiv; omblandning av motiv; tillåtna kategorier, profiler, personlig statistik/utmärkelser.
+* Föreslagen tech stack React/TS/Vite/pnpm, Canvas 2D/WebGL, Supabase, IndexedDB, Vitest/Playwright, GitHub/Vercel. Verifiera aktuella möjligheter och välj efter prototyp. Fabric.js var tidigare förslag, ej låst.
+* Åskådare får valfritt rösta/reagera; de får inte blockera spelet. Öppen rösttid, host kan stänga. Pauser och omedelbar livevisning med rimlig latens.
+* Stafett med låsta tidigare lager eller redigerbar bild, stegvis avslöjande, ingen enskild vinnare som standard; frivillig slutomröstning i parallellt läge.
+* Barnvänliga standardval; vuxenkategorier är avstängda som default.
+
+## Ursprungliga frågor inför fas 0 (se ADR för aktuella beslut)
+1. Backend som faktiskt kan garantera fasövergångar när ingen klient är aktiv, samt strategi för schemalagda deadlines. Supabase enbart Realtime räcker inte som auktoritativ motor. Utvärdera serverfunktion + en pålitlig worker/scheduler eller persistent backend.
+2. Ritmotorval, minnesbudget, reproducerbarhet för verktyg och synk, snapshotstorlek, lagringskostnad. Native Canvas 2D som startkandidat.
+3. Regler för aktiva som lämnar/återinträder och hur delade resultat redovisas rättvist. Föreslagen låst ursprunglig tävlingslista + separat deltagarstatus i GAME_RULES.
+4. Hur mycket tidigare bild och instruktioner beskrivaren ser i parallell stafett. Föreslagen logik i GAME_RULES. Minsta antal, samtidig fas och turmappning ska testas.
+5. Retention för gästrum, bilder, ritutkast, historik och permanenta profiler; villkor för barns användning och offentlig lansering.
+6. Publikt produktnamn och domän, kostnadsgräns och var app/backend publiceras. Behåll arbetsnamnet lokalt.
+7. Exakta versioner och beroenden samt hur sessionpersistens implementeras säkert. Commit av låsfil efter godkännande.
+8. Exakta poängregler vid utebliven bild, antal röster eller pågående rollskifte och val av kategorier vid egen text. Förslag i GAME_RULES med acceptanstester.
+9. Mobil layout, tillgänglighetsmål och avancerade verktygs omfattning före första release. Ingen av de 16 grundfunktionerna, lager/filter eller åskådarläget tas bort.

@@ -1,0 +1,2 @@
+# Supabase
+Ägare: auth-profiles i samråd med arkitekt och game-engine/server. Läs docs/DATABASE.md, CONTRACTS.md och TESTING.md. Skriv inte migrationer förrän schema och identitetsmodell granskats. Testa i lokal isolerad miljö, default deny RLS, privata bildkanaler/buckets, server-side transitions och unikhetsconstraints. Ingen nyckel incheckad. Skapa eller ändra inte liveprojekt, kör inte produktionsmigrationer och aktivera inte betalning utan Roberts godkännande.
