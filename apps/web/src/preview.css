@@ -169,3 +169,114 @@ i::after {
   background: #1a152d;
   box-shadow: 1rem 0 #1a152d;
 }
+
+a {
+  color: #d5c9ff;
+  font-weight: 700;
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  text-underline-offset: 0.2em;
+}
+.drawing-link {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.2rem;
+}
+.studio {
+  padding: 1rem;
+  gap: 1rem;
+  align-content: start;
+  width: min(100%, max(58rem, calc((100svh - 14rem) * 16 / 9)));
+  margin: auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.studio header,
+#workspace {
+  width: 100%;
+}
+.studio h1 {
+  font-size: clamp(1.2rem, 4vw, 2rem);
+  margin: 0;
+  color: #f8f6ff;
+}
+.studio button,
+.studio label {
+  margin: 0;
+}
+.studio button {
+  width: auto;
+  box-shadow: none;
+}
+.studio button:disabled {
+  background: #39364d;
+  color: #bbb4ce;
+  cursor: default;
+}
+.paper {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  background: white;
+  border-radius: 0.6rem;
+  overflow: hidden;
+}
+canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+.tools {
+  margin-block: 1rem;
+  background: #222238;
+  padding: 0.8rem;
+  border-radius: 1rem;
+  display: flex;
+  gap: 0.8rem 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.tools label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.tools label:nth-child(2) {
+  flex: 1 1 14rem;
+}
+.tools input[type="color"] {
+  cursor: pointer;
+  width: 3.5rem;
+  padding: 0.2rem;
+}
+.tools input[type="range"] {
+  cursor: pointer;
+  padding: 0;
+  min-width: 3rem;
+  accent-color: #b9a7ff;
+}
+.tools output {
+  width: 3ch;
+  flex: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.studio p {
+  font-size: 0.95rem;
+  text-align: center;
+}
+@media (max-width: 39rem) {
+  .studio {
+    padding: 0.6rem;
+    gap: 0.6rem;
+  }
+  .tools button {
+    flex-grow: 1;
+  }
+  .tools {
+    gap: 0.6rem;
+  }
+}

@@ -1,0 +1,50 @@
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
+import type { Locale } from "@jackbox/types";
+import { drawingMessages } from "../../../modules/localization/index.ts";
+
+const engine = import.meta.resolve("@jackbox/drawing-engine");
+const types = import.meta.resolve("@jackbox/types/drawing");
+const zod = pathToFileURL(createRequire(types).resolve("zod"));
+const modules = new Map([
+  ["/playground.js", new URL("./playground.js", import.meta.url)],
+  ["/modules/localization/index.js", new URL("../../../modules/localization/index.js", import.meta.url)],
+  ["/engine/index.js", new URL(engine)],
+  ["/engine/input/canvas.js", new URL("input/canvas.js", engine)],
+  ["/engine/raster.js", new URL("raster.js", engine)],
+  ["/types/drawing.js", new URL(types)],
+  ["/types/primitives.js", new URL("primitives.js", types)],
+]);
+
+// Keep preview assets local. Do not expose the workspace as a static directory.
+export function previewModule(path: string) {
+  if (/^\/zod\/(index|v4\/(classic|core|locales)\/[\w-]+)\.js$/.test(path))
+    return new URL(path.slice(5), zod);
+  return modules.get(path);
+}
+
+export function drawingPage(locale: Locale, styles: string, nonce: string) {
+  const t = drawingMessages[locale];
+  return `<!doctype html><html lang="${locale}"><head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>${t.title}</title><style nonce="${nonce}">${styles}</style>
+ <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-engine":"/engine/index.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
+ <script type="module" src="/playground.js"></script>
+ </head><body>
+ <main class="studio">
+ <header><a id="back" href="/${locale === "en" ? "?lang=en" : ""}">${t.back}</a>
+ <h1>${t.title}</h1>
+ <button class="locale" id="language" lang="${locale === "sv" ? "en" : "sv"}" disabled>${t.language}</button></header>
+ <p id="unavailable" role="status">${t.unavailable}</p>
+ <section id="workspace" hidden>
+ <div class="paper"><canvas aria-label="${t.surface}" width="1920" height="1080"></canvas></div>
+ <div class="tools">
+ <label><span id="colorLabel">${t.color}</span> <input type="color" id="color" value="#30204b"></label>
+ <label><span id="sizeLabel">${t.width}</span> <input id="size" type="range" min="1" max="100" value="16"><output for="size">16</output></label>
+ <button id="undo" disabled>${t.undo}</button>
+ <button id="redo" disabled>${t.redo}</button>
+ </div>
+ <p id="notice">${t.notice}</p>
+ </section></main>
+ </body></html>`;
+}

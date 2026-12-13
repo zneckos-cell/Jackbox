@@ -3,12 +3,12 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "description": "Local guest entry and lobby preview",
+  "description": "Local guest and drawing preview",
   "scripts": {
-    "preview": "node src/preview.ts",
+    "preview": "pnpm build && node dist/apps/web/src/preview.js",
     "build": "tsc -p tsconfig.json && node -e \"require('node:fs').copyFileSync('src/preview.css', 'dist/apps/web/src/preview.css')\"",
     "check:module": "biome lint --error-on-warnings src tests ../../modules/localization/index.ts && tsc --noEmit -p tsconfig.json && node --test tests/guest.test.ts && pnpm build",
-    "test:browser": "node --test tests/browser.test.ts"
+    "test:browser": "pnpm build && node --test dist/apps/web/tests/browser.test.js"
   },
   "dependencies": {
     "@jackbox/drawing-engine": "workspace:*",
