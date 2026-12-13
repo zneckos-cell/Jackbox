@@ -18,6 +18,8 @@ ID i testnamn visar koppling till scenarierna nedan. Ett prov av ett schema elle
 
 ## Grupp 1
 
+Efter `pnpm check` kan gästflödet provas med `pnpm --filter @jackbox/web test:browser` i installerad Edge på Windows eller Chrome på övriga system. För manuell körning startar `pnpm --filter @jackbox/web preview` provrummet på http://127.0.0.1:4173/. Avsluta med Ctrl+C. Kör enbart pennans tester och bygge med `pnpm --filter @jackbox/drawing-engine run check:module`.
+
 Varje leverans ansluter sitt lokala prov via paketets `check:module`. Roten bygger de gemensamma kontrakten först. Kör `pnpm -r --if-present run check:module` för enbart anslutna moduler efter bygget. Kontrollera i utskriften att rätt paket verkligen kördes. Tomma startpaket saknar skript. Webbläsarprov med lokal installation körs separat. Vid granskning av ritmotorn krävs ett pixelprov av den nya motorn. Det tidigare Canvas-provet mäter bara tekniken.
 
 ## Definition of Done
