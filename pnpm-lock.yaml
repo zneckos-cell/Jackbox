@@ -25,6 +25,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@jackbox/drawing-engine':
+        specifier: workspace:*
+        version: link:../../modules/drawing-engine
       '@jackbox/types':
         specifier: workspace:*
         version: link:../../shared/types
