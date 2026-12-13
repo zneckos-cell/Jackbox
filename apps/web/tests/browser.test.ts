@@ -40,3 +40,68 @@ test("L01 L02 R01 guest preview keyboard flow, language change, narrow layout", 
     await page.close();
   }
 });
+
+test("D01 D03 L01 drawing, undo/redo and language switch preserve pen and canvas", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => {
+    server.close();
+  });
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1280, height: 840 }, hasTouch: true });
+  page.setDefaultTimeout(4000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("response", (response) => {
+    if (!response.ok()) errors.push(response.url());
+  });
+  await page.goto(url);
+  await page.getByRole("link", { name: "Prova att rita" }).click();
+  await page.waitForLoadState("networkidle");
+  assert.deepEqual(errors, []);
+  const canvas = page.locator("canvas");
+  await canvas.waitFor({ state: "visible" });
+  const pixel = async (rgb: number[]) =>
+    page.waitForFunction((expected) => {
+      const c = document.querySelector("canvas");
+      if (!c) return false;
+      const color = c
+        .getContext("2d")
+        ?.getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data;
+      return expected.every((value, i) => value === color?.[i]);
+    }, rgb);
+  const white = [255, 255, 255, 255],
+    red = [255, 0, 0, 255];
+  await pixel(white);
+  await page.locator("#color").fill("#ff0000");
+  await page.getByRole("slider").press("End");
+  assert.equal(await page.locator("output").innerText(), "100");
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.3, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.7, y);
+  await page.mouse.up();
+  await pixel(red);
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await pixel(white);
+  await page.getByRole("button", { name: "English" }).click();
+  await page.getByRole("button", { name: "Redo" }).click();
+  await pixel(red);
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.waitForFunction(() => (document.querySelector("canvas")?.width ?? 999) < 320);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await pixel(red);
+  await page.keyboard.press("Control+z");
+  await pixel(white);
+  await canvas.tap();
+  await pixel(red);
+  assert.ok(await page.getByRole("button", { name: "Redo" }).isDisabled());
+  await page.getByRole("link", { name: "Back" }).click();
+  assert.equal(await page.locator("html").getAttribute("lang"), "en");
+  assert.deepEqual(errors, []);
+});

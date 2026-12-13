@@ -1,3 +1,6 @@
+import { randomBytes } from "node:crypto";
+import { previewModule, drawingPage } from "./drawing-page.ts";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { once } from "node:events";
@@ -55,7 +58,7 @@ function render(fields: URLSearchParams) {
  <form method="post" autocomplete="off">
  ${result?.room ? "" : '<button type="submit" hidden name="action" value="join"></button>'}<header><span>${t.preview}</span><button class="locale" lang="${other}" name="switchTo" value="${other}">${t.language}</button></header>
  <input type="hidden" name="lang" value="${locale}">${body}
- </form>
+ <a class="drawing-link" href="/draw/${locale}">${t.draw} →</a></form>
 
  </main></body></html>`;
 }
@@ -67,6 +70,28 @@ export async function startPreview(port = 0) {
       "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
     );
     res.setHeader("Cache-Control", "no-store");
+    if (req.method === "GET" && req.url) {
+      if (req.url === "/draw/sv" || req.url === "/draw/en") {
+        const nonce = randomBytes(18).toString("base64");
+        res.setHeader(
+          "Content-Security-Policy",
+          `default-src 'none'; script-src 'self' 'nonce-${nonce}'; style-src 'nonce-${nonce}'; frame-ancestors 'none'`,
+        );
+        return res
+          .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
+          .end(drawingPage(req.url === "/draw/en" ? "en" : "sv", styles, nonce));
+      }
+      const asset = previewModule(req.url);
+      if (asset) {
+        const js = await readFile(asset).catch(() => null);
+        if (!js) return res.writeHead(404).end();
+        return res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }).end(js);
+      }
+      if (req.url === "/?lang=en")
+        return res
+          .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
+          .end(render(new URLSearchParams("lang=en")));
+    }
     if (req.url !== "/" || !["GET", "POST"].includes(req.method ?? "")) return res.writeHead(404).end();
     try {
       let raw = "";

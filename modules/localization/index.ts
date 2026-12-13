@@ -1,5 +1,6 @@
 const sv = {
   preview: "Lokalt prov",
+  draw: "Prova att rita",
   language: "English",
   title: "Hoppa in!",
   intro: "Spela som gäst i ett provrum. Bara du ser det här.",
@@ -24,6 +25,7 @@ export const guestMessages = {
   sv,
   en: {
     preview: "Local preview",
+    draw: "Try drawing",
     language: "Svenska",
     title: "Jump in!",
     intro: "Join a practice room as a guest. Only you can see this.",
@@ -43,4 +45,35 @@ export const guestMessages = {
     disconnected: "Disconnected",
     leave: "Leave practice room",
   } satisfies Record<GuestKey, string>,
+};
+
+const drawingSv = {
+  title: "Ritprov",
+  back: "Tillbaka",
+  language: "English",
+  surface: "Rityta",
+  undo: "Ångra",
+  redo: "Gör om",
+  width: "Bredd",
+  color: "Färg",
+  layer: "Lager 1",
+  notice: "Bilden försvinner om du lämnar sidan eller laddar om.",
+  unavailable: "Ritytan är inte tillgänglig. Prova att ladda om sidan.",
+};
+export type DrawingKey = keyof typeof drawingSv;
+export const drawingMessages = {
+  sv: drawingSv,
+  en: {
+    title: "Drawing preview",
+    back: "Back",
+    language: "Svenska",
+    surface: "Drawing area",
+    undo: "Undo",
+    redo: "Redo",
+    width: "Width",
+    color: "Color",
+    layer: "Layer 1",
+    notice: "Leaving or reloading this page clears the drawing.",
+    unavailable: "The drawing area is unavailable. Try reloading the page.",
+  } satisfies Record<DrawingKey, string>,
 };
