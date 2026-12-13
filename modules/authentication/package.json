@@ -3,7 +3,11 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "description": "Scaffold placeholder, no runtime implementation yet.",
+  "description": "Local authentication fixtures",
+  "exports": { "./testing": "./dist/src/testing.js" },
+  "scripts": {
+    "check:module": "biome lint --error-on-warnings src tests package.json tsconfig.json && tsc --noEmit && tsc && node --test dist/tests/session.test.js"
+  },
   "dependencies": {
     "@jackbox/types": "workspace:*"
   }
