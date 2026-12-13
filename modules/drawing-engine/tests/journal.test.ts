@@ -84,6 +84,54 @@ test("D08 recover a mixed brush and eraser journal", async () => {
   assert.deepEqual(restored.operations, ops);
 });
 
+test("D08 recover a filled outline and its undo history", async () => {
+  const { engine, ops } = fixture();
+  const layer = initial.orderedLayers[0];
+  assert.ok(layer);
+  const style = { layerId: layer.id, color: "#b03040ff" };
+  assert.ok(engine.setTool({ ...style, tool: "rectangle", sizePx: 1, filled: false }).ok);
+  assert.ok(engine.input({ kind: "down", pointerId: 1, point: { x: 0.2, y: 0.2, pressure: 1 } }).ok);
+  const before = pixels(engine);
+  assert.ok(engine.input({ kind: "move", pointerId: 1, point: { x: 0.8, y: 0.8, pressure: 1 } }).ok);
+  assert.notDeepEqual(pixels(engine), before);
+  assert.ok(engine.input({ kind: "up", pointerId: 1, point: { x: 0.8, y: 0.8, pressure: 1 } }).ok);
+  assert.ok(engine.setTool({ ...style, tool: "fill", color: "#002080ff", tolerance: 0 }).ok);
+  const point = { x: 0.5, y: 0.5, pressure: 1 };
+  assert.ok(engine.input({ kind: "down", pointerId: 1, point }).ok);
+  assert.ok(engine.input({ kind: "up", pointerId: 1, point }).ok);
+  const filled = pixels(engine);
+  assert.deepEqual([...filled.slice((8 * 32 + 16) * 4, (8 * 32 + 16) * 4 + 4)], [0, 32, 128, 255]);
+  assert.ok(engine.undo().ok);
+  const restored = await restorePenJournal(await encodePenJournal(initial, ops), initial.drawingId);
+  assert.deepEqual(pixels(restored.engine), pixels(engine));
+  assert.ok(restored.engine.redo().ok);
+  assert.deepEqual(pixels(restored.engine), filled);
+});
+
+test("D01 a cancelled shape leaves no history and Shift snaps a line", () => {
+  const { engine, ops } = fixture();
+  const layer = initial.orderedLayers[0];
+  assert.ok(layer);
+  assert.ok(
+    engine.setTool({ layerId: layer.id, tool: "line", sizePx: 1, color: "#b03040ff", filled: false }).ok,
+  );
+  const start = { x: 0.1, y: 0.5, pressure: 1 };
+  const end = { x: 0.8, y: 0.55, pressure: 1 };
+  const before = pixels(engine);
+  const count = ops.length;
+  assert.ok(engine.input({ kind: "down", pointerId: 1, point: start }).ok);
+  assert.ok(engine.input({ kind: "move", pointerId: 1, point: end, shiftKey: true }).ok);
+  assert.notDeepEqual(pixels(engine), before);
+  assert.ok(engine.input({ kind: "cancel", pointerId: 1, point: end }).ok);
+  assert.deepEqual(pixels(engine), before);
+  assert.equal(ops.length, count);
+  assert.ok(engine.input({ kind: "down", pointerId: 1, point: start }).ok);
+  assert.ok(engine.input({ kind: "up", pointerId: 1, point: end, shiftKey: true }).ok);
+  const line = ops.at(-1);
+  assert.ok(line?.kind === "shape");
+  assert.equal(line.payload.end.y, start.y);
+});
+
 test("D08 invalid hash, length, identity, version, revision and history are rejected", async () => {
   const { ops } = fixture();
   const good = await encodePenJournal(initial, ops);

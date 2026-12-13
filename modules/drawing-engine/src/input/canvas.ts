@@ -1,6 +1,10 @@
 import type { DrawingEngine } from "@jackbox/types/drawing";
 
-type Pen = Pick<DrawingEngine, "getDocumentMeta" | "input" | "render">;
+type Pen = Pick<DrawingEngine, "getDocumentMeta" | "render"> & {
+  input(
+    event: Parameters<DrawingEngine["input"]>[0] & { shiftKey?: boolean },
+  ): ReturnType<DrawingEngine["input"]>;
+};
 
 // The host owns CSS sizing. The separate display buffer tracks DPR without resizing the document.
 export function bindPenCanvas(canvas: HTMLCanvasElement, engine: Pen) {
@@ -67,7 +71,7 @@ export function bindPenCanvas(canvas: HTMLCanvasElement, engine: Pen) {
       y: clamp((event.clientY - rect.top) / rect.height),
       pressure: event.pressure,
     };
-    if (!engine.input({ kind, pointerId: id, point: last }).ok) {
+    if (!engine.input({ kind, pointerId: id, point: last, shiftKey: event.shiftKey }).ok) {
       cancel();
       return;
     }

@@ -1,4 +1,5 @@
 import type { DrawingOperation } from "@jackbox/types/drawing";
+import { floodFill } from "./tools/fill/flood.ts";
 
 export type Stroke = Extract<DrawingOperation, { kind: "stroke" }>["payload"];
 export type Point = Stroke["points"][number];
@@ -45,6 +46,15 @@ export class Raster {
         ? ((this.bytes[i + c] ?? 0) * alpha + this.background[c] * under) / out
         : this.background[c];
     this.composite[i + 3] = 255 * out;
+  }
+
+  copyFrom(source: Raster) {
+    this.bytes.set(source.bytes);
+    if (this.bytes !== this.composite) this.composite.set(source.composite);
+  }
+
+  fill(payload: Extract<DrawingOperation, { kind: "fill" }>["payload"]) {
+    floodFill(this.bytes, this.width, this.height, payload, (offset) => this.updateComposite(offset));
   }
 
   render(target: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {

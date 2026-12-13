@@ -59,6 +59,10 @@ function validate(initial: unknown, raw: unknown, expected: DrawingId) {
         undone.length = 0;
         open = undefined;
       }
+    } else if (!open && (op.kind === "shape" || op.kind === "fill")) {
+      if (op.payload.layerId !== layer.id) throw Error("invalidJournal");
+      done.push(op.opId);
+      undone.length = 0;
     } else if (!open && (op.kind === "undo" || op.kind === "redo")) {
       const [from, to] = op.kind === "undo" ? [done, undone] : [undone, done];
       if (from.pop() !== op.payload.targetOpId) throw Error("invalidHistory");

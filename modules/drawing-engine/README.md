@@ -4,6 +4,8 @@ Välj `pen`, `brush` eller `eraser` med `setTool`. Penseln har mjuka kanter. Sud
 
 `@jackbox/drawing-engine/journal` exponerar journalen som ett separat API. Se [lagring och återställning](src/storage/README.md).
 
+Linje, rektangel och ellips förhandsvisas under draget och sparas som en operation vid släpp. Shift snäpper linjer till 45 graders steg och begränsar rektangel och ellips till kvadrat respektive cirkel. Konturerna på rektangel och ellips växer inåt. Fyllning utgår från den valda punkten och ersätter sammanhängande pixlar på ritlagret. Toleransen gäller största skillnaden i någon RGBA-kanal mot startpunkten. Fyllningen körs synkront och stora ytor kan ge märkbar väntetid.
+
 Anropa `createPenDocument(initial)` från `@jackbox/drawing-engine` med ett giltigt `DrawingDocument` på revision noll, ett synligt normalt lager med full opacitet och utan filter. Ange lager-ID och namn i dokumentet så att återspelaren får samma utgångspunkt. Ett ogiltigt startdokument kastar fel före allokering.
 
 Gränssnittet är en delmängd av `DrawingEngine`. Välj penna med `setTool`, skicka normaliserade pekpunkter med `input` och visa med `render` på en lika stor Canvas 2D-yta. Pixelbufferten uppdateras även under pågående drag. En pekare åt gången. Avbrott återställer senaste färdiga bild. Tryck sparas men pennans bredd är fast.
