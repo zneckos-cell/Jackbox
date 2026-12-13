@@ -1,0 +1,124 @@
+import type { DrawingEngine } from "@jackbox/types/drawing";
+
+type Pen = Pick<DrawingEngine, "getDocumentMeta" | "input" | "render">;
+
+// The host owns CSS sizing. The separate display buffer tracks DPR without resizing the document.
+export function bindPenCanvas(canvas: HTMLCanvasElement, engine: Pen) {
+  const view = canvas.getContext("2d");
+  const source = canvas.ownerDocument.createElement("canvas");
+  const { width, height } = engine.getDocumentMeta();
+  source.width = width;
+  source.height = height;
+  const documentContext = source.getContext("2d");
+  const host = canvas.ownerDocument.defaultView;
+  if (!view || !documentContext || !host) throw new Error("canvasUnavailable");
+
+  const oldTouch = canvas.style.touchAction;
+  canvas.style.touchAction = "none";
+  let active: number | undefined;
+  let frame: number | undefined;
+  let last = { x: 0, y: 0, pressure: 0 };
+  const paint = () => {
+    frame = undefined;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const scale = Math.min(host.devicePixelRatio, 4096 / Math.max(rect.width, rect.height));
+    const w = Math.max(1, Math.round(rect.width * scale)),
+      h = Math.max(1, Math.round(rect.height * scale));
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    engine.render(documentContext);
+    view.save();
+    view.globalCompositeOperation = "copy";
+    view.drawImage(source, 0, 0, w, h);
+    view.restore();
+  };
+  const refresh = () => {
+    frame ??= host.requestAnimationFrame(paint);
+  };
+  const finish = () => {
+    const id = active;
+    active = undefined;
+    if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+  };
+  const cancel = () => {
+    if (active === undefined) return;
+    engine.input({ kind: "cancel", pointerId: active, point: last });
+    finish();
+    refresh();
+  };
+  const clamp = (n: number) => Math.max(0, Math.min(1, n));
+  function handle(event: PointerEvent) {
+    const id = event.pointerId;
+    const down = event.type === "pointerdown";
+    if (down ? active !== undefined || !event.isPrimary || event.button !== 0 : id !== active) return;
+    if (event.type === "pointercancel" || event.type === "lostpointercapture") {
+      cancel();
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) {
+      cancel();
+      return;
+    }
+    const kind = down ? "down" : event.type === "pointerup" ? "up" : "move";
+    last = {
+      x: clamp((event.clientX - rect.left) / rect.width),
+      y: clamp((event.clientY - rect.top) / rect.height),
+      pressure: event.pressure,
+    };
+    if (!engine.input({ kind, pointerId: id, point: last }).ok) {
+      cancel();
+      return;
+    }
+    if (down) {
+      active = id;
+      try {
+        canvas.setPointerCapture(id);
+      } catch {
+        cancel();
+        return;
+      }
+    }
+    if (kind === "up") finish();
+    refresh();
+  }
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  for (const name of [
+    "pointerdown",
+    "pointermove",
+    "pointerup",
+    "pointercancel",
+    "lostpointercapture",
+  ] as const)
+    canvas.addEventListener(name, handle, options);
+  const observer = new ResizeObserver(refresh);
+  observer.observe(canvas, { box: "device-pixel-content-box" });
+  function watchDpr() {
+    if (!host || controller.signal.aborted) return;
+    const query = host.matchMedia(`(resolution: ${host.devicePixelRatio}dppx)`);
+    query.addEventListener(
+      "change",
+      () => {
+        refresh();
+        watchDpr();
+      },
+      { ...options, once: true },
+    );
+  }
+  watchDpr();
+  host.addEventListener("resize", refresh, options);
+  host.addEventListener("blur", cancel, options);
+  paint();
+  return {
+    refresh,
+    dispose() {
+      controller.abort();
+      observer.disconnect();
+      cancel();
+      if (frame !== undefined) host.cancelAnimationFrame(frame);
+      canvas.style.touchAction = oldTouch;
+    },
+  };
+}

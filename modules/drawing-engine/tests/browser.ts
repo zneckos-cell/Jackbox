@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import ts from "typescript";
+import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
+import { chromium } from "playwright-core";
+declare global {
+  interface Window {
+    probe: typeof import("./fixture.ts").probe;
+  }
+}
+const browser = await chromium.launch({
+  channel: process.platform === "win32" ? "msedge" : "chrome",
+  headless: true,
+});
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1100, height: 700 },
+    deviceScaleFactor: 2,
+    hasTouch: true,
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const html = `<!doctype html><style>body{margin:0}canvas{margin:20px;width:960px;height:540px}</style>
+ <canvas></canvas><script type="importmap">{"imports":{"@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
+ <script type="module" src="/fixture.js"></script>`;
+  const fixture = ts
+    .transpileModule(await readFile(new URL("fixture.ts", import.meta.url), "utf8"), {
+      compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext },
+    })
+    .outputText.replace("../src/index.ts", "/engine/index.js");
+  const roots: Record<string, string> = {
+    types: "../../../shared/types/dist/",
+    zod: "../../../shared/types/node_modules/zod/",
+    engine: "../dist/",
+  };
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== "https://canvas.test") return route.abort();
+    if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: html });
+    if (url.pathname === "/fixture.js")
+      return route.fulfill({ contentType: "text/javascript", body: fixture });
+    const match = /^\/(engine|types|zod)\/([\w/-]+\.js)$/.exec(url.pathname);
+    if (!match?.[1] || !match[2]) return route.abort();
+    return route.fulfill({
+      contentType: "text/javascript",
+      path: fileURLToPath(new URL(roots[match[1]] + match[2], import.meta.url)),
+    });
+  });
+  await page.goto("https://canvas.test");
+  assert.deepEqual(errors, []);
+  const info = () => page.evaluate(() => window.probe.info());
+  const flush = () =>
+    page.evaluate(
+      () =>
+        new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    );
+  assert.deepEqual((await info()).dims, [1920, 1080]);
+  await page.mouse.move(500, 290);
+  await page.mouse.down();
+  await flush();
+  assert.ok((await info()).capture);
+  assert.equal((await info()).alpha, 255);
+  await page.evaluate(() => window.probe.cancel());
+  await page.mouse.up();
+  await flush();
+  assert.equal((await info()).events.length, 0);
+  assert.equal((await info()).alpha, 0);
+  await page.mouse.down();
+  await page.mouse.move(510, 290);
+  await page.evaluate(() => window.probe.lose());
+  await page.mouse.move(520, 300);
+  await page.mouse.up();
+  assert.equal((await info()).events.length, 0);
+  await page.mouse.move(500, 290);
+  await page.mouse.down();
+  await page.mouse.move(1060, 290);
+  await page.mouse.up();
+  const stroke = (await info()).events[0];
+  assert.ok(stroke?.kind === "stroke");
+  assert.equal(stroke.payload.points[0]?.x, 0.5);
+  assert.equal(stroke.payload.points.at(-1)?.x, 1);
+  await page.locator("canvas").evaluate((canvas) => {
+    canvas.style.width = "480px";
+    canvas.style.height = "270px";
+  });
+  await flush();
+  assert.deepEqual((await info()).dims, [960, 540]);
+  assert.ok(((await info()).alpha ?? 0) > 0);
+  await page.touchscreen.tap(140, 155);
+  const tap = (await info()).events[1];
+  assert.ok(tap?.kind === "stroke");
+  assert.equal(tap.payload.points[0]?.x, 0.25);
+  assert.equal(tap.payload.points[0]?.y, 0.5);
+  assert.equal((await info()).meta.width, 1920);
+  console.log("Pointer checks passed", browser.version());
+  assert.deepEqual(errors, []);
+  const touch = await page.context().newCDPSession(page);
+  for (const deviceScaleFactor of [1, 2]) {
+    await touch.send("Emulation.setDeviceMetricsOverride", {
+      width: 1100,
+      height: 700,
+      mobile: false,
+      deviceScaleFactor,
+    });
+    // CDP changes the emulated DPR without consistently emitting screen-change events.
+    await page.evaluate(() => window.probe.refresh());
+    await page.waitForFunction(
+      (dpr) => document.querySelector("canvas")?.width === 480 * dpr,
+      deviceScaleFactor,
+      { timeout: 3000 },
+    );
+    assert.equal((await info()).meta.width, 1920);
+  }
+  for (const count of [1, 5, 20]) {
+    await page.evaluate((n) => {
+      const surface = document.querySelector("canvas");
+      if (!surface) throw Error("canvas");
+      surface.style.width = "960px";
+      surface.style.height = "540px";
+      window.probe.prepare(n);
+    }, count);
+    await flush();
+    await page.mouse.move(70, 250);
+    await page.mouse.down();
+    for (let i = 0; i < 10; i++) await page.mouse.move(70 + i * 5, 250);
+    await page.evaluate(() => window.probe.start());
+    for (let i = 0; i < 90; i++) await page.mouse.move(120 + i * 9, 250 + Math.sin(i / 9) * 150);
+    await page.mouse.up();
+    await flush();
+    const mouse = await page.evaluate(() => window.probe.stop());
+    assert.ok(mouse.input.n >= 60 && mouse.render.n >= 30 && mouse.frame.n >= 30);
+    console.log(count, "mouse", mouse);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 70, y: 230 }] });
+    await flush();
+    await page.evaluate(() => window.probe.start());
+    for (let i = 0; i < 60; i++)
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: 80 + i * 14, y: 230 + 120 * Math.cos(i / 8) }],
+      });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await flush();
+    const touchRun = await page.evaluate(() => window.probe.stop());
+    assert.ok(touchRun.input.n >= 30 && touchRun.render.n >= 20 && touchRun.frame.n >= 20);
+    console.log(count, "touch", touchRun);
+    const resize = await page.evaluate(async () => {
+      const surface = document.querySelector("canvas");
+      if (!surface) throw Error("canvas");
+      window.probe.start();
+      for (let i = 0; i < 40; i++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        surface.style.width = `${960 - 4 * (i % 10)}px`;
+        surface.style.height = `${540 - 2.25 * (i % 10)}px`;
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      return window.probe.stop();
+    });
+    assert.ok(resize.render.n >= 30);
+    console.log(count, "resize", resize);
+  }
+  await page.evaluate(() => window.probe.dispose());
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

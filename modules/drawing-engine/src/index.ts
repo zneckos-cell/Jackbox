@@ -186,3 +186,4 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     },
   };
 }
+export { bindPenCanvas } from "./input/canvas.ts";
