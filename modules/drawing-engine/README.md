@@ -1,5 +1,9 @@
 # Ritmotor · första pennsteget
 
+Välj `pen`, `brush` eller `eraser` med `setTool`. Penseln har mjuka kanter. Suddgummit tar bort pixlar från ritlagret och visar dokumentets bakgrund. Bredden styrs av valt verktygsvärde. Separat lagerkomposition kan ändra avrundningen för halvtransparenta penndrag på färgad bakgrund jämfört med det första pennprovet.
+
+`@jackbox/drawing-engine/journal` exponerar journalen som ett separat API. Se [lagring och återställning](src/storage/README.md).
+
 Anropa `createPenDocument(initial)` från `@jackbox/drawing-engine` med ett giltigt `DrawingDocument` på revision noll, ett synligt normalt lager med full opacitet och utan filter. Ange lager-ID och namn i dokumentet så att återspelaren får samma utgångspunkt. Ett ogiltigt startdokument kastar fel före allokering.
 
 Gränssnittet är en delmängd av `DrawingEngine`. Välj penna med `setTool`, skicka normaliserade pekpunkter med `input` och visa med `render` på en lika stor Canvas 2D-yta. Pixelbufferten uppdateras även under pågående drag. En pekare åt gången. Avbrott återställer senaste färdiga bild. Tryck sparas men pennans bredd är fast.

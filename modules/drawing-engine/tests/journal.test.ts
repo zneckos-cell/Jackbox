@@ -69,6 +69,21 @@ test("D08 discard incomplete tail atomically, maintain writable history", async 
   assert.ok(recovered.engine.undo().ok);
 });
 
+test("D08 recover a mixed brush and eraser journal", async () => {
+  const { engine, ops } = fixture();
+  const layer = initial.orderedLayers[0];
+  assert.ok(layer);
+  for (const tool of ["brush", "eraser"] as const) {
+    assert.ok(engine.setTool({ tool, layerId: layer.id, sizePx: 5, color: "#b03040ff" }).ok);
+    const point = { x: tool === "brush" ? 0.4 : 0.5, y: 0.5, pressure: 1 };
+    assert.ok(engine.input({ kind: "down", pointerId: 1, point }).ok);
+    assert.ok(engine.input({ kind: "up", pointerId: 1, point: { ...point, x: point.x + 0.2 } }).ok);
+  }
+  const restored = await restorePenJournal(await encodePenJournal(initial, ops), initial.drawingId);
+  assert.deepEqual(pixels(restored.engine), pixels(engine));
+  assert.deepEqual(restored.operations, ops);
+});
+
 test("D08 invalid hash, length, identity, version, revision and history are rejected", async () => {
   const { ops } = fixture();
   const good = await encodePenJournal(initial, ops);
