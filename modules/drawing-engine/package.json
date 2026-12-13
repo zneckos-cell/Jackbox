@@ -3,7 +3,13 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "description": "Scaffold placeholder, no runtime implementation yet.",
+  "description": "Local raster drawing engine",
+  "exports": "./dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test \"tests/*.test.ts\"",
+    "check:module": "biome lint --error-on-warnings src tests && tsc -p tsconfig.test.json && pnpm run build && pnpm test"
+  },
   "dependencies": {
     "@jackbox/types": "workspace:*"
   }
