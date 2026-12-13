@@ -3,7 +3,13 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "description": "Scaffold placeholder, no runtime implementation yet.",
+  "description": "Local guest entry and lobby preview",
+  "scripts": {
+    "preview": "node src/preview.ts",
+    "build": "tsc -p tsconfig.json && node -e \"require('node:fs').copyFileSync('src/preview.css', 'dist/apps/web/src/preview.css')\"",
+    "check:module": "biome lint --error-on-warnings src tests ../../modules/localization/index.ts && tsc --noEmit -p tsconfig.json && node --test tests/guest.test.ts && pnpm build",
+    "test:browser": "node --test tests/browser.test.ts"
+  },
   "dependencies": {
     "@jackbox/types": "workspace:*"
   }
