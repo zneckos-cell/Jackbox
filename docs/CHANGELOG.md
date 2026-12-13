@@ -1,5 +1,10 @@
 # Ändringshistorik
 
+## Fas 1 · Penna i webbläsaren
+
+* Ritmotorns Canvas-koppling hanterar mus, pekinmatning och avbrutna drag. Vid omskalning behåller dokumentet sin upplösning. Edge-provet körs med `pnpm --filter @jackbox/drawing-engine test:browser`.
+* På 1920×1080 låg p95 för det synkrona ritarbetet på upp till 3,7 ms i två skrivbordskörningar. Intervallet mellan bildrutorna låg på p95 16,7–16,8 ms. Provet använder ett redigerbart lager med upp till 19 statiska Canvas-ytor. Fysisk touch, flera redigerbara lager och beständig återställning återstår.
+
 ## 2026-12-13 | Start av fas 1
 * Samordnaren har förberett gemensam körning av modulernas lokala kontroller efter kontraktsbygget. Grupp 1 arbetar i separata grenar från `fc841b4`.
 * Integrerat i ordning efter granskning och med `pnpm check` efter varje gren.
