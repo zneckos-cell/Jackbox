@@ -32,11 +32,13 @@ Gränssnittet ska be om bekräftelse före `engine.clear()`. Anropet rensar doku
 
 ### Första lagersteget
 
-Motorn stöder nu dokument med ett eller flera rasterlager i normal blandning med opacitet 1. Nya lager får transparenta pixlar och allokeras först när de ritas på eller rensas. `layerCreate` lägger lagret överst, och `layerVisibility` visar eller döljer ett lager. Båda är committade ritoperationer och kan ångras, göras om, återspelas och sparas i samma journalformat v1. Kompositionen följer `orderedLayers` nerifrån och upp; dokumentbakgrunden visas när inga pixlar täcker den.
+Motorn stöder dokument med upp till 20 rasterlager i normal blandning. Nya lager får transparenta pixlar och allokeras först när de ritas på eller rensas. `layerCreate` lägger lagret överst; `layerVisibility`, `layerLock`, `layerOpacity`, `layerReorder` och `layerRename` ändrar respektive metadata. Operationerna är committade, revisionskontrollerade och kan ångras, göras om, återspelas och sparas i samma journalformat v1. Kompositionen följer `orderedLayers` nerifrån och upp och blandar varje lager med dess opacitet; dokumentbakgrunden visas när inga pixlar täcker den.
 
 `createPenDocument` returnerar även det lokala UI-tillståndet `getActiveLayer(): LayerId` och `selectLayer(layerId): DrawingResult`. Valet skapar ingen ritoperation. Motorn tillåter att ett dolt lager väljs och ändras; ett avancerat gränssnitt måste därför tydligt visa när det aktiva lagret är dolt. Ett nytt lager blir aktivt. Om ångra tar bort det aktiva lagret väljs ett synligt olåst lager i första hand, och ritverktyget följer det nya valet.
 
-I detta steg är ta bort, duplicera, byta namn, ändra ordning, lås, opacitet/blandläge, sammanfogning, transformering och filter ännu inte implementerade. Flerlagersdokument begränsas därför tills vidare till normal blandning och opacitet 1. `clear` riktad mot ett lager fungerar; `composite`-rensning avvisas när dokumentet har flera lager. Lager-/pixelfunktionen är endast verifierad lokalt, inte med livesynk, fysisk touch eller 20-lagers arbetsbelastning på mobil.
+Låsta lager kan inte väljas som aktiva, ritas på, rensas eller ändras med synlighet, opacitet, ordning eller namn. `layerLock` får låsa upp ett lager; motorn kan inte avgöra om anroparen har behörighet att göra det. `applyOperation` tar emot betrodda operationer, så nätverks-/serverlagret måste auktorisera och validera avsändaren enligt kontraktet innan operationen når motorn. `layerReorder.index` är en position i den aktuella bottom-to-top-listan och måste vara inom dokumentets lagerantal; operationen avvisas också om flytten skulle ändra ordningen för ett låst lager.
+
+Flerlagersdokument begränsas tills vidare till normal blandning; blandlägen stöds inte. Ta bort, duplicera, sammanfogning, transformering och filter är ännu inte implementerade. `clear` riktad mot ett lager fungerar; `composite`-rensning avvisas när dokumentet har flera lager. Lager-/pixelfunktionen är endast verifierad lokalt, inte med livesynk, fysisk touch eller 20-lagers arbetsbelastning på mobil.
 
 #### Mätning av lagerkomposition
 

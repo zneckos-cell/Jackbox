@@ -29,7 +29,10 @@ function fixture() {
     assert.ok(engine.input({ kind: "down", pointerId: 1, point: { x: 0, y: 0, pressure: 1 } }).ok);
     assert.ok(engine.input({ kind: "up", pointerId: 1, point: { x: 0, y: 0, pressure: 1 } }).ok);
   };
-  const apply = (kind: "layerCreate" | "layerVisibility", payload: Record<string, unknown>) => {
+  const apply = (
+    kind: "layerCreate" | "layerVisibility" | "layerLock" | "layerOpacity" | "layerReorder" | "layerRename",
+    payload: Record<string, unknown>,
+  ) => {
     const operation = DrawingOperation.parse({
       formatVersion: 1,
       drawingId: initial.drawingId,
@@ -41,7 +44,18 @@ function fixture() {
     assert.ok(engine.applyOperation(operation).ok);
     return operation;
   };
-  return { engine, operations, drawDot, apply };
+  const attempt = (
+    kind: "layerCreate" | "layerVisibility" | "layerLock" | "layerOpacity" | "layerReorder" | "layerRename",
+    payload: Record<string, unknown>,
+  ) => engine.applyOperation(DrawingOperation.parse({
+    formatVersion: 1,
+    drawingId: initial.drawingId,
+    opId: crypto.randomUUID(),
+    baseRevision: engine.getDocumentMeta().revision,
+    kind,
+    payload,
+  }));
+  return { engine, operations, drawDot, apply, attempt };
 }
 
 test("layer pixels composite in document order and visibility is undoable", () => {
@@ -124,6 +138,21 @@ test("selecting a hidden layer is allowed and stays invisible until shown", () =
   assert.equal(engine.sampleColor({ x: 0, y: 0 }), "#0000ffff");
 });
 
+test("hiding the active layer retargets the current tool before the next drag", () => {
+  const { engine, apply, drawDot } = fixture();
+  drawDot(bottom, "#ff0000ff");
+  apply("layerCreate", { id: top, name: "Top" });
+  drawDot(top, "#0000ffff");
+  assert.ok(engine.setTool({ tool: "pen", layerId: top, sizePx: 1, color: "#00ff00ff" }).ok);
+
+  apply("layerVisibility", { layerId: top, visible: false });
+  assert.equal(engine.getActiveLayer(), bottom);
+  assert.ok(engine.input({ kind: "down", pointerId: 4, point: { x: 0, y: 0, pressure: 1 } }).ok);
+  assert.ok(engine.input({ kind: "up", pointerId: 4, point: { x: 0, y: 0, pressure: 1 } }).ok);
+  apply("layerVisibility", { layerId: top, visible: true });
+  assert.equal(engine.sampleColor({ x: 0, y: 0 }), "#0000ffff");
+});
+
 test("layer creation, visibility, undo and replay survive the v1 journal", async () => {
   const { engine, operations, drawDot, apply } = fixture();
   drawDot(bottom, "#ff0000ff");
@@ -157,6 +186,134 @@ test("composite clear remains unavailable when a document has multiple layers", 
     payload: { target: "composite" },
   });
   assert.equal(engine.applyOperation(clear).ok, false);
+});
+
+test("layer opacity and order change pixels and are undoable and redoable", () => {
+  const { engine, apply, drawDot } = fixture();
+  drawDot(bottom, "#ff0000ff");
+  apply("layerCreate", { id: top, name: "Top" });
+  drawDot(top, "#0000ffff");
+
+  apply("layerOpacity", { layerId: top, opacity: 0.5 });
+  assert.equal(engine.sampleColor({ x: 0, y: 0 }), "#800080ff");
+  assert.ok(engine.undo().ok);
+  assert.equal(engine.sampleColor({ x: 0, y: 0 }), "#0000ffff");
+  assert.ok(engine.redo().ok);
+  assert.equal(engine.sampleColor({ x: 0, y: 0 }), "#800080ff");
+
+  apply("layerReorder", { layerId: bottom, index: 1 });
+  assert.deepEqual(engine.getDocumentMeta().orderedLayers.map((layer) => layer.id), [top, bottom]);
+  assert.equal(engine.sampleColor({ x: 0, y: 0 }), "#ff0000ff");
+  assert.ok(engine.undo().ok);
+  assert.deepEqual(engine.getDocumentMeta().orderedLayers.map((layer) => layer.id), [bottom, top]);
+  assert.equal(engine.sampleColor({ x: 0, y: 0 }), "#800080ff");
+  assert.ok(engine.redo().ok);
+  assert.equal(engine.sampleColor({ x: 0, y: 0 }), "#ff0000ff");
+});
+
+test("layer lock blocks drawing and metadata edits, unlock is allowed, and lock retargets active tool", () => {
+  const { engine, apply, attempt } = fixture();
+  apply("layerCreate", { id: top, name: "Top" });
+  assert.equal(engine.getActiveLayer(), top);
+  apply("layerLock", { layerId: top, locked: true });
+  assert.equal(engine.getDocumentMeta().orderedLayers[1]?.locked, true);
+  assert.equal(engine.getActiveLayer(), bottom);
+  const revision = engine.getDocumentMeta().revision;
+  assert.equal(engine.selectLayer(top).ok, false);
+  assert.ok(engine.setTool({ tool: "pen", layerId: top, sizePx: 1, color: "#00ff00ff" }).ok);
+  assert.deepEqual(engine.input({ kind: "down", pointerId: 7, point: { x: 0, y: 0, pressure: 1 } }), {
+    ok: false,
+    code: "locked",
+  });
+  assert.equal(engine.getDocumentMeta().revision, revision);
+  assert.equal(attempt("layerVisibility", { layerId: top, visible: false }).ok, false);
+  assert.equal(attempt("layerOpacity", { layerId: top, opacity: 0.4 }).ok, false);
+  assert.equal(attempt("layerReorder", { layerId: bottom, index: 1 }).ok, false);
+  assert.equal(engine.getDocumentMeta().revision, revision);
+  assert.ok(engine.setTool({ tool: "pen", layerId: bottom, sizePx: 1, color: "#000000ff" }).ok);
+  assert.equal(engine.input({ kind: "down", pointerId: 1, point: { x: 0, y: 0, pressure: 1 } }).ok, true);
+  assert.equal(engine.input({ kind: "up", pointerId: 1, point: { x: 0, y: 0, pressure: 1 } }).ok, true);
+  assert.equal(engine.getDocumentMeta().revision, revision + 1);
+  assert.equal(engine.sampleColor({ x: 0, y: 0 }), "#000000ff");
+  assert.equal(attempt("layerRename", { layerId: top, name: "Locked" }).ok, false);
+  apply("layerLock", { layerId: top, locked: false });
+  assert.equal(engine.getDocumentMeta().orderedLayers[1]?.locked, false);
+  assert.ok(engine.selectLayer(top).ok);
+  assert.ok(engine.input({ kind: "down", pointerId: 2, point: { x: 0, y: 0, pressure: 1 } }).ok);
+  assert.ok(engine.input({ kind: "up", pointerId: 2, point: { x: 0, y: 0, pressure: 1 } }).ok);
+  assert.equal(engine.sampleColor({ x: 0, y: 0 }), "#000000ff");
+});
+
+test("rename and reorder preserve revisions and malformed layer actions do not commit", () => {
+  const { engine, apply, operations } = fixture();
+  apply("layerCreate", { id: top, name: "Top" });
+  apply("layerRename", { layerId: top, name: "Renamed" });
+  assert.equal(engine.getDocumentMeta().orderedLayers[1]?.name, "Renamed");
+  const revision = engine.getDocumentMeta().revision;
+  const invalidOrder = DrawingOperation.parse({
+    formatVersion: 1,
+    drawingId: initial.drawingId,
+    opId: crypto.randomUUID(),
+    baseRevision: revision,
+    kind: "layerReorder",
+    payload: { layerId: top, index: 2 },
+  });
+  assert.equal(engine.applyOperation(invalidOrder).ok, false);
+  const missingLayer = DrawingOperation.parse({
+    formatVersion: 1,
+    drawingId: initial.drawingId,
+    opId: crypto.randomUUID(),
+    baseRevision: revision,
+    kind: "layerOpacity",
+    payload: { layerId: LayerId.parse(crypto.randomUUID()), opacity: 0.4 },
+  });
+  assert.equal(engine.applyOperation(missingLayer).ok, false);
+  assert.equal(engine.getDocumentMeta().revision, revision);
+  assert.equal(operations.map((operation) => operation.kind).join(","), "layerCreate,layerRename");
+});
+
+test("layer lock, opacity, order, and rename survive undo, redo, replay, and v1 journal recovery", async () => {
+  const { engine, operations, drawDot, apply, attempt } = fixture();
+  drawDot(bottom, "#ff0000ff");
+  apply("layerCreate", { id: top, name: "Top" });
+  drawDot(top, "#0000ffff");
+  apply("layerOpacity", { layerId: top, opacity: 0.5 });
+  apply("layerReorder", { layerId: bottom, index: 1 });
+  apply("layerRename", { layerId: top, name: "Blue" });
+  apply("layerLock", { layerId: top, locked: true });
+  assert.equal(attempt("layerRename", { layerId: top, name: "Unauthorized" }).ok, false);
+  const authorizedRename = DrawingOperation.parse({
+    formatVersion: 1,
+    drawingId: initial.drawingId,
+    opId: crypto.randomUUID(),
+    baseRevision: engine.getDocumentMeta().revision,
+    kind: "layerRename",
+    payload: { layerId: top, name: "Server-authorized" },
+  });
+  const journalOperations = [...operations, authorizedRename];
+  assert.equal(engine.getDocumentMeta().revision, operations.length);
+
+  const reader = createPenDocument(initial);
+  for (const operation of journalOperations)
+    assert.ok(reader.replay({ operation, resultingRevision: operation.baseRevision + 1 }).ok);
+  assert.deepEqual(reader.getDocumentMeta().orderedLayers.map(({ id, name, locked, opacity }) => ({ id, name, locked, opacity })), [
+    { id: top, name: "Server-authorized", locked: true, opacity: 0.5 },
+    { id: bottom, name: "Bottom", locked: false, opacity: 1 },
+  ]);
+  assert.equal(reader.sampleColor({ x: 0, y: 0 }), "#ff0000ff");
+
+  const journal = await encodePenJournal(initial, journalOperations);
+  const restored = await restorePenJournal(journal, initial.drawingId);
+  assert.equal(restored.engine.getDocumentMeta().revision, journalOperations.length);
+  assert.equal(restored.engine.sampleColor({ x: 0, y: 0 }), "#ff0000ff");
+  assert.ok(restored.engine.undo().ok);
+  assert.equal(restored.engine.getDocumentMeta().orderedLayers[0]?.name, "Blue");
+  assert.ok(restored.engine.undo().ok);
+  assert.equal(restored.engine.getDocumentMeta().orderedLayers[0]?.locked, false);
+  assert.ok(restored.engine.redo().ok);
+  assert.equal(restored.engine.getDocumentMeta().orderedLayers[0]?.locked, true);
+  assert.ok(restored.engine.redo().ok);
+  assert.equal(restored.engine.getDocumentMeta().orderedLayers[0]?.name, "Server-authorized");
 });
 
 test("render reuses its pixel ImageData for the same context without changing pixels", () => {
