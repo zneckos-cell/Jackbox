@@ -4,6 +4,196 @@ import { chromium } from "playwright-core";
 import { roomFixture } from "@jackbox/types/testing";
 import { startPreview } from "../src/preview.ts";
 
+test("D05 invert preview, original, commit and history survive journal reload", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  const canvas = page.locator("canvas");
+  const revision = async () => Number(await page.locator("#notice").getAttribute("data-revision"));
+  async function waitForSavedRevision(previous: number) {
+    await page.waitForFunction(
+      (value) => {
+        const notice = document.querySelector<HTMLElement>("#notice");
+        return notice?.dataset.state === "saved" && Number(notice.dataset.revision) > value;
+      },
+      previous,
+    );
+  }
+  async function commit(action: () => Promise<unknown>) {
+    const previous = await revision();
+    await action();
+    await waitForSavedRevision(previous);
+  }
+  async function pixel(x: number, y: number, expected: number[]) {
+    await page.waitForFunction(
+      ({ x, y, expected }) => {
+        const c = document.querySelector("canvas");
+        const data = c?.getContext("2d")?.getImageData(Math.round(c.width * x), Math.round(c.height * y), 1, 1).data;
+        return expected.every((value, i) => value === data?.[i]);
+      },
+      { x, y, expected },
+    );
+  }
+  async function tapAt(x: number, y: number) {
+    const box = await canvas.boundingBox();
+    assert.ok(box);
+    await canvas.click({ position: { x: box.width * x, y: box.height * y } });
+  }
+  const original = [255, 0, 0, 255];
+  await page.locator("#color").fill("#ff0000");
+  await page.locator("#tool").selectOption("pen");
+  await commit(() => tapAt(0.5, 0.5));
+  await pixel(0.5, 0.5, original);
+  const afterStroke = await revision();
+  assert.ok(await page.locator("#undo").isEnabled());
+  assert.ok(await page.locator("#redo").isDisabled());
+
+  const intensity = page.getByRole("slider", { name: "Styrka" });
+  assert.equal(await intensity.getAttribute("aria-describedby"), "filterHint filterStatus");
+  const preview = page.getByRole("button", { name: "Förhandsvisa" });
+  const cancel = page.getByRole("button", { name: "Original" });
+  const apply = page.getByRole("button", { name: "Tillämpa filter" });
+  await preview.click();
+  await pixel(0.5, 0.5, [0, 255, 255, 255]);
+  assert.ok(await preview.evaluate((node) => node === document.activeElement));
+  assert.equal(await revision(), afterStroke);
+  assert.ok(await cancel.isEnabled());
+  assert.ok(await apply.isEnabled());
+  await cancel.click();
+  await pixel(0.5, 0.5, original);
+  assert.ok(await preview.evaluate((node) => node === document.activeElement));
+  assert.equal(await revision(), afterStroke);
+  assert.ok(await cancel.isDisabled());
+  assert.ok(await apply.isDisabled());
+  assert.ok((await page.locator("#filterStatus").innerText()).includes("Den sparade bilden är oförändrad"));
+
+  await intensity.evaluate((node: HTMLInputElement) => {
+    node.value = "50";
+    node.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  assert.equal(await page.locator("#filterIntensityOutput").innerText(), "50%");
+  assert.equal(await revision(), afterStroke);
+  await pixel(0.5, 0.5, original);
+  assert.ok(await apply.isDisabled(), "changing intensity alone does not preview or commit");
+  await preview.click();
+  await pixel(0.5, 0.5, [128, 128, 128, 255]);
+  assert.equal(await revision(), afterStroke);
+
+  await commit(() => apply.click());
+  assert.equal(await revision(), afterStroke + 1);
+  assert.ok(await preview.evaluate((node) => node === document.activeElement));
+  await pixel(0.5, 0.5, [128, 128, 128, 255]);
+  await commit(() => page.locator("#undo").click());
+  await pixel(0.5, 0.5, original);
+  await commit(() => page.locator("#redo").click());
+  await pixel(0.5, 0.5, [128, 128, 128, 255]);
+  await page.reload();
+  await page.locator('#notice[data-state="restored"]').waitFor();
+  await pixel(0.5, 0.5, [128, 128, 128, 255]);
+  assert.ok(await page.locator("#undo").isEnabled());
+  assert.ok(await page.locator("#redo").isDisabled());
+  assert.ok((await page.locator("#filterStatus").innerText()).includes("Invertering tillämpad"));
+  await page.locator("#language").click();
+  assert.equal(await page.getByRole("button", { name: "Original" }).count(), 1);
+  assert.equal(await page.getByRole("button", { name: "Apply filter" }).count(), 1);
+  await page.setViewportSize({ width: 320, height: 780 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  assert.deepEqual(errors, []);
+});
+
+test("D05 preview follows the selected layer and cancels on edits, locks and hidden targets", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  const canvas = page.locator("canvas");
+  const revision = async () => Number(await page.locator("#notice").getAttribute("data-revision"));
+  async function commit(action: () => Promise<unknown>) {
+    const previous = await revision();
+    await action();
+    await page.waitForFunction(
+      (value) => {
+        const notice = document.querySelector<HTMLElement>("#notice");
+        return notice?.dataset.state === "saved" && Number(notice.dataset.revision) > value;
+      },
+      previous,
+    );
+  }
+  async function pixel(x: number, y: number, expected: number[]) {
+    await page.waitForFunction(
+      ({ x, y, expected }) => {
+        const c = document.querySelector("canvas");
+        const data = c?.getContext("2d")?.getImageData(Math.round(c.width * x), Math.round(c.height * y), 1, 1).data;
+        return expected.every((value, i) => value === data?.[i]);
+      },
+      { x, y, expected },
+    );
+  }
+  async function tapAt(x: number, y: number) {
+    await canvas.scrollIntoViewIfNeeded();
+    const box = await canvas.boundingBox();
+    assert.ok(box);
+    await canvas.click({ position: { x: box.width * x, y: box.height * y } });
+  }
+  await page.locator("#color").fill("#0000ff");
+  await page.locator("#tool").selectOption("pen");
+  await commit(() => tapAt(0.25, 0.25));
+  await commit(() => page.getByRole("button", { name: "Nytt lager" }).click());
+  await commit(() => tapAt(0.25, 0.25));
+  const radios = page.locator('#layerList input[type="radio"]');
+  assert.equal(await radios.count(), 2);
+  const layerTwoBlue = [0, 0, 255, 255];
+  await page.getByRole("button", { name: "Förhandsvisa" }).click();
+  await pixel(0.25, 0.25, [255, 255, 0, 255]);
+  const beforeTargetChange = await revision();
+  await radios.nth(1).check();
+  assert.ok(await page.getByRole("button", { name: "Original" }).isDisabled());
+  assert.ok((await page.locator("#filterStatus").innerText()).includes("togs bort"));
+  await pixel(0.25, 0.25, layerTwoBlue);
+  assert.equal(await revision(), beforeTargetChange);
+
+  await radios.nth(0).check();
+  await page.getByRole("button", { name: "Förhandsvisa" }).click();
+  await pixel(0.25, 0.25, [255, 255, 0, 255]);
+  await page.locator("#color").fill("#ff0000");
+  await commit(() => tapAt(0.75, 0.75));
+  assert.ok(await page.getByRole("button", { name: "Original" }).isDisabled());
+  await pixel(0.25, 0.25, layerTwoBlue);
+  await pixel(0.75, 0.75, [255, 0, 0, 255]);
+
+  await commit(() => page.getByRole("button", { name: "Lås Lager 1" }).click());
+  await commit(() => page.getByRole("button", { name: "Lås Lager 2" }).click());
+  assert.ok(await page.getByRole("slider", { name: "Styrka" }).isDisabled());
+  assert.ok((await page.locator("#filterStatus").innerText()).includes("Lås upp det aktiva lagret"));
+  await commit(() => page.getByRole("button", { name: "Lås upp Lager 2" }).click());
+  assert.ok(await page.getByRole("slider", { name: "Styrka" }).isEnabled());
+  await commit(() => page.getByRole("checkbox", { name: "Dölj Lager 2" }).click());
+  assert.ok(await page.getByRole("slider", { name: "Styrka" }).isDisabled());
+  assert.ok((await page.locator("#filterStatus").innerText()).includes("Visa det aktiva lagret"));
+  await commit(() => page.getByRole("checkbox", { name: "Visa Lager 2" }).click());
+  assert.ok(await page.getByRole("slider", { name: "Styrka" }).isEnabled());
+  assert.deepEqual(errors, []);
+});
+
 test("D05 drawing page loads the allowlisted uniform blend module", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());

@@ -34,6 +34,12 @@ Låsta lager kan inte väljas eller ändras. Opacitetens synliga procentvärde f
 
 Detta webbprov täcker endast motorns nuvarande lokala lageroperationer. Blandningslägen, duplicering, sammanslagning och fullständig editor ingår inte. Ritverktyg, text och rensa använder det valda olåsta lagret; pipetten provar den synliga kompositionen. Ett dolt aktivt lager anges i statusraden.
 
+## Filterförhandsvisning i det lokala ritprovet
+
+Panelen erbjuder bara invertering på det aktiva, synliga och olåsta lagret. Välj **Förhandsvisa** för att visa aktuell styrka; reglaget uppdaterar bara en aktiv förhandsvisning. **Original** avbryter den tillfälliga förhandsvisningen utan att spara eller skapa historik. **Tillämpa filter** sparar den som en ångringsbar operation som återställs ur journalen. Om ett nytt drag, ett lagerbyte eller en annan ritoperation ändrar bilden tas förhandsvisningen bort.
+
+Detta är en lokal motorprototyp, inte ett prestandalöfte. D05 är fortsatt öppet: rendering kan pausa märkbart, särskilt vid första förhandsvisning, flera lager och halvtransparenta lager. Filterreglagen är inte aktiverade i spel eller en fristående studio.
+
 ## Pipett och rensa
 
 Pipetten hämtar färgen från den synliga bilden, inklusive alfa, och återgår till föregående verktyg eller till penna efter suddgummi. Ett manuellt färgval blir helt täckande. Färgprov ändrar varken bilden eller historiken.
