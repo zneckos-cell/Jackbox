@@ -53,6 +53,13 @@ export function drawingPage(locale: Locale, styles: string, nonce: string) {
  <button id="panRight" type="button" aria-label="${t.panRight}" title="${t.panRight}">→</button>
  <button id="panDown" type="button" aria-label="${t.panDown}" title="${t.panDown}">↓</button>
  </nav>
+ <fieldset id="layerPanel" class="layer-panel">
+ <legend id="layersLegend">${t.layers}</legend>
+ <button id="addLayer" type="button" aria-describedby="layerLimitHint">${t.addLayer}</button>
+ <p id="layerLimitHint" hidden>${t.layerLimit}</p>
+ <p id="layerStatus" role="status" aria-live="polite"></p>
+ <ul id="layerList" aria-labelledby="layersLegend"></ul>
+ </fieldset>
  <div class="tools">
 <label><span id="toolLabel">${t.tool}</span>
 <select id="tool" aria-describedby="toolHint">

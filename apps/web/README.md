@@ -26,6 +26,12 @@ Webbläsarprovet kontrollerar även delmoment av D01–D03 och D08 med mus, emul
 
 Vyreglagen zoomar mellan 100 och 400 procent med zoompunkten centrerad. Fyra riktade knappar panorerar bilden i steg; **Återställ vy** går tillbaka till hela dokumentet. Zoom och panorering är endast visning och sparas inte i ritjournalen. Ritmotorns `clientToDocument()`-mappning används även för textplacering och pipett så att de träffar samma dokumentpunkt i alla vyer. Webbprovet kontrollerar pixelplacering efter zoom och panorering i Edge.
 
+## Lager i det lokala ritprovet
+
+Lagerpanelen visar översta lagret först. Välj aktivt lager med radioknapparna och visa eller dölj det med kryssrutan som anger status i text. **Nytt lager** skapar ett tomt transparent lager ovanpå och väljer det. Upp till 20 lager visas; gränsen anges när knappen stängs av. Lagerbyte är lokalt UI-tillstånd. Skapa och visa/dölj är ritoperationer och sparas med historiken, så ångra/gör om och omladdning återställer dem.
+
+Detta webbprov stöder bara skapa, välja och visa/dölja lager med motorns nuvarande API. Omordning, namnbyte, lås, opacitet, blandningslägen, sammanslagning och filterreglage ingår inte. Ritverktyg, text och rensa använder det valda lagret; pipetten provar den synliga kompositionen. Ett dolt aktivt lager anges i statusraden.
+
 ## Pipett och rensa
 
 Pipetten hämtar färgen från den synliga bilden, inklusive alfa, och återgår till föregående verktyg eller till penna efter suddgummi. Ett manuellt färgval blir helt täckande. Färgprov ändrar varken bilden eller historiken.

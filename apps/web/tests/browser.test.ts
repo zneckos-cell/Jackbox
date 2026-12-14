@@ -79,6 +79,7 @@ test("D01 D03 L01 drawing, undo/redo and language switch preserve pen and canvas
   await page.locator("#color").fill("#ff0000");
   await page.getByRole("slider", { name: /Bredd/ }).press("End");
   assert.equal(await page.locator('output[for="size"]').innerText(), "100");
+  await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
   assert.ok(box);
   const y = box.y + box.height / 2;
@@ -208,7 +209,7 @@ test("D01 D03 D08 line, closed shapes and contiguous fill survive history and re
   const canvas = page.locator("canvas");
   const tool = page.getByRole("combobox");
   const color = page.locator("#color");
-  const filled = page.getByRole("checkbox");
+  const filled = page.getByRole("checkbox", { name: /Fylld form/ });
   const saved = () => page.locator('#notice[data-state="saved"]').waitFor();
   const white = [255, 255, 255],
     red = [255, 0, 0],
@@ -227,6 +228,7 @@ test("D01 D03 D08 line, closed shapes and contiguous fill survive history and re
     );
   }
   async function drag(x: number, y: number, endX: number, endY: number) {
+    await canvas.scrollIntoViewIfNeeded();
     const box = await canvas.boundingBox();
     assert.ok(box);
     await page.mouse.move(box.x + x * box.width, box.y + y * box.height);
@@ -496,4 +498,163 @@ test("D02 zoom, pan, eyedropper and text use the same document coordinates", asy
   await page.locator("#language").click();
   assert.equal(await page.getByRole("button", { name: "Panorera vyn åt höger" }).count(), 1);
   assert.deepEqual(errors, []);
+});
+
+test("D03 D04 D08 layers create, select, hide, undo and recover through the journal", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => {
+    server.close();
+  });
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(new URL("/draw/en", url).href);
+  const canvas = page.locator("canvas");
+  async function currentRevision() {
+    return Number(await page.locator("#notice").getAttribute("data-revision"));
+  }
+  async function waitForSavedRevision(previous: number) {
+    await page.waitForFunction(
+      (revision) => {
+        const notice = document.querySelector<HTMLElement>("#notice");
+        return notice?.dataset.state === "saved" && Number(notice.dataset.revision) > revision;
+      },
+      previous,
+    );
+  }
+  async function commit(action: () => Promise<unknown>) {
+    const previous = await currentRevision();
+    await action();
+    await waitForSavedRevision(previous);
+  }
+  const pixel = async (x: number, y: number, expected: number[]) =>
+    page.waitForFunction(
+      ({ x, y, expected }) => {
+        const c = document.querySelector("canvas");
+        const data = c?.getContext("2d")?.getImageData(Math.round(c.width * x), Math.round(c.height * y), 1, 1).data;
+        return expected.every((value, i) => value === data?.[i]);
+      },
+      { x, y, expected },
+    );
+  async function clickAt(x: number, y: number) {
+    const box = await canvas.boundingBox();
+    assert.ok(box);
+    await canvas.click({ position: { x: box.width * x, y: box.height * y } });
+  }
+  async function dragAt(x: number, y: number, endX: number, endY: number) {
+    await canvas.scrollIntoViewIfNeeded();
+    const box = await canvas.boundingBox();
+    assert.ok(box);
+    const previous = await currentRevision();
+    await page.mouse.move(box.x + box.width * x, box.y + box.height * y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * endX, box.y + box.height * endY);
+    await page.mouse.up();
+    await waitForSavedRevision(previous);
+  }
+  const white = [255, 255, 255],
+    red = [255, 0, 0],
+    blue = [0, 0, 255],
+    green = [0, 255, 0];
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  const layers = page.locator('#layerList input[type="radio"]');
+  assert.equal(await layers.count(), 1);
+  assert.ok(await layers.first().isChecked());
+  await page.locator("#color").fill("#ff0000");
+  await page.locator("#tool").selectOption("pen");
+  await commit(() => clickAt(0.5, 0.5));
+  await pixel(0.5, 0.5, red);
+
+  await commit(() => page.getByRole("button", { name: "New layer" }).click());
+  assert.equal(await layers.count(), 2);
+  assert.ok(await layers.nth(0).isChecked());
+  await commit(() => page.locator("#undo").click());
+  assert.equal(await layers.count(), 1);
+  await pixel(0.5, 0.5, red);
+  await commit(() => page.locator("#redo").click());
+  assert.equal(await layers.count(), 2);
+  assert.ok(await layers.nth(1).isChecked());
+  await layers.nth(0).check();
+  assert.ok((await page.locator("#layerStatus").innerText()).includes("Layer 2"));
+  await layers.nth(1).check();
+  assert.ok((await page.locator("#layerStatus").innerText()).includes("Layer 1"));
+  await page.locator("#color").fill("#ff00ff");
+  await page.locator("#tool").selectOption("pen");
+  await commit(() => clickAt(0.75, 0.75));
+  await pixel(0.75, 0.75, [255, 0, 255]);
+  await layers.nth(0).check();
+  assert.ok((await page.locator("#layerStatus").innerText()).includes("Layer 2"));
+
+  await page.locator("#color").fill("#0000ff");
+  await page.locator("#tool").selectOption("pen");
+  await commit(() => clickAt(0.5, 0.5));
+  await pixel(0.5, 0.5, blue);
+  await page.locator("#color").fill("#00ff00");
+  await page.locator("#tool").selectOption("rectangle");
+  await page.getByRole("checkbox", { name: "Filled shape" }).check();
+  await dragAt(0.2, 0.2, 0.3, 0.3);
+  await pixel(0.25, 0.25, green);
+  await page.locator("#color").fill("#ffff00");
+  await page.locator("#tool").selectOption("text");
+  await page.getByRole("textbox", { name: "Your text" }).fill("A");
+  await commit(() => clickAt(0.65, 0.35));
+  await page.locator("#color").fill("#ffffff");
+  await page.locator("#tool").selectOption("picker");
+  await clickAt(0.5, 0.5);
+  assert.equal(await page.locator("#color").inputValue(), "#0000ff");
+  assert.ok(await layers.nth(0).isChecked());
+
+  await page.locator("#clear").click();
+  await commit(() => page.getByRole("dialog").getByRole("button", { name: "Clear layer" }).click());
+  await pixel(0.5, 0.5, red);
+  await pixel(0.25, 0.25, white);
+  await commit(() => page.locator("#undo").click());
+  await pixel(0.5, 0.5, blue);
+  await pixel(0.25, 0.25, green);
+
+  await commit(() => page.getByRole("checkbox", { name: "Hide Layer 2" }).click());
+  await pixel(0.5, 0.5, red);
+  await pixel(0.25, 0.25, white);
+  await page.reload();
+  await page.locator('#notice[data-state="restored"]').waitFor();
+  assert.equal(await layers.count(), 2);
+  assert.ok(!(await page.getByRole("checkbox", { name: "Show Layer 2" }).isChecked()));
+  await pixel(0.5, 0.5, red);
+  await pixel(0.75, 0.75, [255, 0, 255]);
+  await commit(() => page.locator("#undo").click());
+  await pixel(0.5, 0.5, blue);
+  await pixel(0.25, 0.25, green);
+  await commit(() => page.locator("#redo").click());
+  await pixel(0.5, 0.5, red);
+  assert.deepEqual(errors, []);
+});
+
+test("D04 layer creation disables at 20 with a localized accessible reason", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => {
+    server.close();
+  });
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  const add = page.getByRole("button", { name: "Nytt lager" });
+  for (let count = 1; count < 20; count++) await add.click();
+  const radios = page.locator('#layerList input[type="radio"]');
+  await page.waitForFunction(() => document.querySelectorAll('#layerList input[type="radio"]').length === 20);
+  assert.equal(await radios.count(), 20);
+  assert.ok(await add.isDisabled());
+  assert.ok(await page.locator("#layerLimitHint").isVisible());
+  assert.ok((await page.locator("#layerStatus").innerText()).includes("20"));
+  assert.deepEqual(await page.locator("#layerLimitHint").getAttribute("hidden"), null);
 });
