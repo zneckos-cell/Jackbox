@@ -241,3 +241,17 @@ Sätt `D05_BLEND_AB=half` inför `pnpm --filter @jackbox/drawing-engine run test
 | 20 | B uppslag | 1,2–1,9 | 78,6–81,5 | 12,5–13,7 | 15,1–16,0 | 16,3–27,0 |
 
 I denna Edge-körning klarade alla nio uppslagsserier p95 på 16,7 ms efter uppvärmning. Första anropet med 20 lager tog 78,6–81,5 ms inklusive uppbyggnad av underlaget. Enskilda mätningar efter uppvärmning tog upp till 27,0 ms. Resultaten gäller enbart detta fall på dator. **D05 är fortsatt öppet.**
+
+#### Oberoende kontroll av lageropacitet 0,5 efter integrationen i `40a059c`
+
+Samordnaren körde `D05_BLEND_AB=half` separat i Edge på huvudgrenen med samma enhetliga alfa 128 på översta lagret och opakt underlag. Varje intervall omfattar tre serier med fem uppvärmningar och 100 mätningar per serie. Alla tider anges i ms. Förberedelsen av uppslag ingår i första anropet.
+
+| Lager | A direkt p95 | B uppslag p95 | Första anrop A | Första anrop B | Förberedelse B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 61,0–62,3 | 15,8–16,8 | 53,6–73,4 | 16,3–20,5 | 1,5–4,1 |
+| 5 | 55,9–60,0 | 14,4–15,9 | 60,4–78,3 | 27,0–36,8 | 1,3–6,8 |
+| 20 | 51,0–56,1 | 13,8–15,4 | 111,0–121,6 | 74,5–84,1 | 1,3–1,8 |
+
+Uppslag gav lägre p95 än direkt beräkning vid alla tre lagerantal. En uppslagsserie med ett lager nådde 16,8 ms och överskred därmed målet på 16,7 ms. Första anropet överskred målet i samtliga serier med fem och tjugo lager. **D05 är fortsatt öppet.**
+
+Samordnarens `pnpm check` passerade med 69 godkända ritmotortester. Webbens separata Edge-prov passerade 11 av 11 tester.
