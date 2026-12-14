@@ -49,6 +49,22 @@ test("D05 only a uniform fractional alpha enables the one-table cache", () => {
   }
 });
 
+test("D05 preview validation detects late mismatches, edits and different layers", () => {
+  const cache = new UniformBlend();
+  const bytes = new Uint8ClampedArray(128).fill(128);
+  const first = cache.prepare(bytes, 0.5);
+  assert.ok(first);
+  bytes[127] = 64;
+  assert.equal(cache.prepare(bytes, 0.5), undefined);
+  assert.equal(cache.prepare(bytes, 0.5), undefined);
+  assert.equal(cache.prepare(bytes.subarray(0, 8), 0.5), first);
+  bytes[127] = 128;
+  bytes[31] = 0;
+  assert.equal(cache.prepare(bytes, 0.5), undefined);
+  bytes[31] = 128;
+  assert.equal(cache.prepare(bytes, 0.5), first);
+});
+
 test("D05 final uniform lookup emits the same RGB bytes as direct composition", () => {
   const background = new Raster(256, 256, "#00000000");
   const source = new Raster(256, 256, "#00000000");
@@ -80,6 +96,44 @@ test("D05 final uniform lookup emits the same RGB bytes as direct composition", 
     return result;
   }
   assert.deepEqual(render(fast), render(direct));
+
+  // Every source/base channel pair for every alpha byte, including both
+  // fallback endpoints, with and without a committed filter on the final layer.
+  const cache = new UniformBlend();
+  const layerId = LayerId.parse(crypto.randomUUID());
+  for (let alpha = 0; alpha <= 255; alpha++) {
+    source.clear();
+    source.fill({
+      layerId,
+      at: { x: 0, y: 0, pressure: 1 },
+      tolerance: 0,
+      color: `#112233${alpha.toString(16).padStart(2, "0")}`,
+    });
+    // Preserve the fill's alpha while exercising every source channel.
+    for (let i = 0; i < 65536; i++) {
+      source.bytes[4 * i] = source.bytes[4 * i + 2] = i >>> 8;
+      source.bytes[4 * i + 1] = 255 - (i >>> 8);
+    }
+    for (const layer of [
+      { raster: source, opacity: 1 },
+      { raster: source, opacity: 0.42, table },
+    ]) {
+      fast.composeTop(layer, cache);
+      direct.recompose([...lower, layer]);
+      assert.deepEqual(render(fast), render(direct));
+    }
+  }
+  const point = { x: 1, y: 1, pressure: 1 };
+  source.draw({ tool: "eraser", color: "#000000ff", sizePx: 1 }, point, point, new Uint8Array(65536));
+  // Once a stroke invalidates the fill proof, exercise the arithmetic fallback
+  // with every alpha/channel combination, including transparent holes.
+  for (let i = 0; i < 65536; i++) source.bytes[i * 4 + 3] = i & 255;
+  for (const opacity of [0, 0.42, 0.5, 1]) {
+    const mixed = { raster: source, opacity, table };
+    fast.composeTop(mixed, cache);
+    direct.recompose([...lower, mixed]);
+    assert.deepEqual(render(fast), render(direct));
+  }
 });
 
 test("D05 uniform alpha is revalidated after cancellation, edits, target switches and history", () => {
@@ -192,4 +246,38 @@ test("D05 one table is keyed by exact layer opacity and pixel alpha", () => {
     bytes[7] = 127;
     assert.equal(cache.prepare(bytes, 0.5), undefined);
   }
+});
+
+test("D05 only proven full fills can use the ordinary lookup, without scanning alpha", (t) => {
+  const source = new Raster(4, 1, "#00000000");
+  const copy = new Raster(4, 1, "#00000000");
+  const output = new Raster(4, 1, "#ffffffff");
+  const layerId = LayerId.parse(crypto.randomUUID());
+  const point = { x: 1, y: 0, pressure: 1 };
+  const fill = (color: string) => source.fill({ layerId, at: point, tolerance: 0, color });
+  const cache = new UniformBlend();
+  const lookup = t.mock.method(cache, "forAlpha");
+  const scan = t.mock.method(cache, "prepare");
+  const composed = (raster: Raster, expected: boolean) => {
+    const before = lookup.mock.callCount();
+    assert.ok(output.cacheOpaqueBase([]));
+    output.composeTop({ raster, opacity: 0.5 }, cache);
+    assert.equal(lookup.mock.callCount(), before + Number(expected));
+    assert.equal(scan.mock.callCount(), 0);
+  };
+  fill("#aabbcc80");
+  composed(source, true);
+  copy.copyFrom(source);
+  composed(copy, true);
+  source.draw({ tool: "eraser", sizePx: 1, color: "#000000ff" }, point, point, new Uint8Array(4));
+  composed(source, false);
+  fill("#11335540");
+  composed(source, false);
+  composed(copy, true);
+  copy.compositeFrom(source);
+  composed(copy, false);
+  source.clear();
+  composed(source, false);
+  fill("#120033ff");
+  composed(source, true);
 });

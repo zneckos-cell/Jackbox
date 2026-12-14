@@ -108,7 +108,7 @@ function measurePreview(engine: typeof pen, target: LayerId, ctx: CanvasRenderin
   }
 }
 export const probe = {
-  profileFullRender() {
+  profileFullRender(compare = false) {
     const width = 1920, height = 1080;
     const surface = document.createElement("canvas");
     surface.width = width;
@@ -127,24 +127,108 @@ export const probe = {
     fill(target.raster, "#12345680");
     const coverage = new Uint8Array(width * height);
     const reports = [];
-    for (const scene of ["empty", "one", "sparse", "dense"]) {
-      if (scene === "dense") {
+    const cache = new UniformBlend();
+    const invert = Uint8Array.from({ length: 256 }, (_, value) => 255 - value);
+    const scenes = compare
+      ? ["sparse", "filter", "opacity", "mixed", "late", "dense", "denseOpaque"]
+      : ["empty", "one", "sparse", "dense"];
+    for (const scene of scenes) {
+      if (scene === "mixed" || scene === "late" || scene === "dense" || scene === "denseOpaque") {
+        target.raster.clear();
+        fill(target.raster, scene === "denseOpaque" ? "#123456ff" : "#12345680");
+      }
+      if (scene === "mixed" || scene === "late") {
+        const point =
+          scene === "mixed" ? { x: 1 / (width - 1), y: 0, pressure: 1 } : { x: 1, y: 1, pressure: 1 };
+        target.raster.draw({ tool: "eraser", sizePx: 1, color: "#000000ff" }, point, point, coverage);
+        if (target.raster.sampleColor(point) !== "#00000000") throw Error("missingHole");
+      } else if (scene === "dense") {
         first.raster.clear();
         fill(first.raster, "#223344ff");
         for (const entry of lower.slice(1)) entry.raster.copyFrom(first.raster);
       } else {
         for (const [i, entry] of lower.entries()) {
-          if (!(scene === "one" && i === 0) && !(scene === "sparse" && i > 0)) continue;
-          const point = {x:i/19,y:0.5,pressure:1};
-          entry.raster.draw({tool:"pen",sizePx:1,color:"#223344ff"},point,point,coverage);
+          if (!(scene === "one" && i === 0) && !(scene === "sparse" && (compare || i > 0))) continue;
+          const point = { x: i / 19, y: 0.5, pressure: 1 };
+          entry.raster.draw({ tool: "pen", sizePx: 1, color: "#223344ff" }, point, point, coverage);
         }
+      }
+      if (compare) {
+        const a: number[] = [],
+          b: number[] = [],
+          prep: number[] = [];
+        const session = new UniformBlend();
+        let hits = 0,
+          lookups = 0;
+        const lookup = result.previewOverOpaque;
+        let arithmetic = 0;
+        result.previewOverOpaque = (source, table, blend, opacity) => {
+          if (blend) lookups++;
+          else arithmetic++;
+          lookup.call(result, source, table, blend, opacity);
+        };
+        const prepare = session.forAlpha.bind(session);
+        session.forAlpha = (alpha, opacity) => {
+          const start = performance.now();
+          const value = prepare(alpha, opacity);
+          prep.push(performance.now() - start);
+          if (value) hits++;
+          return value;
+        };
+        function run(fast: boolean, n: number) {
+          if (!target || !ctx) throw Error("setup");
+          const layer = {
+            raster: target.raster,
+            opacity: scene === "denseOpaque" ? 1 : scene === "opacity" && n % 2 ? 0.42 : 0.5,
+            table: scene === "filter" ? invert : undefined,
+          };
+          const start = performance.now();
+          if (!result.cacheOpaqueBase(lower, true)) throw Error("prefix");
+          if (fast) result.composeTop(layer, session);
+          else result.recompose([layer], undefined, true);
+          result.render(ctx);
+          return performance.now() - start;
+        }
+        const firstA = run(false, 0);
+        const pixel = ctx.getImageData(0, 540, 1, 1).data.join(",");
+        const firstB = run(true, 0);
+        if (pixel !== ctx.getImageData(0, 540, 1, 1).data.join(",")) throw Error("topPixel");
+        for (let n = 1; n <= 24; n++) {
+          const directFirst = n % 4 < 2;
+          const one = run(!directFirst, n);
+          const two = run(directFirst, n);
+          if (n <= 4) continue;
+          a.push(directFirst ? one : two);
+          b.push(directFirst ? two : one);
+        }
+        const expected = ["mixed", "late", "denseOpaque"].includes(scene) ? 0 : 25;
+        if (
+          prep.length !== (scene === "mixed" || scene === "late" ? 0 : 25) ||
+          hits !== expected ||
+          lookups !== expected
+        )
+          throw Error("path");
+        if (arithmetic !== 25 - expected) throw Error("fallback");
+        result.previewOverOpaque = lookup;
+        reports.push({
+          scene,
+          lookups,
+          arithmetic,
+          firstA,
+          firstB,
+          firstPrep: prep[0] ?? 0,
+          prep: stats(prep.slice(5)),
+          a: stats(a),
+          b: stats(b),
+        });
+        continue;
       }
       const prefix: number[] = [], blend: number[] = [], publish: number[] = [], total: number[] = [];
       for (let n = -3; n < 20; n++) {
         const start = performance.now();
         if (!result.cacheOpaqueBase(lower,true)) throw Error("prefix");
         const cached = performance.now();
-        result.recompose(top, undefined, true);
+        result.composeTop(target, cache);
         const composed = performance.now();
         result.render(ctx);
         const end = performance.now();

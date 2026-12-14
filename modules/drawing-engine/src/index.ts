@@ -387,7 +387,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         !target && top && !dirty && !drag && !unfinishedStroke() && layers.length > 1 &&
         compositeRaster.cacheOpaqueBase(layers.slice(0, -1), true)
       ) {
-        compositeRaster.recompose([top], undefined, true);
+        compositeRaster.composeTop(top, uniformBlend);
         preparedBase = { revision: doc.revision, top: top.raster };
       } else if (!direct?.table) {
         const index = preview ? layers.findIndex((entry) => entry.raster === preview) : -1;

@@ -1,4 +1,5 @@
 import type { DrawingOperation } from "@jackbox/types/drawing";
+import type { UniformBlend } from "./filters/uniform-blend.ts";
 import { floodFill } from "./tools/fill/flood.ts";
 
 export type Stroke = Extract<DrawingOperation, { kind: "stroke" }>["payload"];
@@ -10,6 +11,8 @@ function rgba(color: string) {
   return [packed >>> 24, (packed >>> 16) & 255, (packed >>> 8) & 255, packed & 255] as const;
 }
 
+const identity = Uint8Array.from({ length: 256 }, (_, value) => value);
+
 type Layer = { raster: Raster; opacity: number; table?: Uint8Array | undefined };
 
 export class Raster {
@@ -20,6 +23,9 @@ export class Raster {
 
   // Conservative hint only. The prefix pass still checks every candidate pixel.
   private mayHaveMixedAlpha = false;
+  // Only a fill replacing every pixel proves uniformity. Draws, partial fills
+  // and merges drop the proof. A failed proof never triggers a full scan.
+  private filledAlpha: number | undefined;
   // Conservative byte range for layer writes, independent of consumed dirty
   // rectangles. Erasing never shrinks the range. Unknown ranges scan in full.
   private firstWrite = 0;
@@ -43,6 +49,7 @@ export class Raster {
   clear() {
     this.bytes.fill(0);
     this.hasContent = false;
+    this.filledAlpha = undefined;
     this.firstWrite = this.bytes.length;
     this.endWrite = 0;
     this.mayHaveMixedAlpha = false;
@@ -80,6 +87,7 @@ export class Raster {
   copyFrom(source: Raster) {
     this.bytes.set(source.bytes);
     this.hasContent = source.hasContent;
+    this.filledAlpha = source.filledAlpha;
     this.firstWrite = source.firstWrite;
     this.endWrite = source.endWrite;
     this.mayHaveMixedAlpha = source.mayHaveMixedAlpha;
@@ -156,7 +164,17 @@ export class Raster {
     return true;
   }
 
-  previewOverOpaque(source: Raster, table: Uint8Array, blend?: Uint8ClampedArray) {
+  // Final visible layer only, after cacheOpaqueBase succeeded. Unknown
+  // source alpha uses per-pixel arithmetic without a validation scan.
+  composeTop(top: Layer, cache: UniformBlend) {
+    if (top.raster.hasContent && top.opacity > 0) {
+      const alpha = top.raster.filledAlpha;
+      const blend = alpha === undefined ? undefined : cache.forAlpha(alpha, top.opacity);
+      this.previewOverOpaque(top.raster, top.table ?? identity, blend, top.opacity);
+    } else this.recompose([top], undefined, true);
+  }
+
+  previewOverOpaque(source: Raster, table: Uint8Array, blend?: Uint8ClampedArray, opacity = 1) {
     const bytes = source.bytes;
     const out = this.composite;
     const base = this.bytes;
@@ -171,7 +189,7 @@ export class Raster {
     }
     for (let i = 0; i < bytes.length; i += 4) {
       // Base alpha and output alpha are both exactly 1 for every input byte.
-      const alpha = (bytes[i + 3] ?? 0) / 255;
+      const alpha = ((bytes[i + 3] ?? 0) / 255) * opacity;
       const under = 1 - alpha;
       out[i] = (table[bytes[i] ?? 0] ?? 0) * alpha + (base[i] ?? 0) * under;
       out[i + 1] = (table[bytes[i + 1] ?? 0] ?? 0) * alpha + (base[i + 1] ?? 0) * under;
@@ -250,6 +268,7 @@ export class Raster {
     if (opacity === 0 || !source.hasContent) return;
     this.hasContent = true;
     this.mayHaveMixedAlpha = true;
+    this.filledAlpha = undefined;
     this.firstWrite = 0;
     this.endWrite = this.bytes.length;
     for (let i = 0; i < this.composite.length; i += 4) {
@@ -267,12 +286,14 @@ export class Raster {
   }
 
   fill(payload: Extract<DrawingOperation, { kind: "fill" }>["payload"]) {
-    floodFill(this.bytes, this.width, this.height, payload, (offset) => {
+    const changed = floodFill(this.bytes, this.width, this.height, payload, (offset) => {
       this.updateComposite(offset);
       const pixel = offset / 4;
       this.markDirty({ left: pixel % this.width, top: Math.floor(pixel / this.width), right: pixel % this.width, bottom: Math.floor(pixel / this.width) });
     });
-    if (Number.parseInt(payload.color.slice(7, 9), 16) > 0) this.hasContent = true;
+    const alpha = Number.parseInt(payload.color.slice(7, 9), 16);
+    if (changed) this.filledAlpha = changed === this.width * this.height ? alpha : undefined;
+    if (alpha > 0) this.hasContent = true;
   }
 
   render(target: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
@@ -307,6 +328,7 @@ export class Raster {
     const erase = style.tool === "eraser";
     if (!erase && ink[3] === 0) return;
     this.hasContent = true;
+    this.filledAlpha = undefined;
     this.markDirty({
       left: Math.floor(Math.min(x0, x0 + dx) - radius),
       top: Math.floor(Math.min(y0, y0 + dy) - radius),
