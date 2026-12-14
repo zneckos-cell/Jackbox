@@ -207,3 +207,18 @@ Mätningen kontrollerar att varje serie anropar `prepare` exakt en gång och anv
 Separat fyllning av tabellen vid 100 alfavärden tog p50 0,2 ms, p95 0,3–0,5 ms och maximalt 1,4 ms. Kontroll av hela alfakanalen inklusive första tabellen tog 4,9–5,3 ms. Förnyad kontroll när samma tabell kunde användas tog 1,3–1,7 ms. Första anropet omfattar även sammansättning av underlaget.
 
 I den första Edge-körningen pågick även andra modulkontroller under delar av körningen. Den andra körningen startades efter att dessa hade avslutats. Uppslag gav lägre median i båda körningarna men bara en av sex uppslagsserier klarade p95 16,7 ms. I den andra körningen var högsta enskilda tid med uppslag 51,5 ms mot 40,5 ms med direkt beräkning. Ingen stabil förbättring av de långsammaste bilderna är verifierad. Mätningen avser synkront arbete inklusive Canvas-rendering. **D05 är fortsatt öppet.**
+
+#### Samordnarens separata kontroll efter integrationen
+
+Samordnaren körde `D05_BLEND_AB=1` i Edge 159 på samma femlagersdokument vid 1920×1080. Provet gäller enbart det översta lagret med opacitet 1, enhetlig pixelalfa 128 och ett exakt opakt underlag. Alla 105 bilder per serie använde den avsedda beräkningsvägen. Tabellen grupperar de tre serierna per variant. Tiderna anges i ms och omfattar fem uppvärmningar följda av 100 mätningar per serie. Första anropet och tiden för att förbereda uppslag redovisas separat från percentilerna.
+
+| Variant | Serie | Första anrop | Förberedelse av uppslag | p50 | p95 | Max |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A direkt | 1 | 41,1 | – | 18,4 | 21,9 | 26,7 |
+| A direkt | 2 | 31,6 | – | 18,2 | 21,5 | 25,4 |
+| A direkt | 3 | 32,9 | – | 17,7 | 22,1 | 27,4 |
+| B uppslag | 1 | 32,5 | 2,9 | 12,2 | 15,3 | 16,2 |
+| B uppslag | 2 | 31,2 | 1,4 | 12,4 | 14,0 | 15,7 |
+| B uppslag | 3 | 26,4 | 1,2 | 12,1 | 14,6 | 15,9 |
+
+Alla tre uppslagsserier klarade p95-målet på 16,7 ms i denna körning. Första anropet tog längre tid i samtliga serier. Tidigare körningar visar variation och resultatet kan inte överföras till varierande alfa, andra lageropaciteter, lägre filtermål eller mobil. **D05 är fortsatt öppet.**
