@@ -1,5 +1,10 @@
 # Ändringshistorik
 
+## 2026-12-15 | Ritmotor · lägre tröskel för tvåfärgskarta
+
+* På arbetsgrenen `codex/d05-pen-small-maps` sänktes kartgränsen för ett betrott, ensamt ändrat raster från 65 536 till 32 768 pixlar i korrigeringsintervallen. `D05_PROFILE=input` räknar nu intervallens samlade pixelbredd, inte antal radanrop. Pennkurvan omfattar 38 227 intervallpixlar per preview; två separata Edge 159-processer med tolv mätningar per väg gav pennans render-p95-intervall 10,9–13,0/10,4–10,5 ms vid 5 lager, 11,0–13,0/7,5–9,9 ms vid 10 och 12,6–14,6/8,2–9,7 ms vid 20 (tvingad radväg/kandidat). Kandidaten aktiverade kartan i samtliga 15 anrop per profil; bytejämförelser matchade radvägen. Brush-guarden fortsatte hoppa över färgskanningen. Fyllningsprofilens karta förblev exakt. Se [ADR 0008](decisions/0008-two-color-map-threshold.md).
+* `pnpm --filter @jackbox/drawing-engine run check:module` passerade (95/95). `D05_PROFILE=input pnpm --filter @jackbox/drawing-engine run test:browser` passerade i två Edge-processer med profilerna för 5/10/20 lager och vanligt pekar-, viewport-, buffert-, mus-, touch- och resize-smoke. Resultatet gäller syntetisk desktopprofil på Edge 159; 60 FPS är inte verifierat som stabilt och mobil saknas.
+
 ## 2026-12-15 | Ritmotor · realistiska previewprofiler
 
 * `D05_PROFILE=input` mäter pennkurva, mjuk penselkurva och sluten kontur med fyllning genom ritmotorns inputväg, och skiljer operation, preview-setup och render från varandra. Kandidatens och den exakta radreservens pixlar matchade i tre parade kontrollpunkter per scen. Två Edge-processer med tolv mätningar per väg gav render-p95-intervall på 9,7–20,8/9,4–18,8 ms för penna, 14,0–23,8/13,2–30,9 ms för pensel och 14,8–16,3/10,1–10,3 ms för fyllning (radväg/tabell tillåten). Skanningen höjde penselns p95 i en serie; fyllningsscenen använde tabeller i båda serierna. Fyllningsprovet bekräftar ändrat inre och oförändrad utsida. `pnpm --filter @jackbox/drawing-engine run check:module` passerade (93/93) och Edge-provet passerade. Mätningen är syntetisk desktopdata; fysisk mobil och stabil 60 FPS återstår.

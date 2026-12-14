@@ -19,6 +19,8 @@ function rgba(color: string) {
 }
 
 const identity = Uint8Array.from({ length: 256 }, (_, value) => value);
+const MAX_CORRECTED_ROWS = 2048;
+const MIN_COLOR_MAP_PIXELS = 32_768;
 
 type Layer = { raster: Raster; opacity: number; table?: Uint8Array | undefined };
 
@@ -341,9 +343,9 @@ export class Raster {
       pixels += end - left;
       spans++;
       // Limit the extra full-image lookup to the largest area tested against full composition.
-      if (spans > 2048 || pixels > (this.width * this.height) / 2) return;
+      if (spans > MAX_CORRECTED_ROWS || pixels > (this.width * this.height) / 2) return;
     }
-    if (offset >= 0) return { rows, offset, single: pixels >= 65_536 ? single : undefined };
+    if (offset >= 0) return { rows, offset, single: pixels >= MIN_COLOR_MAP_PIXELS ? single : undefined };
   }
 
   // Only for a preview over an exact cached prefix. Outside these rows the

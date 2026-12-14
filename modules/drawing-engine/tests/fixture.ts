@@ -402,7 +402,7 @@ export const probe = {
     const colorHost = Raster.prototype as unknown as { editColorOffsets: ColorMethod };
     const originalColorMethod = colorHost.editColorOffsets;
     const originalRecompose = Raster.prototype.recompose;
-    let successfulMaps = 0, rowCorrections = 0;
+    let successfulMaps = 0, rowCorrections = 0, correctedPixels = 0;
     colorHost.editColorOffsets = function () {
       const result = originalColorMethod.call(this);
       if (result) successfulMaps++;
@@ -410,13 +410,17 @@ export const probe = {
     };
     const countedColorMethod = colorHost.editColorOffsets;
     Raster.prototype.recompose = function (layers, bounds, base) {
-      if (bounds) rowCorrections++;
+      if (bounds) {
+        rowCorrections++;
+        correctedPixels += bounds.right - bounds.left + 1;
+      }
       return originalRecompose.call(this, layers, bounds, base);
     };
     const fallback: number[] = [], candidate: number[] = [];
     const fallbackSetup: number[] = [], candidateSetup: number[] = [];
     const fallbackTotal: number[] = [], candidateTotal: number[] = [];
     let candidateMaps = 0, candidateRows = 0, fallbackRows = 0;
+    let candidatePixels = 0, fallbackPixels = 0;
     const first = { fallback: 0, candidate: 0 };
     try {
       // Three warmup pairs and twelve alternating measured pairs. Pixel readback is outside timing.
@@ -425,7 +429,7 @@ export const probe = {
         let pairPixels: Uint8ClampedArray | undefined;
         for (const useCandidate of (i % 2 === 0 ? [true, false] : [false, true])) {
           colorHost.editColorOffsets = useCandidate ? countedColorMethod : () => undefined;
-          const beforeMaps = successfulMaps, beforeRows = rowCorrections;
+          const beforeMaps = successfulMaps, beforeRows = rowCorrections, beforePixels = correctedPixels;
           const totalStart = performance.now();
           if (!engine.previewFilter({ target, preset: "invert", intensity: 0.35 + (i % 3) * 0.1 }).ok) throw Error("previewFilter");
           const prepared = performance.now();
@@ -440,8 +444,9 @@ export const probe = {
             (useCandidate ? candidateTotal : fallbackTotal).push(totalElapsed);
           }
           const maps = successfulMaps - beforeMaps, rows = rowCorrections - beforeRows;
-          if (useCandidate) { candidateMaps += maps; candidateRows += rows; }
-          else fallbackRows += rows;
+          const pixels = correctedPixels - beforePixels;
+          if (useCandidate) { candidateMaps += maps; candidateRows += rows; candidatePixels += pixels; }
+          else { fallbackRows += rows; fallbackPixels += pixels; }
           if (sample) {
             const pixels = new Uint8ClampedArray(ctx.getImageData(0, 0, width, height).data);
             if (pairPixels && !pixels.every((value, j) => pairPixels?.[j] === value)) throw Error("inputPreviewParity");
@@ -459,6 +464,10 @@ export const probe = {
           candidate: { setup: stats(candidateSetup), render: stats(candidate), total: stats(candidateTotal) },
         },
         candidateMaps, candidateRows, fallbackRows,
+        intervalPixelsPerPreview: {
+          candidate: candidatePixels / 15,
+          fallback: fallbackPixels / 15,
+        },
       };
     } finally {
       colorHost.editColorOffsets = originalColorMethod;

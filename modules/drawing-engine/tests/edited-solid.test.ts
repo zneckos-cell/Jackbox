@@ -359,6 +359,55 @@ test("D05 large two-color corrections use exact channel maps and three colors fa
   assert.equal(colorScan.outcomes[1], undefined);
 });
 
+test("D05 color maps start at 32768 edited pixels and retain exact fallback", (t) => {
+  const threshold = 32_768;
+  const width = 4096;
+  const run = (pixels: number, addThirdColor = false) => {
+    const height = Math.max(17, Math.ceil(pixels / width));
+    const source = new Raster(width, height, "#00000000"),
+      overlay = new Raster(width, height, "#00000000"),
+      actual = new Raster(width, height, "#ffffffff"),
+      reference = new Raster(width, height, "#ffffffff"),
+      table = Uint8Array.from({ length: 256 }, (_, c) => 255 - c);
+    fill(source, "#12345680");
+    fill(overlay, "#45678380");
+    const point = (x: number, y: number) => ({ x: x / (width - 1), y: y / (height - 1), pressure: 1 });
+    const rowCount = Math.ceil(pixels / width), lastRowWidth = pixels - (rowCount - 1) * width;
+    for (let y = 0; y < rowCount - 1; y++) {
+      overlay.draw({ tool: "pen", color: "#c31123ff", sizePx: 1 }, point(0, y), point(width - 1, y), new Uint8Array(width * height));
+    }
+    const lastY = rowCount - 1, hole = Math.floor(width / 2);
+    overlay.draw({ tool: "pen", color: "#c31123ff", sizePx: 1 }, point(0, lastY), point(hole - 1, lastY), new Uint8Array(width * height));
+    overlay.draw({ tool: "pen", color: "#c31123ff", sizePx: 1 }, point(hole + 1, lastY), point(lastRowWidth - 1, lastY), new Uint8Array(width * height));
+    if (addThirdColor) {
+      const last = point(Math.floor(width / 4), lastY);
+      overlay.draw({ tool: "pen", color: "#18d04bff", sizePx: 1 }, last, last, new Uint8Array(width * height));
+    }
+    const layers = [{ raster: source, opacity: 1, table }, { raster: overlay, opacity: 0.75 }];
+    assert.ok(actual.cacheOpaqueBase([]));
+    const compose = t.mock.method(actual, "recompose");
+    const colorScan = scanSpy(t, overlay);
+    actual.composeMiddle(layers, new UniformBlend());
+    reference.recompose(layers);
+    assert.deepEqual(bytes(actual), bytes(reference));
+    return { compose, colorScan };
+  };
+
+  const below = run(threshold - 1);
+  assert.equal(below.colorScan.mock.mock.callCount(), 0);
+  assert.equal(below.compose.mock.callCount(), 8);
+
+  const at = run(threshold);
+  assert.equal(at.colorScan.mock.mock.callCount(), 1);
+  assert.ok(at.colorScan.outcomes[0]);
+  assert.equal(at.compose.mock.callCount(), 0);
+
+  const third = run(threshold, true);
+  assert.equal(third.colorScan.mock.mock.callCount(), 1);
+  assert.equal(third.colorScan.outcomes[0], undefined);
+  assert.equal(third.compose.mock.callCount(), 8);
+});
+
 test("D05 soft brush edits skip color scans and retain exact row correction", (t) => {
   const w = 512,
     h = 512,
