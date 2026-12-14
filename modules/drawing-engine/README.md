@@ -255,3 +255,24 @@ Samordnaren körde `D05_BLEND_AB=half` separat i Edge på huvudgrenen med samma 
 Uppslag gav lägre p95 än direkt beräkning vid alla tre lagerantal. En uppslagsserie med ett lager nådde 16,8 ms och överskred därmed målet på 16,7 ms. Första anropet överskred målet i samtliga serier med fem och tjugo lager. **D05 är fortsatt öppet.**
 
 Samordnarens `pnpm check` passerade med 69 godkända ritmotortester. Webbens separata Edge-prov passerade 11 av 11 tester.
+
+#### Förberett underlag vid ordinarie helrendering
+
+När flera synliga raster behöver renderas i sin helhet kan motorn först lägga de undre lagren i kompositens befintliga råbuffert och därefter blanda översta lagret en gång. Första förhandsvisningen kan återanvända underlaget om revision och översta raster är oförändrade. Ett lager med tidigare blandad alfa markeras konservativt tills det rensas. Då undviks försöket att förbereda underlaget vid ordinarie rendering, även om pixlarna senare målats över. Transparent bakgrund, delvis genomskinliga underlager eller opacitet mellan 0 och 1 i underlaget kräver fortsatt vanlig sammansättning.
+
+Varje godkänd operation, återställning eller delrendering gör det förberedda underlaget ogiltigt. Små ändringar räknas fortfarande om inom ändrad yta. Utan mellanliggande helrendering måste nästa förhandsvisning själv bygga underlaget. Ett separat prov på 64×64 pixlar räknade en helrendering, noll extra omkompositioner för en oförändrad bild och 100 begränsade uppdateringar på högst 3×3 pixlar för 100 små drag växelvis på två lager. Ett annat prov kontrollerar att första förhandsvisningen återanvänder underlaget utan ny genomgång.
+
+Sätt `D05_BLEND_AB=prefix` före `pnpm --filter @jackbox/drawing-engine run test:browser`. Se `blendReport`. Edge 159.0.4402.55 körde 1920×1080 med enhetlig alfa 128 och lageropacitet 0,5 överst samt glesa, opaka märken under. Tabellen visar intervall över tre serier i ms per version och lagerantal. Varje serie började med en ordinarie helrendering efter opacitetsändring eller avbruten förhandsvisning. Första förhandsvisningen mättes därefter separat och ingår i fem uppvärmningar före 100 mätningar. Aktivt drag avser ett separat prov med 20 uppvärmningar och 100 små penndrag inklusive bekräftelse och rendering per serie.
+
+Före avser motorkoden i `302bb4d` med samma mätprov som efter i `10a033d`. Baslinjen kördes först och den ändrade versionen därefter. Körordningen växlades aldrig, så belastnings- och ordningseffekter kan påverka jämförelsen. Enlagersfallet är en kontroll eftersom förberedelsen kräver minst två synliga lager.
+
+| Lager | Version | Ordinarie helrendering | Första förhandsvisning | Varm p50 | Varm p95 | Aktivt drag p95 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | Före | 45,0–56,0 | 15,2–17,4 | 13,8–16,2 | 16,3–26,7 | 1,9–7,0 |
+| 1 | Efter | 43,8–56,9 | 13,6–16,4 | 12,7–13,6 | 14,6–15,4 | 2,0–7,3 |
+| 5 | Före | 90,0–132,2 | 30,9–44,8 | 13,8–15,6 | 18,5–21,1 | 1,8–7,2 |
+| 5 | Efter | 64,7–86,5 | 13,9–19,5 | 13,5–13,9 | 15,8–16,8 | 1,8–7,5 |
+| 20 | Före | 390,0–395,8 | 80,1–93,7 | 13,3–13,5 | 15,2–16,9 | 1,8–2,0 |
+| 20 | Efter | 116,0–122,2 | 15,2–15,7 | 13,6–14,8 | 15,4–21,9 | 1,8–2,1 |
+
+**Ordinarie helrendering ligger fortfarande över 16,7 ms.** Med 20 lager tog den 116,0–122,2 ms efter ändringen. Den första förhandsvisningen därefter tog 15,2–15,7 ms. De korta dragen låg inom tidsbudgeten både före och efter. Enstaka serier av varma förhandsvisningar överskred p95-målet. En körning per version på dator räcker inte för att verifiera stabil prestanda eller mobil. **D05 är fortsatt öppet.**

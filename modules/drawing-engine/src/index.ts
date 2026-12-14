@@ -91,6 +91,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   let filterPreview: FilterOperation | undefined;
   let renderedFilterTarget: Raster | undefined;
   let opaqueBase: boolean | undefined;
+  let preparedBase: { revision: number; top: Raster } | undefined;
   const uniformBlend = new UniformBlend();
   // undefined needs validation, null means mixed alpha for this preview.
   let blend: Uint8ClampedArray | null | undefined;
@@ -136,6 +137,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   function restore() {
     doc.orderedLayers.splice(0, doc.orderedLayers.length, ...structuredClone(initialLayers));
     doc.committedFilters.length = 0;
+    preparedBase = undefined;
     rasters.clear();
     if (initialLayers.length === 1) {
       const onlyLayer = initialLayers[0];
@@ -308,6 +310,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       restore();
     } else return invalid;
     cancelFilterPreview();
+    preparedBase = undefined;
     seen.add(op.opId);
     doc.revision++;
     if (emit) for (const listener of listeners) listener(structuredClone(op));
@@ -374,7 +377,19 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       // Only the last visible layer can quantize its blend directly to output bytes.
       const direct = preview && top?.raster === preview && top.opacity > 0 ? top : undefined;
       if (renderedFilterTarget !== preview) resetPreviewCache();
-      if (!direct?.table) {
+      // A full ordinary render can fold the exact lower layers once, then
+      // blend the top using the same raw buffer that the first preview reads.
+      if (direct && preparedBase?.top === direct.raster && preparedBase.revision === doc.revision) {
+        opaqueBase = true;
+      }
+      preparedBase = undefined;
+      if (
+        !target && top && !dirty && !drag && !unfinishedStroke() && layers.length > 1 &&
+        compositeRaster.cacheOpaqueBase(layers.slice(0, -1), true)
+      ) {
+        compositeRaster.recompose([top], undefined, true);
+        preparedBase = { revision: doc.revision, top: top.raster };
+      } else if (!direct?.table) {
         const index = preview ? layers.findIndex((entry) => entry.raster === preview) : -1;
         if (index > 0) {
           opaqueBase ??= compositeRaster.cacheOpaqueBase(layers.slice(0, index));

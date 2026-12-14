@@ -284,7 +284,7 @@ export const probe = {
       if (!engine.previewFilter({target:lastLayer,preset:"invert",intensity:1}).ok || !engine.commitFilter().ok) throw Error("commit");
       engine.render(context);
       if (rgb() !== "237,203,169,255") throw Error("committedPixel");
-      if (count === 5 || compareBlend === "half") {
+      if (count === 5 || compareBlend === "half" || compareBlend === "prefix") {
         if (!engine.undo().ok || !engine.clear().ok) throw Error("reset");
         const translucent = DrawingOperation.parse({...fill, opId:crypto.randomUUID(),baseRevision:engine.getDocumentMeta().revision,
           payload:{...fill.payload,color:"#12345680"}});
@@ -366,6 +366,21 @@ export const probe = {
         });
         if (!engine.applyOperation(opacity).ok) throw Error("opacity");
         if (compareBlend === "half") compare(0.5, "250,242,233,255");
+        if (compareBlend === "prefix") {
+          const series = [];
+          for (let run = 0; run < 3; run++) {
+            engine.cancelFilterPreview();
+            const start = performance.now();
+            engine.render(context);
+            const ordinary = performance.now() - start;
+            if (rgb() !== "196,204,213,255") throw Error("ordinaryPixel");
+            const { first, total } = measurePreview(engine, lastLayer, context, 100);
+            if (rgb() !== "250,242,233,255") throw Error("prefixPixel");
+            series.push({ ordinary, first, ...total });
+          }
+          blendReport = JSON.stringify(series);
+          engine.cancelFilterPreview();
+        }
         halfOpacity = measurePreview(engine, lastLayer, context, 20);
         if (rgb() !== "250,242,233,255") throw Error("halfOpacityPixel");
       }
