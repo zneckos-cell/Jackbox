@@ -304,6 +304,44 @@ test("D05 edits at the area threshold fall back after extension or aliased rende
   verify(false);
 });
 
+test("D05 large two-color corrections use exact channel maps and three colors fall back", (t) => {
+  const w = 512,
+    h = 256,
+    source = new Raster(w, h, "#00000000"),
+    overlay = new Raster(w, h, "#00000000"),
+    actual = new Raster(w, h, "#ffffffff"),
+    reference = new Raster(w, h, "#ffffffff"),
+    table = Uint8Array.from({ length: 256 }, (_, c) => 255 - c),
+    cache = new UniformBlend();
+  fill(source, "#12345680");
+  fill(overlay, "#45678380");
+  const line = (x: number, color: string) => {
+    const point = (y: number) => ({ x: x / (w - 1), y: y / (h - 1), pressure: 1 });
+    overlay.draw({ tool: "pen", color, sizePx: 1 }, point(0), point(h - 1), new Uint8Array(w * h));
+  };
+  line(w / 2 - 1, "#c31123ff");
+  overlay.fill({ at, layerId, color: "#abcdef80", tolerance: 0 });
+  const layers = [
+    { raster: source, opacity: 1, table },
+    { raster: overlay, opacity: 0.75 },
+  ];
+  assert.ok(actual.cacheOpaqueBase([]));
+  const compose = t.mock.method(actual, "recompose");
+  actual.composeMiddle(layers, new UniformBlend());
+  reference.recompose(layers);
+  assert.deepEqual(bytes(actual), bytes(reference));
+  assert.equal(compose.mock.callCount(), 0);
+
+  // A third raw RGBA value invalidates the bounded-map proof and uses exact rows.
+  const lastPixel = { x: (w / 2 - 2) / (w - 1), y: 1, pressure: 1 };
+  overlay.draw({ tool: "pen", color: "#18d04bff", sizePx: 1 }, lastPixel, lastPixel, new Uint8Array(w * h));
+  compose.mock.resetCalls();
+  actual.composeMiddle(layers, cache);
+  reference.recompose(layers);
+  assert.deepEqual(bytes(actual), bytes(reference));
+  assert.equal(compose.mock.callCount(), h);
+});
+
 test("D05 rightmost edit fits an exclusive uint16 end only up to width 65535", (t) => {
   for (const w of [65535, 65536]) {
     const target = new Raster(w, 1, "#00000000"),

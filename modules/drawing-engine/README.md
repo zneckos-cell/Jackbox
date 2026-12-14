@@ -518,4 +518,18 @@ För radvägen delas `composeMiddle` vid första anropet till `recompose`. Föra
 
 Korrigeringen tar cirka fyra gånger så lång tid för fyra gånger så många pixlar vid lika många rader. I dessa prov räknar `recompose` om samtliga tio lager per korrigerad pixel även när den ändrade ytan har samma färg utom vid kanten.
 
-**Förslag till nästa prov.** Vid stora intervall och ett enda redigerat raster i en i övrigt betrodd enfärgad lagerstack kan två extra kanaltabeller prövas. Bygg dem för de första två distinkta råa RGBA-värdena i intervallen med befintlig `#channelMap`, samma flyttalsordning och avrundning först i slutet. Kontrollera varje berörd pixels råvärde och använd det opaka underlagets faktiska byte vid uppslag. Vid tredje värdet kan alla intervall korrigeras om från rått underlag. Tabellerna tar sammanlagt 1 536 byte per anrop och behöver inte överleva mellan bilder. Mät även sena avvikelser, många färger och korta intervall mot dagens väg. **D05 är fortsatt öppet.**
+### D05 – begränsade tabeller för korrigerade färger
+
+När minst 65 536 intervallpixlar ska korrigeras och exakt ett raster har ändringsintervall skannar motorn dess privata RGBA-ord utan bildkopia. Om intervallen innehåller högst två unika värden byggs en `#channelMap` per värde. Den befintliga opaka prefixbildens faktiska kanalbyte används vid tabelluppslag; flyttalsordning och slutlig avrundning följer den vanliga kompositorn. De högst två tabellerna använder sammanlagt 1 536 byte och lever bara under anropet. Vid tredje RGBA-värdet eller flera redigerade raster används den befintliga exakta radkorrigeringen. Mindre intervall skannas inte.
+
+`D05_PROFILE=colors` jämför exakt radkorrigering med tabellvägen på samma tio lagers raster i Edge 159.0.4402.55, med 20 växlande mätpar efter fem uppvärmningspar. Alla RGBA-kanaler jämförs efteråt med full omkomposition vid filterintensitet 0, 0,5 och 1. Två serier gav följande p95 i ms:
+
+| Ändrat intervall | Radkorrigering | Tvåfärgstabeller | Notering |
+| --- | ---: | ---: | --- |
+| 32 × 1 080 pixlar | 13,5–17,1 | 13,5–14,8 | Under skanningsgränsen; tabellvägen används inte |
+| 240 × 1 080 pixlar | 38,1–38,9 | 11,3 | Två unika RGBA-värden |
+| 960 × 1 080 pixlar | 124,7–132,7 | 16,2–16,6 | Två unika RGBA-värden; nära 16,7 ms |
+| 240 × 1 080 pixlar | 41,9 | 40,5 | Tredje färgen i sista raden utlöser fallback |
+| 960 × 1 080 pixlar | 139,3 | 143,4 | Tredje färgen i sista raden utlöser fallback |
+
+Vid två färger gav profilen 3–8 gånger snabbare preview. Den sena tredje färgen tillförde ett enda Edge-prov per storlek och räcker inte för en stabil kostnadsuppskattning. Profilen är syntetisk desktopmätning, inte hel editor eller fysisk mobil. D05 är fortsatt öppet; full fallback och byteorakel gäller även när skanningen avvisar tabellvägen.

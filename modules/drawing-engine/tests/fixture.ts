@@ -108,13 +108,17 @@ function measurePreview(engine: typeof pen, target: LayerId, ctx: CanvasRenderin
   }
 }
 export const probe = {
-  profileArea(count: number, columns: number, rows: number, patchFirst = false) {
+  profileArea(count: number, columns: number, rows: number, patchFirst = false, forceLegacyRows = false) {
     const surface = document.createElement("canvas");
     surface.width = 1920;
     surface.height = 1080;
     const { width, height } = surface;
     const ctx = surface.getContext("2d");
     if (!ctx) throw Error("context");
+    type ColorMethod = (this: Raster) => { first: number; second: number } | undefined;
+    const colorHost = Raster.prototype as unknown as { editColorOffsets: ColorMethod };
+    const originalColorMethod = colorHost.editColorOffsets;
+    if (forceLegacyRows) colorHost.editColorOffsets = () => undefined;
     const at = { x: 0, y: 0, pressure: 1 };
     const layerId = LayerId.parse(crypto.randomUUID());
     const table = new Uint8Array(256);
@@ -148,8 +152,9 @@ export const probe = {
       puts++;
     };
     output.recompose = function (layers, bounds, base) {
-      if (!base || !bounds || bounds.left || bounds.right !== columns - 1 || bounds.top !== bounds.bottom)
-        throw Error("areaPath");
+      if (!base || !bounds || bounds.left < 0 || bounds.right >= width || bounds.right < bounds.left ||
+        bounds.top !== bounds.bottom || bounds.top !== spans % rows)
+        throw Error(`areaPath:${JSON.stringify({ base, bounds, spans, rows, width })}`);
       if (spans % rows === 0) rowStart = performance.now();
       spans++;
       full.call(this, layers, bounds, base);
@@ -162,12 +167,14 @@ export const probe = {
     const render: number[] = [], upload: number[] = [];
     let firstPatch: Record<string, number> | undefined;
 
+    try {
     for (let i = 0; i < 25; i++) {
       for (let c = 0; c < 256; c++) table[c] = Math.round(c + (255 - 2 * c) * (i / 24));
       let reference: Uint8ClampedArray | undefined;
       // Reverse the order every pair. Exclude pixel readback from timed work.
       const startBounded = i % 2 === 0 ? patchFirst : !patchFirst;
       for (const bounded of [startBounded, !startBounded]) {
+        const beforeSpans = spans;
         const start = performance.now();
         if (bounded) output.composeMiddle(stack, blend);
         else full.call(output, stack, undefined, true);
@@ -176,17 +183,22 @@ export const probe = {
         const end = performance.now();
         const elapsed = end - start;
         if (bounded) {
-          if (rowStart < start || rowStart > composed || spans !== rows * (i + 1)) throw Error("areaTimer");
-          if (i === 0) firstPatch = {
-            compose: composed - start, setup: rowStart - start, correction: composed - rowStart,
-            render: end - composed, put: putTime,
-          };
-          if (i >= 5) {
-            compose.push(composed - start);
-            setup.push(rowStart - start);
-            correction.push(composed - rowStart);
-            render.push(end - composed);
-            upload.push(putTime);
+          const usedRows = spans === beforeSpans + rows;
+          if (usedRows) {
+            if (rowStart < start || rowStart > composed) throw Error("areaTimer");
+            if (i === 0) firstPatch = {
+              compose: composed - start, setup: rowStart - start, correction: composed - rowStart,
+              render: end - composed, put: putTime,
+            };
+            if (i >= 5) {
+              compose.push(composed - start);
+              setup.push(rowStart - start);
+              correction.push(composed - rowStart);
+              render.push(end - composed);
+              upload.push(putTime);
+            }
+          } else if (spans !== beforeSpans) {
+            throw Error("areaPath");
           }
         }
         if (i === 0) first[bounded ? "patch" : "full"] = elapsed;
@@ -198,14 +210,114 @@ export const probe = {
         }
       }
     }
-    if (spans !== rows * 25 || puts !== 50) throw Error("areaRows");
+    if ((spans !== rows * 25 && spans !== 0) || puts !== 50) throw Error("areaRows");
     return {
       first, full: stats(direct), patch: stats(patch), firstPatch,
       compose: stats(compose), setup: stats(setup), correction: stats(correction),
       render: stats(render), put: stats(upload),
     };
+    } finally {
+      colorHost.editColorOffsets = originalColorMethod;
+    }
+  },
+  profileTwoColors(columns: number, addThirdColor = false) {
+    const width = 1920, height = 1080;
+    const surface = document.createElement("canvas");
+    surface.width = width;
+    surface.height = height;
+    const ctx = surface.getContext("2d");
+    if (!ctx) throw Error("context");
+    const at = { x: 0, y: 0, pressure: 1 };
+    const layerId = LayerId.parse(crypto.randomUUID());
+    const table = new Uint8Array(256);
+    const stack = Array.from({ length: 10 }, (_, i) => {
+      const raster = new Raster(width, height, "#00000000");
+      raster.fill({ at, layerId, color: i ? "#22334410" : "#12345680", tolerance: 0 });
+      return { raster, opacity: 1, ...(i ? {} : { table }) };
+    });
+    const edited = stack[1]?.raster;
+    if (!edited) throw Error("stack");
+    const wall = columns - 1;
+    const point = (x: number, y: number) => ({ x: x / (width - 1), y: y / (height - 1), pressure: 1 });
+    edited.draw({ tool: "pen", sizePx: 1, color: "#fc1e4aff" }, point(wall, 0), point(wall, height - 1), new Uint8Array(width * height));
+    edited.fill({ at, layerId, color: "#abc01390", tolerance: 0 });
+    if (addThirdColor) {
+      const last = point(wall - 1, height - 1);
+      edited.draw({ tool: "pen", sizePx: 1, color: "#e24591ff" }, last, last, new Uint8Array(width * height));
+    }
+
+    const output = new Raster(width, height, "#ffffffff");
+    if (!output.cacheOpaqueBase([])) throw Error("prefix");
+    const full = output.recompose;
+    let rowCalls = 0;
+    output.recompose = function (layers, bounds, base) {
+      rowCalls++;
+      full.call(this, layers, bounds, base);
+    };
+    type ColorMethod = (this: Raster) => { first: number; second: number } | undefined;
+    const colorHost = Raster.prototype as unknown as { editColorOffsets: ColorMethod };
+    const originalColorMethod = colorHost.editColorOffsets;
+    let successfulMaps = 0;
+    colorHost.editColorOffsets = function () {
+      const result = originalColorMethod.call(this);
+      if (result) successfulMaps++;
+      return result;
+    };
+    const countedColorMethod = colorHost.editColorOffsets;
+
+    const fallback: number[] = [], candidate: number[] = [];
+    const first = { fallback: 0, candidate: 0 };
+    let candidateRows = 0, fallbackRows = 0;
+    const blend = new UniformBlend();
+    try {
+      for (let i = 0; i < 25; i++) {
+        for (let c = 0; c < 256; c++) table[c] = Math.round(c + (255 - 2 * c) * (i / 24));
+        const candidateFirst = i % 2 === 0;
+        let pair: Uint8ClampedArray | undefined;
+        const sample = i === 0 || i === 12 || i === 24;
+        for (const useCandidate of [candidateFirst, !candidateFirst]) {
+          colorHost.editColorOffsets = useCandidate ? countedColorMethod : () => undefined;
+          const beforeRows = rowCalls;
+          const start = performance.now();
+          output.composeMiddle(stack, blend);
+          output.render(ctx);
+          const elapsed = performance.now() - start;
+          if (i === 0) first[useCandidate ? "candidate" : "fallback"] = elapsed;
+          if (i >= 5) (useCandidate ? candidate : fallback).push(elapsed);
+          const calls = rowCalls - beforeRows;
+          if (useCandidate) candidateRows += calls;
+          else fallbackRows += calls;
+          if (sample) {
+            const pixels = new Uint8ClampedArray(ctx.getImageData(0, 0, width, height).data);
+            if (pair && !pixels.every((value, j) => pair?.[j] === value)) throw Error("twoColorPair");
+            pair = pixels;
+          }
+        }
+        if (sample && pair) {
+          full.call(output, stack, undefined, true);
+          output.render(ctx);
+          const pixels = ctx.getImageData(0, 0, width, height).data;
+          if (!pixels.every((value, j) => pair?.[j] === value)) throw Error("twoColorFull");
+        }
+      }
+      const expectedMaps = !addThirdColor && columns * height >= 65_536 ? 25 : 0;
+      const expectedCandidateRows = expectedMaps ? 0 : 25 * height;
+      if (successfulMaps !== expectedMaps) throw Error("twoColorPath");
+      if (candidateRows !== expectedCandidateRows || fallbackRows !== 25 * height)
+        throw Error("twoColorRows");
+      return {
+        columns, addThirdColor, first, fallback: stats(fallback), candidate: stats(candidate),
+        successfulMaps, fallbackRows, candidateRows,
+      };
+    } finally {
+      colorHost.editColorOffsets = originalColorMethod;
+    }
   },
   profileFill(scene: "direct" | "fill" | "area" | "overArea" | "overHalf" | "rows" | "overRows") {
+    type ColorMethod = (this: Raster) => { first: number; second: number } | undefined;
+    const colorHost = Raster.prototype as unknown as { editColorOffsets: ColorMethod };
+    const originalColorMethod = colorHost.editColorOffsets;
+    colorHost.editColorOffsets = () => undefined;
     const tall = scene === "rows" || scene === "overRows";
     const surface = document.createElement("canvas");
     surface.width = tall ? 960 : 1920;
@@ -272,6 +384,7 @@ export const probe = {
     const blend = new UniformBlend();
     const times: number[] = [];
     let first = 0;
+    try {
     for (let i = 0; i < 25; i++) {
       for (let c = 0; c < 256; c++) active.table[c] = Math.round(c + (255 - 2 * c) * (i / 24));
       const start = performance.now();
@@ -296,6 +409,9 @@ export const probe = {
     }[scene];
     if (full !== (expected || scene === "direct" ? 0 : 25) || corrected !== 25 * expected) throw Error("fillPath");
     return { first, full, corrected, fill: costs.length ? stats(costs) : undefined, noop: noops.length ? stats(noops) : undefined, total: stats(times) };
+    } finally {
+      colorHost.editColorOffsets = originalColorMethod;
+    }
   },
   profileProduct(edited: boolean | "diagonal" | "apart" = false) {
     const surface = document.createElement("canvas");
