@@ -137,6 +137,7 @@ export class Raster {
   }
 
   recompose(layers: readonly Layer[], bounds?: RasterBounds, overOpaqueBase = false) {
+    const opaque = overOpaqueBase || this.background[3] === 255;
     const area = bounds ?? { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
     const left = Math.max(0, area.left), top = Math.max(0, area.top);
     const right = Math.min(this.width - 1, area.right), bottom = Math.min(this.height - 1, area.bottom);
@@ -157,13 +158,25 @@ export class Raster {
           if (!raster.hasContent || opacity === 0) continue;
           const sourceAlpha = ((raster.bytes[i + 3] ?? 0) / 255) * opacity;
           if (!sourceAlpha) continue;
-          const nextAlpha = sourceAlpha + alpha * (1 - sourceAlpha);
           const redByte = raster.bytes[i] ?? 0;
-          red = nextAlpha ? ((table?.[redByte] ?? redByte) * sourceAlpha + red * alpha * (1 - sourceAlpha)) / nextAlpha : 0;
           const greenByte = raster.bytes[i + 1] ?? 0;
-          green = nextAlpha ? ((table?.[greenByte] ?? greenByte) * sourceAlpha + green * alpha * (1 - sourceAlpha)) / nextAlpha : 0;
           const blueByte = raster.bytes[i + 2] ?? 0;
-          blue = nextAlpha ? ((table?.[blueByte] ?? blueByte) * sourceAlpha + blue * alpha * (1 - sourceAlpha)) / nextAlpha : 0;
+          const sourceRed = (table?.[redByte] ?? redByte) * sourceAlpha;
+          const sourceGreen = (table?.[greenByte] ?? greenByte) * sourceAlpha;
+          const sourceBlue = (table?.[blueByte] ?? blueByte) * sourceAlpha;
+          const under = 1 - sourceAlpha;
+          // Over an opaque base every intermediate alpha remains exactly one.
+          // Keep the original operation order and clamp only after the last layer.
+          if (opaque) {
+            red = sourceRed + red * under;
+            green = sourceGreen + green * under;
+            blue = sourceBlue + blue * under;
+            continue;
+          }
+          const nextAlpha = sourceAlpha + alpha * under;
+          red = nextAlpha ? (sourceRed + red * alpha * under) / nextAlpha : 0;
+          green = nextAlpha ? (sourceGreen + green * alpha * under) / nextAlpha : 0;
+          blue = nextAlpha ? (sourceBlue + blue * alpha * under) / nextAlpha : 0;
           alpha = nextAlpha;
         }
         this.composite[i] = red;

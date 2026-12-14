@@ -272,3 +272,61 @@ test("D05 lower, middle and top previews match replay across opacity, holes and 
     assert.deepEqual(pixels(engine), original);
   }
 });
+
+test("D05 opaque composition matches the transparent path over all alpha/channel pairs", () => {
+  const opaque = new Raster(256, 256, "#d3a817ff");
+  const cached = new Raster(256, 256, "#112233ff");
+  const general = new Raster(256, 256, "#00000000");
+  const base = new Raster(256, 256, "#00000000");
+  const first = new Raster(256, 256, "#00000000");
+  const second = new Raster(256, 256, "#00000000");
+  base.hasContent = first.hasContent = second.hasContent = true;
+  for (let alpha = 0; alpha < 256; alpha++) {
+    for (let value = 0; value < 256; value++) {
+      const i = (alpha * 256 + value) * 4;
+      base.bytes.set([211, 168, 23, 255], i);
+      first.bytes.set([value, 255 - value, alpha, alpha], i);
+      second.bytes.set([alpha, value, 255 - alpha, 255 - alpha], i);
+    }
+  }
+  const background = { raster: base, opacity: 1 };
+  assert.ok(cached.cacheOpaqueBase([background]));
+  const target = LayerId.parse(crypto.randomUUID());
+  const table = channelTable(target, [
+    { target, preset: "invert", intensity: 0.21 },
+    { target, preset: "invert", intensity: 1 },
+  ]);
+  assert.ok(table);
+  for (const opacity of [0, Number.EPSILON, 1 / 255, 0.21, 0.5, 0.73, 1 - Number.EPSILON, 1]) {
+    const a = { raster: first, opacity };
+    const b = { raster: second, opacity: 0.63, table };
+    for (const layers of [
+      [a, b],
+      [b, a],
+    ]) {
+      // Only the transparent path starts with an explicit opaque bottom layer.
+      general.recompose([background, ...layers]);
+      const reference = rendered(general);
+      opaque.recompose(layers);
+      cached.recompose(layers, undefined, true);
+      assert.deepEqual(rendered(opaque), reference);
+      assert.deepEqual(rendered(cached), reference);
+    }
+  }
+});
+
+test("D05 opacity preserves ties-to-even and partial backgrounds retain output alpha", () => {
+  const source = new Raster(1, 1, "#00000000");
+  source.hasContent = true;
+  source.bytes.set([1, 3, 5, 255]);
+  const layers = [{ raster: source, opacity: 0.5 }];
+  for (const [background, expected] of [
+    ["#000000ff", [0, 2, 2, 255]],
+    ["#00000055", [1, 2, 4, 170]],
+    ["#00000000", [1, 3, 5, 128]],
+  ] as const) {
+    const output = new Raster(1, 1, background);
+    output.recompose(layers);
+    assert.deepEqual(Array.from(rendered(output)), expected);
+  }
+});

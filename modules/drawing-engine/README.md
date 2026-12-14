@@ -144,3 +144,18 @@ Edge 159.0.4402.55 vid 1920×1080 med fem lager. Det fyllda lagret med alfa 128 
 | Efter, samordnarens andra kontroll | 122,0 | 78,9 | 116,3 | 129,7 |
 
 Streck markerar värden som inte rapporterats. Med oförändrat prov varierade p95 efter ändringen mellan 78,2 och 135,6 ms. Båda kontrollkörningarna översteg den enda baslinjens p95 på 94,1 ms. Resultaten visar ingen stabil prestandavinst. Varje intensitetsändring bearbetar fortfarande hela målet och lagren ovanför. Samtliga p95 ligger långt över 16,7 ms. **D05 är fortsatt öppet.**
+
+#### Förenklad blandning över opak bakgrund
+
+När bakgrunden eller det återanvända underlaget är helt opakt är utgående alfa exakt 1 efter varje lager. `Raster.recompose` hoppar då över beräkningen av nästa alfa och divisionerna med 1. Färgkanalerna avrundas först när den sista blandningen är färdig. Delvis eller helt transparent bakgrund använder fortsatt den allmänna beräkningen.
+
+Differentialprovet jämför en opak bakgrund och ett återanvänt opakt underlag med en transparent yta där samma opaka färg läggs som bottenlager. Det omfattar samtliga 256 × 256 kombinationer av alfa och kanalvärde, åtta opaciteter, två lagerordningar och en kedja av två filter. Ett separat prov kontrollerar avrundning till närmaste jämna byte vid exakt halva värden samt alfa över delvis transparent bakgrund.
+
+Samma Edge 159.0.4402.55 och 1920×1080 med fem lager och fyllning med alfa 128 som i föregående mätning. En körning per version, fem uppvärmningar och 20 mätningar per fall i ms. Max avser serien efter uppvärmning.
+
+| Filtermål | Före p50 / p95 / max | Efter p50 / p95 / max | Första anrop före / efter |
+| --- | ---: | ---: | ---: |
+| Mitten | 85,1 / 138,6 / 154,0 | 61,0 / 75,2 / 97,3 | 140,0 / 96,8 |
+| Överst | 16,3 / 34,2 / 37,2 | 16,8 / 17,9 / 18,9 | 40,4 / 62,9 |
+
+Mittenlagret använder den ändrade beräkningen. Översta lagret använder en separat oförändrad väg och visar också stor variation i p95. En körning per version visar ingen stabil prestandavinst. Båda p95 efter ändringen överskrider 16,7 ms. **D05 är fortsatt öppet.**
