@@ -2,6 +2,7 @@
 
 ## 2026-12-14 | Fas 2 · Ritverktyg, vy och lokal lobby
 
+* Efter radintervallens integration spårar betrodd delfyllning befintliga ändrade rader utan extra rasterbuffert. Samma-färg fyllning med positiv tolerans returnerar direkt endast för privat, bevisat enfärgat raster; exponerade buffertar använder fortsatt full kontroll. Efter merge passerade `pnpm check` (ritmotor 92/92), `D05_PROFILE=fill` i Edge 159 och webbens Edge-svit 13/13. I profilen kostade fyllning av 38 400 pixlar 1,4 ms p95 och efterföljande preview 10,8 ms; samma-färg no-op mättes på 0,1 ms p95. Exakt 1/8-yta kostade 36,4 ms och strax över gränsen föll tillbaka till 234,8 ms. De senare fallen visar att ytgränsen behöver mätas vidare; mobil och annan hårdvara är fortsatt oprövade.
 * Ritmotorn kan läsa synlig kompositfärg med pipetten och rensa ett lager som en ångringsbar journaloperation. Webbprovet täcker avbruten och bekräftad rensning, ångra och omladdning.
 * Canvas-vyn har lokal zoom och panorering som omvandlar pekarpositioner till dokumentkoordinater. Vyn skalar inte om eller ändrar dokumentets pixlar.
 * Den lokala lobbyn provar värdbyte, rumslås, borttagning och återställning av startbekräftelser när aktiva deltagare ändras. Det är fortfarande en testdubbel, inte serverauktorisation.
