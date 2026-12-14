@@ -77,7 +77,7 @@ test("D01 D03 L01 drawing, undo/redo and language switch preserve pen and canvas
     red = [255, 0, 0, 255];
   await pixel(white);
   await page.locator("#color").fill("#ff0000");
-  await page.getByRole("slider").press("End");
+  await page.getByRole("slider", { name: /Bredd/ }).press("End");
   assert.equal(await page.locator('output[for="size"]').innerText(), "100");
   const box = await canvas.boundingBox();
   assert.ok(box);
@@ -142,7 +142,7 @@ test("D08 D03 restore multiple tools and history, preserve canvas when storage f
   const both = await image();
   assert.ok(pen !== both);
   await page.locator("#tool").selectOption("eraser");
-  await page.getByRole("slider").press("End");
+  await page.getByRole("slider", { name: /Bredd/ }).press("End");
   await canvas.click();
   await state("saved");
   const erased = await image();
@@ -424,5 +424,76 @@ test("D01 D03 D08 eyedropper and confirmed clearing survive history and reload",
   await undo.click();
   await pixel(0.5, 0.5, white);
   assert.ok(await undo.isDisabled());
+  assert.deepEqual(errors, []);
+});
+
+test("D02 zoom, pan, eyedropper and text use the same document coordinates", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => {
+    server.close();
+  });
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(new URL("/draw/en", url).href);
+  const canvas = page.locator("canvas");
+  const saved = () => page.locator('#notice[data-state="saved"]').waitFor();
+  async function clickAt(x: number, y: number) {
+    const box = await canvas.boundingBox();
+    assert.ok(box);
+    await canvas.click({ position: { x: box.width * x, y: box.height * y } });
+  }
+  await page.locator("#color").fill("#ff0000");
+  await page.locator("#tool").selectOption("pen");
+  await clickAt(0.55, 0.5);
+  await saved();
+  await page.locator("#zoomIn").click();
+  await page.locator("#zoomIn").click();
+  await page.locator("#zoomIn").click();
+  await page.locator("#zoomIn").click();
+  assert.equal(await page.locator('output[for="zoom"]').innerText(), "200%");
+  await page.getByRole("button", { name: "Pan view right" }).click();
+  await page.locator("#color").fill("#0000ff");
+  await page.locator("#tool").selectOption("picker");
+  await clickAt(0.5, 0.5);
+  assert.equal(await page.locator("#color").inputValue(), "#ff0000");
+  assert.equal(await page.locator("#tool").inputValue(), "pen");
+
+  await page.locator("#color").fill("#00ff00");
+  await page.locator("#tool").selectOption("text");
+  await page.getByRole("textbox", { name: "Your text" }).fill("A");
+  await clickAt(0.5, 0.5);
+  await saved();
+  await page.waitForFunction(() => document.querySelector("canvas")?.width !== 0);
+  const inkBounds = await page.evaluate(() => {
+    const canvas = document.querySelector("canvas");
+    const data = canvas?.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data;
+    if (!canvas || !data) return null;
+    let count = 0;
+    let minX = canvas.width;
+    for (let y = 0; y < canvas.height; y++) {
+      for (let x = 0; x < canvas.width; x++) {
+        const i = (y * canvas.width + x) * 4;
+        if (data[i] === 0 && data[i + 1] === 255 && data[i + 2] === 0) {
+          count++;
+          minX = Math.min(minX, x);
+        }
+      }
+    }
+    return { count, minX, width: canvas.width };
+  });
+  assert.ok(inkBounds && inkBounds.count > 20);
+  assert.ok(inkBounds.minX >= inkBounds.width * 0.48, JSON.stringify(inkBounds));
+  await page.getByRole("button", { name: "Reset view" }).click();
+  assert.equal(await page.locator('output[for="zoom"]').innerText(), "100%");
+  assert.ok(await page.locator("#panLeft").isDisabled());
+  await page.locator("#language").click();
+  assert.equal(await page.getByRole("button", { name: "Panorera vyn åt höger" }).count(), 1);
   assert.deepEqual(errors, []);
 });
