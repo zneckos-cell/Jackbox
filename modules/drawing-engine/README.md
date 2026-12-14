@@ -296,4 +296,24 @@ Baslinjen kördes med oförändrad motorkod från `fe0e79e` och enbart de nya m�
 
 Två tal per raster håller reda på första och sista skrivna positionen sedan rensning. Ett känt intervall på högst halva bufferten begränsar sökningen. Utspridda märken kan fortfarande kräva full genomgång. Radering krymper aldrig intervallet. Kopiering tar med gränserna och sammanslagning antar hela bildytan. Vid opak källa utan filter kopieras alla fyra kanaler som ett ord genom vyer på befintliga buffertar. Filtrerade färger slås fortfarande upp kanalvis. Delvis transparenta pixlar i underlaget kräver den vanliga kompositionen.
 
-Första försöket med enbart intervall gav 313,1/352,8 ms totalt för 19 fyllda lager och förkastades. Slutversionen minskade tiden i både det glesa och det fyllda fallet. Kontrollen med tomma lager varierade uppåt. En serie per version utan växlande körordning räcker inte för stabila slutsatser om små skillnader. Filtrerade underlager, reservvägens prestanda och mobila enheter mättes inte här. **D05 är fortsatt öppet.** Nästa mätbara steg är att pröva samma blandningstabell som i förhandsvisningen vid ordinarie helrendering av ett topplager med jämn alfa och mäta även kostnaden att bygga tabellen.
+Första försöket med enbart intervall gav 313,1/352,8 ms totalt för 19 fyllda lager och förkastades. Slutversionen minskade tiden i både det glesa och det fyllda fallet. Kontrollen med tomma lager varierade uppåt. En serie per version utan växlande körordning räcker inte för stabila slutsatser om små skillnader. Filtrerade underlager, reservvägens prestanda och mobila enheter mättes inte här. **D05 är fortsatt öppet.** Nästa avsnitt prövar samma blandningstabell som i förhandsvisningen vid ordinarie helrendering.
+
+#### Blandningstabellen vid ordinarie helrendering
+
+När ett opakt underlag har förberetts kan sista synliga lagret använda dokumentets befintliga blandningstabell på 64 KiB. En fyllning som ersatt varje pixel bevisar att alfan är enhetlig. Kopiering tar med beviset. Rensning, delfyllning, drag och sammanslagning gör det ogiltigt. Motorn bygger om tabellen när pixelalfa eller lageropacitet ändrats. Vid okänd alfa eller helt opak källa används samma aritmetik per pixel som i förhandsvisningen med lageropaciteten inräknad. Om underlaget inte kan förberedas används ordinarie omkomposition. Ingen extra bildbuffert eller alfaskanning behövs vid helrendering. Förhandsvisningen behåller sin egen kontroll av alfa.
+
+Ett första försök med skanning före tabellval kunde kosta 4,9 ms extra vid en sen avvikelse och förkastades. För slutversionen, sätt `D05_PROFILE=top` före `pnpm --filter @jackbox/drawing-engine run test:browser`. A är den tidigare kompositionen med `recompose` och B använder `composeTop` på samma raster och Canvas. Båda inkluderar underlag, topplager och publicering. B inkluderar eventuell tabellförberedelse. Första A körs alltid före första B med ny tabellcache. Efter ytterligare fyra uppvärmningar per väg mäts 20 par med växlande körordning. Inmatning, dokumentlogik, kontrollavläsning och asynkront GPU-arbete ingår inte.
+
+Edge 159.0.4402.55 körde 1920×1080 med 19 märkta underlager och ett heltäckande topplager med alfa 128 och opacitet 0,5 om inget annat anges. Filterfallet använder full invertering. Växlande opacitet är 0,42 och 0,5. Blandad alfa har ett hål i andra eller sista pixeln. Täta fall har 19 fyllda underlager. Den opaka kontrollen har dessutom alfa 255 och opacitet 1 överst. Alla tider i ms. Streck betyder att tabellförberedelsen aldrig anropades.
+
+| Fall | Första A/B | Förberedelse första B | Varm A p50/p95 | Varm B p50/p95 | Varm förberedelse p50/p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Glesa underlager | 64,8/17,2 | 1,9 | 49,7/55,8 | 13,8/16,1 | 0,0/0,0 |
+| Filter | 53,5/13,0 | 0,4 | 52,0/55,7 | 12,6/14,7 | 0,0/0,0 |
+| Växlande opacitet | 49,2/13,6 | 0,4 | 49,1/53,7 | 12,7/15,3 | 0,1/0,2 |
+| Tidigt hål | 50,9/22,4 | – | 48,3/57,4 | 18,9/24,3 | – |
+| Sent hål | 46,2/18,2 | – | 49,1/53,2 | 19,3/22,3 | – |
+| Täta underlager | 188,2/141,9 | 0,2 | 151,7/161,6 | 117,3/125,6 | 0,0/0,0 |
+| Tät opak kontroll | 150,4/129,2 | 0,0 | 154,3/166,7 | 122,9/155,4 | 0,0/0,0 |
+
+Räknare verifierade 25 tabellkörningar i varje berättigat fall och 25 aritmetiska körningar i varje reservfall. Nolltider kan bero på mätupplösningen. I den här serien sjönk p95 för samtliga fall. Blandad alfa och täta underlager överskrider fortfarande 16,7 ms. Första bilden vid glesa underlager tog 17,2 ms. En serie på dator räcker inte för att verifiera stabil prestanda eller mobil. **D05 är fortsatt öppet.**

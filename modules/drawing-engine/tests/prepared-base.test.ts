@@ -58,7 +58,10 @@ function fixture(background = "#f3a342ff", lowerColor = "#3443adff", lowerOpacit
 test("D05 full render prepares the top base once, dirty rectangles and revisions invalidate it", (t) => {
   const { engine, apply, pixels, preview, bottom, top, points } = fixture();
   const cache = t.mock.method(Raster.prototype, "cacheOpaqueBase");
+  const lookup = t.mock.method(Raster.prototype, "previewOverOpaque");
   const original = pixels();
+  assert.equal(lookup.mock.callCount(), 1);
+  assert.equal(lookup.mock.calls[0]?.arguments[2]?.length, 65536);
   assert.equal(cache.mock.callCount(), 1);
   assert.equal(cache.mock.calls[0]?.result, true);
   const filtered = preview();
@@ -101,6 +104,7 @@ test("D05 full render prepares the top base once, dirty rectangles and revisions
 test("D05 partial alpha, fractional opacity and transparent backgrounds use full composition", (t) => {
   const cache = t.mock.method(Raster.prototype, "cacheOpaqueBase");
   const full = t.mock.method(Raster.prototype, "recompose");
+  const ordinaryTop = t.mock.method(Raster.prototype, "composeTop");
   for (const [background, lowerColor, lowerOpacity] of [
     ["#00000000", "#3443adff", 1],
     ["#00aaff00", "#3443adff", 1],
@@ -111,6 +115,7 @@ test("D05 partial alpha, fractional opacity and transparent backgrounds use full
     const { engine, pixels, preview } = fixture(background, lowerColor, lowerOpacity);
     const original = pixels();
     assert.equal(cache.mock.calls.at(-1)?.result, false);
+    assert.equal(ordinaryTop.mock.callCount(), 0);
     assert.equal(full.mock.calls.at(-1)?.arguments[0].length, 2);
     const filtered = preview();
     assert.equal(full.mock.calls.at(-1)?.arguments[0].length, 2);
@@ -154,18 +159,20 @@ test("D05 100 small strokes keep bounded renders after an ordinary full composit
   dot(top, 1);
   const cache = t.mock.method(Raster.prototype, "cacheOpaqueBase");
   const composition = t.mock.method(Raster.prototype, "recompose");
+  const ordinaryTop = t.mock.method(Raster.prototype, "composeTop");
   const render = () => engine.sampleColor({ x: 0.5, y: 0.5 });
   render();
   render();
-  assert.equal(composition.mock.callCount(), 1);
-  assert.equal(composition.mock.calls[0]?.arguments[1], undefined);
+  assert.equal(ordinaryTop.mock.callCount(), 1);
+  assert.equal(composition.mock.callCount(), 0);
   for (let i = 0; i < 100; i++) {
     dot(i % 2 ? lower : top, ((i % 61) + 1) / 63);
     render();
   }
   assert.equal(cache.mock.callCount(), 1);
-  assert.equal(composition.mock.callCount(), 101);
-  for (const entry of composition.mock.calls.slice(1)) {
+  assert.equal(ordinaryTop.mock.callCount(), 1);
+  assert.equal(composition.mock.callCount(), 100);
+  for (const entry of composition.mock.calls) {
     const bounds = entry.arguments[1];
     assert.ok(bounds && bounds.right - bounds.left <= 2 && bounds.bottom - bounds.top <= 2);
   }
