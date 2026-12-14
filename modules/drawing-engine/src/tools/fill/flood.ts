@@ -10,6 +10,7 @@ export function floodFill(
   height: number,
   { at, color, tolerance }: Fill,
   onChange?: (byteOffset: number) => void,
+  uniform = false,
 ): number {
   const size = width * height;
   if (
@@ -33,7 +34,8 @@ export function floodFill(
   const packed = Number.parseInt(color.slice(1), 16);
 
   const limit = Math.floor(tolerance * 255);
-  if (!limit && packed === source) return 0;
+  // A trusted single-color raster has no other matching color to replace.
+  if ((!limit || uniform) && packed === source) return 0;
 
   // Claim a whole horizontal run before queuing it. Disjoint runs are separated
   // by at least one pixel. Even a comb-shaped region fits this fixed bound.

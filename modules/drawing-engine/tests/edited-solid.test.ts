@@ -24,6 +24,25 @@ function bytes(raster: Pick<Raster, "render">) {
   return pixels;
 }
 
+test("D05 direct solid refills preserve the proof until a writable view escapes", () => {
+  const raster = layer();
+  fill(raster, "#12345680");
+  raster.consumeDirtyBounds();
+  const same = { at, layerId, color: "#12345680", tolerance: 0.1 };
+  raster.fill(same);
+  assert.equal(raster.consumeDirtyBounds(), undefined);
+  assert.ok(raster.isSolidFill());
+  raster.fill({ ...same, color: "#13345680" });
+  assert.ok(raster.isSolidFill());
+  assert.deepEqual(raster.consumeDirtyBounds(), { left: 0, top: 0, right: width - 1, bottom: height - 1 });
+  const escaped = raster.bytes;
+  escaped[4] = 0x14;
+  assert.ok(!raster.isSolidFill());
+  raster.fill({ ...same, color: "#13345680" });
+  assert.equal(escaped[4], 0x13);
+  assert.deepEqual(raster.consumeDirtyBounds(), { left: 1, top: 0, right: 1, bottom: 0 });
+});
+
 test("D05 local corrections cover every modified pixel across layers and abandon invalid regions", (t) => {
   const base = layer(),
     target = layer(),
@@ -78,16 +97,26 @@ test("D05 local corrections cover every modified pixel across layers and abandon
   verify(top, "patch");
   verify(copy, "patch");
   const escaped = copy.bytes;
+  fill(copy, "#0b38aa90");
   escaped[escaped.length - 4] = 0xaa;
   verify(copy, "full");
   top.clear();
   fill(top, "#b1438cff");
   dot(top, 1, 1);
   fill(top, "#12389780");
+  verify(top, "patch");
+  top.fill({ at: { ...at, x: 1 }, layerId, color: "#993344ff", tolerance: 0 });
   verify(top, "full");
   top.clear();
   fill(top, "#12389780");
   top.compositeFrom(last);
+  verify(top, "full");
+  dot(top, 0, 0);
+  fill(top, "#098723ff");
+  verify(top, "full");
+  top.clear();
+  dot(top, 0, 0);
+  fill(top, "#098723ff");
   verify(top, "full");
 });
 
@@ -152,7 +181,34 @@ test("D05 corrected document matches full replay after edits, opacity, undo, red
     }
     return preview;
   };
+  const beforeRefill = compare();
+  apply("fill", { layerId: top, at, color: "#139bef7f", tolerance: 0.1 });
+  assert.deepEqual(compare(), beforeRefill);
+  apply("fill", { layerId: top, at, color: "#1432efa0", tolerance: 0.1 });
+  const refilled = compare();
+  assert.notDeepEqual(refilled, beforeRefill);
+  assert.ok(engine.undo().ok);
+  assert.deepEqual(compare(), beforeRefill);
+  assert.ok(engine.redo().ok);
+  assert.deepEqual(compare(), refilled);
+  const divider = { ...at, y: 2 / (height - 1) };
+  apply("shape", {
+    layerId: top,
+    shape: "line",
+    filled: false,
+    sizePx: 1,
+    color: "#623580ff",
+    start: divider,
+    end: { ...divider, x: 1 },
+  });
+  const beforeFill = compare();
+  apply("fill", { layerId: top, at, color: "#af02739f", tolerance: 0.01 });
   const original = compare();
+  assert.notDeepEqual(original, beforeFill);
+  assert.ok(engine.undo().ok);
+  assert.deepEqual(compare(), beforeFill);
+  assert.ok(engine.redo().ok);
+  assert.deepEqual(compare(), original);
   assert.ok(engine.setTool({ tool: "pen", color: "#da0812ff", sizePx: 3, layerId: top }).ok);
   for (const kind of ["down", "move", "up"] as const)
     assert.ok(

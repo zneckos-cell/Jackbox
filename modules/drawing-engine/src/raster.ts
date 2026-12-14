@@ -492,15 +492,22 @@ export class Raster {
   }
 
   fill(payload: Extract<DrawingOperation, { kind: "fill" }>["payload"]) {
+    // Only strokes over a private full fill establish an editable baseline.
+    // Flood fill reports each changed byte offset, including tolerance matches.
+    const edits = this.#untrusted ? undefined : this.#edits;
+    const uniform = !this.#untrusted && this.filledAlpha !== undefined;
     const changed = floodFill(this.#raw, this.width, this.height, payload, (offset) => {
       this.updateComposite(offset);
       const pixel = offset / 4;
-      this.markDirty({ left: pixel % this.width, top: Math.floor(pixel / this.width), right: pixel % this.width, bottom: Math.floor(pixel / this.width) });
-    });
+      const x = pixel % this.width, y = Math.floor(pixel / this.width);
+      this.markDirty({ left: x, top: y, right: x, bottom: y });
+      if (edits) includeSpan(edits, y * 2, x, x + 1);
+    }, uniform);
     const alpha = Number.parseInt(payload.color.slice(7, 9), 16);
     if (changed) {
-      this.#edits = undefined;
-      this.filledAlpha = changed === this.width * this.height ? alpha : undefined;
+      const complete = changed === this.width * this.height;
+      this.#edits = complete ? undefined : edits;
+      this.filledAlpha = complete ? alpha : undefined;
     }
     if (alpha > 0) this.hasContent = true;
   }
