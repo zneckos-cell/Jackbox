@@ -170,3 +170,18 @@ Samordnaren upprepade provet i en separat Edge-körning med fem lager och alfa 1
 | Överst | 53,1 | 17,6 | 19,2 |
 
 Båda p95 översteg målet på 16,7 ms. Variationen mellan körningarna gör att en stabil prestandavinst fortfarande inte är verifierad. **D05 är fortsatt öppet.**
+
+#### Opacitet under 1 i översta lagret
+
+Förhandsvisning på det översta synliga rastret återanvänder nu också ett exakt opakt underlag vid lageropacitet under 1. Den vanliga blandningen räknar in både målpixelns alfa och lageropaciteten. Vägen för opacitet 1 är oförändrad. Om underlaget innehåller delvis genomskinliga bidrag eller bakgrunden har alfa under 255 används full omkomposition.
+
+Pixelprovet jämför flera intensiteter med bekräftat filter och ångra vid opacitet 0, 0,42, 0,5 och 1. Det omfattar hål, målpixlar med alfa 128, ett tomt lager ovanför, en opak bas och fall där underlaget kräver full beräkning.
+
+Edge 159.0.4402.55 vid 1920×1080 med fem lager. Det översta lagret hade fyllning med alfa 128 och lageropacitet 0,5 ovanför fyra lager med glesa pennmärken. En körning per version, fem uppvärmningar och 20 mätningar per serie. Alla tider gäller synkron förhandsvisning inklusive rendering i ms. Max avser serien efter uppvärmning.
+
+| Topplager med opacitet 0,5 | Första anrop | p50 | p95 | Max |
+| --- | ---: | ---: | ---: | ---: |
+| Före | 103,9 | 93,4 | 109,5 | 113,7 |
+| Efter | 78,5 | 49,2 | 58,2 | 59,9 |
+
+Denna körning visar kortare tid för det uppmätta fallet. En stabil vinst mellan körningar är inte verifierad. P95 ligger fortfarande över 16,7 ms. **D05 är fortsatt öppet.**

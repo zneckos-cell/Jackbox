@@ -330,3 +330,82 @@ test("D05 opacity preserves ties-to-even and partial backgrounds retain output a
     assert.deepEqual(Array.from(rendered(output)), expected);
   }
 });
+
+test("D05 fractional and invisible top layers match full composition with and without a cacheable base", () => {
+  const base = LayerId.parse(crypto.randomUUID());
+  const top = LayerId.parse(crypto.randomUUID());
+  const blank = LayerId.parse(crypto.randomUUID());
+  const points = [0, 0.5, 1].map((x) => ({ x, y: 0, pressure: 1 }));
+  for (const [background, lowerAlpha, lowerOpacity] of [
+    ["#345678ff", "ff", 1],
+    ["#345678ff", "fe", 1],
+    ["#345678ff", "ff", 0.51],
+    ["#34567880", "ff", 1],
+  ] as const) {
+    const engine = createPenDocument(
+      DrawingDocument.parse({
+        drawingId: crypto.randomUUID(),
+        formatVersion: 1,
+        engineVersion: "0.1.0",
+        revision: 0,
+        width: 3,
+        height: 1,
+        background,
+        committedFilters: [],
+        orderedLayers: [base, top].map((id, i) => ({
+          id,
+          name: String(i),
+          visible: true,
+          locked: false,
+          opacity: 1,
+          blendMode: "normal",
+        })),
+      }),
+    );
+    function apply(kind: string, payload: unknown) {
+      const { drawingId, revision } = engine.getDocumentMeta();
+      assert.ok(
+        engine.applyOperation(
+          DrawingOperation.parse({
+            formatVersion: 1,
+            drawingId,
+            opId: crypto.randomUUID(),
+            baseRevision: revision,
+            kind,
+            payload,
+          }),
+        ).ok,
+      );
+    }
+    const pixels = () => points.map((p) => engine.sampleColor(p));
+    for (const [layerId, color] of [
+      [base, `#fedcba${lowerAlpha}`],
+      [top, "#12345680"],
+    ] as const) {
+      assert.ok(engine.setTool({ tool: "pen", layerId, color, sizePx: 1 }).ok);
+      for (const point of points.slice(layerId === top ? 1 : 0, layerId === top ? 3 : 2)) {
+        for (const kind of ["down", "up"] as const) assert.ok(engine.input({ kind, pointerId: 1, point }).ok);
+      }
+    }
+    apply("layerOpacity", { layerId: base, opacity: lowerOpacity });
+    for (const emptyAbove of [false, true]) {
+      if (emptyAbove) apply("layerCreate", { id: blank, name: "blank" });
+      for (const opacity of [0.42, 0.5, 0, 1]) {
+        apply("layerOpacity", { layerId: top, opacity });
+        const original = pixels();
+        for (const intensity of [0.25, 1]) {
+          assert.ok(engine.previewFilter({ target: top, preset: "invert", intensity: 0 }).ok);
+          assert.deepEqual(pixels(), original);
+          assert.ok(engine.previewFilter({ target: top, preset: "invert", intensity }).ok);
+          const preview = pixels();
+          if (opacity === 0) assert.deepEqual(preview, original);
+          else assert.notDeepEqual(preview, original);
+          assert.ok(engine.commitFilter().ok);
+          assert.deepEqual(pixels(), preview);
+          assert.ok(engine.undo().ok);
+          assert.deepEqual(pixels(), original);
+        }
+      }
+    }
+  }
+});

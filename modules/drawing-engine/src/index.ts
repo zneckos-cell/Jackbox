@@ -368,7 +368,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       if (renderedFilterTarget !== preview) opaqueBase = undefined;
       if (!direct?.table) {
         const index = preview ? layers.findIndex((entry) => entry.raster === preview) : -1;
-        if (index > 0 && index < layers.length - 1) {
+        if (index > 0) {
           opaqueBase ??= compositeRaster.cacheOpaqueBase(layers.slice(0, index));
         }
         if (opaqueBase) compositeRaster.recompose(layers.slice(index), undefined, true);
