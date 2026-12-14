@@ -11,4 +11,10 @@ pnpm build
 pnpm --filter @jackbox/multiplayer run check:module
 ```
 
-Testerna provar båda ordningsföljderna för en regeländring och sista bekräftelsen. `hasStartConsensus` markerar när servern ska låsa uppställning och regler i samma transaktion. Verklig samtidighet, kvitton för återförsök, anslutning, återanslutning, värdbyte och flerklientstest återstår. Inga sessionsdata sparas här.
+Testerna provar båda ordningsföljderna för en regeländring och sista bekräftelsen. `hasStartConsensus` markerar när servern ska låsa uppställning och regler i samma transaktion. Verklig samtidighet, kvitton för återförsök, anslutning, återanslutning, automatisk värdväxling och flerklientstest återstår. Inga sessionsdata sparas här.
+
+## Lokala förberedelser för fas 2
+
+R05 omfattar nu manuellt värdbyte och avlägsnande av deltagare i lobbyn. I provet kan värden överlåta rollen till en ansluten spelare eller åskådare. En värd måste överlåta rollen innan en annan värd kan avlägsna den tidigare värden. En borttagen aktiv deltagare nollställer alla startbekräftelser. Ett rent värdbyte eller en borttagen åskådare bevarar dem.
+
+Kommandot `lockRoom` finns i kontrakt 0.1.0 medan `RoomSnapshot` saknar låsstatus. `applyMockLobbyCommand` håller den separat för lokala prov. `checkMockJoin` provar enbart rumskod och lås för nyanslutning. Den beviljar aldrig medlemskap. Serverlagring, spärr av aktiva kanaler vid avlägsnande och återanslutning med verifierad identitet återstår. Samordnaren behöver besluta hur låsstatus visas i en framtida rumsvy.

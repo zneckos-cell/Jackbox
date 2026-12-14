@@ -14,12 +14,7 @@ export function hasStartConsensus(room: RoomSnapshot): boolean {
   );
 }
 
-// Pure lobby step. Only a trusted adapter may supply the snapshot and verified actor.
-export function applyLobbyCommand(
-  room: RoomSnapshot,
-  actorId: PlayerId,
-  input: unknown,
-): RoomSnapshot | ErrorCode {
+function validateLobbyCommand(room: RoomSnapshot, actorId: PlayerId, input: unknown) {
   const parsed = CommandEnvelope.safeParse(input);
   if (!parsed.success) return "invalid";
   const command = parsed.data;
@@ -35,6 +30,54 @@ export function applyLobbyCommand(
   )
     return "conflict";
 
+  return { next, actor, command };
+}
+
+// RoomSnapshot v1 has no lock field. Keep it in local test state until the shared projection is agreed.
+type MockLobby = { room: RoomSnapshot; locked: boolean };
+
+export function applyMockLobbyCommand(
+  state: MockLobby,
+  actorId: PlayerId,
+  input: unknown,
+): MockLobby | ErrorCode {
+  const parsed = validateLobbyCommand(state.room, actorId, input);
+  if (typeof parsed === "string") return parsed;
+  const { command, actor, next } = parsed;
+  if (command.kind === "lockRoom") {
+    if (!actor.isHost) return "denied";
+    const { locked } = command.payload;
+    if (locked !== state.locked) next.lobbyRevision++;
+    const room = RoomSnapshot.safeParse(next);
+    return room.success ? { room: room.data, locked } : "invalid";
+  }
+  const room = transition(parsed);
+  return typeof room === "string" ? room : { room, locked: state.locked };
+}
+
+// Check only the entry gate. Membership and reconnect are handled separately.
+export function checkMockJoin(state: MockLobby, input: unknown): ErrorCode | null {
+  const parsed = CommandEnvelope.safeParse(input);
+  if (!parsed.success || parsed.data.kind !== "join") return "invalid";
+  if (parsed.data.payload.code !== state.room.code) return "denied";
+  return state.locked ? "roomLocked" : null;
+}
+
+// Pure lobby step. Only a trusted adapter may supply the snapshot and verified actor.
+export function applyLobbyCommand(
+  room: RoomSnapshot,
+  actorId: PlayerId,
+  input: unknown,
+): RoomSnapshot | ErrorCode {
+  const parsed = validateLobbyCommand(room, actorId, input);
+  return typeof parsed === "string" ? parsed : transition(parsed);
+}
+
+function transition({
+  next,
+  actor,
+  command,
+}: Exclude<ReturnType<typeof validateLobbyCommand>, string>): RoomSnapshot | ErrorCode {
   let reset = false;
   switch (command.kind) {
     case "setReady":
@@ -49,6 +92,24 @@ export function applyLobbyCommand(
       if (actor.startConfirmed) return next;
       actor.startConfirmed = true;
       break;
+    case "transferHost": {
+      if (!actor.isHost) return "denied";
+      const target = next.players.find((player) => player.playerId === command.payload.targetPlayerId);
+      if (!target?.connected) return "invalid";
+      if (target === actor) return next;
+      actor.isHost = false;
+      target.isHost = true;
+      next.hostPlayerId = target.playerId;
+      break;
+    }
+    case "kick": {
+      if (!actor.isHost) return "denied";
+      const target = next.players.find((player) => player.playerId === command.payload.targetPlayerId);
+      if (!target || actor === target) return "invalid";
+      next.players = next.players.filter((player) => player !== target);
+      reset = target.role === "active";
+      break;
+    }
     case "setRole": {
       if (!actor.isHost) return "denied";
       const { targetPlayerId, role } = command.payload;

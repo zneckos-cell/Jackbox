@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { type PlayerId, RoomSnapshot } from "@jackbox/types";
 import { roomFixture } from "@jackbox/types/testing";
-import { applyLobbyCommand, hasStartConsensus } from "../src/lobby.ts";
+import { applyLobbyCommand, hasStartConsensus, applyMockLobbyCommand, checkMockJoin } from "../src/lobby.ts";
 
 const initial = roomFixture();
 const host = initial.hostPlayerId;
@@ -89,4 +89,97 @@ test("R04 deny non-host administration and client claims about identity or anoth
   assert.equal(applyLobbyCommand(initial, guest, { ...admin, isHost: true }), "invalid");
   assert.equal(applyLobbyCommand(initial, host, { ...admin, roomId: randomUUID() }), "denied");
   assert.deepEqual(initial, roomFixture());
+});
+
+test("R05 transfer leaves one host, preserving roles and active confirmations", () => {
+  const moved = accept(oneConfirmed, host, "transferHost", { targetPlayerId: spectator });
+  assert.equal(moved.hostPlayerId, spectator);
+  assert.deepEqual(
+    moved.players.filter((p) => p.isHost).map((p) => p.playerId),
+    [spectator],
+  );
+  assert.equal(moved.players[2]?.role, "spectator");
+  assert.ok(moved.players[0]?.startConfirmed);
+  assert.equal(moved.lobbyRevision, oneConfirmed.lobbyRevision + 1);
+  assert.equal(applyLobbyCommand(moved, host, command(moved, "kick", { targetPlayerId: guest })), "denied");
+  assert.equal(applyLobbyCommand(moved, spectator, command(moved, "confirmStart")), "denied");
+  assert.ok(hasStartConsensus(accept(moved, guest, "confirmStart")));
+  assert.equal(oneConfirmed.hostPlayerId, host);
+});
+
+test("R03/R05 removing an active player invalidates consent and stale commands", () => {
+  const promoted = accept(initial, host, "setRole", { targetPlayerId: spectator, role: "active" });
+  const ready = [host, guest, spectator].reduce(
+    (room, id) => accept(room, id, "setReady", { ready: true }),
+    promoted,
+  );
+  const twoConfirmed = accept(accept(ready, host, "confirmStart"), guest, "confirmStart");
+  const remaining = accept(twoConfirmed, host, "kick", { targetPlayerId: spectator });
+  assert.equal(remaining.players.length, 2);
+  assert.ok(remaining.players.every((p) => p.ready && !p.startConfirmed));
+  assert.equal(hasStartConsensus(remaining), false);
+  assert.equal(applyLobbyCommand(remaining, spectator, command(remaining, "confirmStart")), "denied");
+  assert.equal(applyLobbyCommand(remaining, host, command(twoConfirmed, "confirmStart")), "conflict");
+});
+
+test("R05 removing only a spectator preserves active consent", () => {
+  const remaining = accept(oneConfirmed, host, "kick", { targetPlayerId: spectator });
+  assert.deepEqual(remaining.players, oneConfirmed.players.slice(0, 2));
+  assert.ok(hasStartConsensus(accept(remaining, guest, "confirmStart")));
+});
+
+test("R04/R05 prevent self-kick, unauthorized commands and transfer to an offline target", () => {
+  const offline = RoomSnapshot.parse({
+    ...initial,
+    players: initial.players.map((p) => (p.playerId === guest ? { ...p, connected: false } : p)),
+  });
+  const transfer = command(offline, "transferHost", { targetPlayerId: guest });
+  assert.equal(applyLobbyCommand(offline, host, transfer), "invalid");
+  assert.equal(applyLobbyCommand(initial, guest, transfer), "denied");
+  assert.equal(
+    applyLobbyCommand(initial, host, command(initial, "kick", { targetPlayerId: host })),
+    "invalid",
+  );
+  assert.equal(
+    applyLobbyCommand(initial, guest, command(initial, "kick", { targetPlayerId: spectator })),
+    "denied",
+  );
+  assert.equal(
+    applyLobbyCommand(initial, host, command(initial, "kick", { targetPlayerId: randomUUID() })),
+    "invalid",
+  );
+  assert.deepEqual(initial, roomFixture());
+});
+
+test("R05 mock lock gates new joins, survives host transfer and rejects stale unlock", () => {
+  const state = { room: oneConfirmed, locked: false };
+  const join = {
+    commandId: randomUUID(),
+    schemaVersion: 1,
+    kind: "join",
+    payload: { code: oneConfirmed.code, nickname: "Lin" },
+  };
+  const lock = command(oneConfirmed, "lockRoom", { locked: true });
+  assert.equal(checkMockJoin(state, join), null);
+  assert.equal(applyMockLobbyCommand(state, guest, lock), "denied");
+  const locked = applyMockLobbyCommand(state, host, lock);
+  assert.ok(typeof locked !== "string");
+  assert.equal(checkMockJoin(locked, join), "roomLocked");
+  assert.equal(locked.room.lobbyRevision, oneConfirmed.lobbyRevision + 1);
+  assert.deepEqual(locked.room.players, oneConfirmed.players);
+  const moved = applyMockLobbyCommand(
+    locked,
+    host,
+    command(locked.room, "transferHost", { targetPlayerId: guest }),
+  );
+  assert.ok(typeof moved !== "string");
+  assert.equal(checkMockJoin(moved, join), "roomLocked");
+  assert.equal(
+    applyMockLobbyCommand(moved, guest, command(locked.room, "lockRoom", { locked: false })),
+    "conflict",
+  );
+  const unlocked = applyMockLobbyCommand(moved, guest, command(moved.room, "lockRoom", { locked: false }));
+  assert.ok(typeof unlocked !== "string");
+  assert.equal(checkMockJoin(unlocked, join), null);
+  assert.equal(checkMockJoin(unlocked, { ...join, payload: { ...join.payload, code: "DEF234" } }), "denied");
 });
