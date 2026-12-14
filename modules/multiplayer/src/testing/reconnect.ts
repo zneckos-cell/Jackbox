@@ -7,7 +7,7 @@ import {
   RoomSnapshot,
   type RoomSnapshot as RoomSnapshotType,
 } from "@jackbox/types";
-import { applyMockLobbyCommand } from "../lobby.ts";
+import { applyMockLobbyCommand, hasStartConsensus } from "../lobby.ts";
 
 /** Local test-only bearer credential. It is intentionally unrelated to the public room code. */
 export type MockMembershipCredential = string & { readonly __mockMembershipCredential: unique symbol };
@@ -59,6 +59,7 @@ export function createMockMembershipFixture(initialRoom: RoomSnapshotType, initi
     );
     if (duplicateNickname) return { ok: false, errorCode: "invalid" };
 
+    if (hasStartConsensus(room)) return { ok: false, errorCode: "conflict" };
     const inSession = room.activeSessionSummary !== null;
     const activeCount = room.players.filter((player) => player.role === "active").length;
     const role = inSession || activeCount >= 12 ? "spectator" : "active";
@@ -67,11 +68,11 @@ export function createMockMembershipFixture(initialRoom: RoomSnapshotType, initi
     }
 
     const playerId = PlayerId.parse(randomUUID());
-    const next = RoomSnapshot.parse({
+    const next = RoomSnapshot.safeParse({
       ...room,
       lobbyRevision: room.lobbyRevision + 1,
       players: [
-        ...room.players,
+        ...(role === "active" ? room.players.map((p) => ({ ...p, startConfirmed: false })) : room.players),
         {
           playerId,
           nickname: parsedNickname.data,
@@ -83,7 +84,8 @@ export function createMockMembershipFixture(initialRoom: RoomSnapshotType, initi
         },
       ],
     });
-    room = next;
+    if (!next.success) return { ok: false, errorCode: "conflict" };
+    room = next.data;
     return { ok: true, room: snapshot(), membership: { playerId, credential: issueCredential(playerId) } };
   }
 
