@@ -108,7 +108,7 @@ function measurePreview(engine: typeof pen, target: LayerId, ctx: CanvasRenderin
   }
 }
 export const probe = {
-  profileProduct(edited = false) {
+  profileProduct(edited: boolean | "diagonal" | "apart" = false) {
     const surface = document.createElement("canvas");
     surface.width = 1920;
     surface.height = 1080;
@@ -192,25 +192,32 @@ export const probe = {
           const layerId = ids[11];
           if (!layerId || !engine.setTool({ tool: "pen", layerId, color: "#fc1e4aff", sizePx: 5 }).ok)
             throw Error("tool");
-          for (const kind of ["down", "up"] as const) {
-            const point = { x: kind === "down" ? 0.41 : 0.59, y: 0.5, pressure: 1 };
-            if (!engine.input({ kind, pointerId: 1, point }).ok) throw Error("stroke");
-          }
+          const stroke = (x: number, y: number, endX: number, endY: number) => {
+            for (const kind of ["down", "up"] as const) {
+              const point = kind === "down" ? { x, y, pressure: 1 } : { x: endX, y: endY, pressure: 1 };
+              if (!engine.input({ kind, pointerId: 1, point }).ok) throw Error("stroke");
+            }
+          };
+          if (edited === "diagonal") stroke(0, 0, 1, 1);
+          else if (edited === "apart") {
+            stroke(0.01, 0.01, 0.12, 0.01);
+            stroke(0.88, 0.99, 0.99, 0.99);
+          } else stroke(0.41, 0.5, 0.59, 0.5);
         }
         scans = 0;
         const compose = Raster.prototype.recompose;
-        let corrections = 0;
+        let corrections = 0,
+          correctedPixels = 0,
+          fullFrames = 0;
         if (edited)
           Raster.prototype.recompose = function (layers, bounds, base) {
-            if (
-              !bounds ||
-              !base ||
-              layers.length !== 10 ||
-              bounds.right - bounds.left > 360 ||
-              bounds.bottom - bounds.top > 8
-            )
-              throw Error("editBounds");
-            corrections++;
+            if (!base || layers.length !== 10) throw Error("editStack");
+            if (bounds) {
+              if (edited === true && (bounds.right - bounds.left > 360 || bounds.bottom - bounds.top > 8))
+                throw Error("editBounds");
+              corrections++;
+              correctedPixels += (bounds.right - bounds.left + 1) * (bounds.bottom - bounds.top + 1);
+            } else fullFrames++;
             compose.call(this, layers, bounds, base);
           };
         let report: ReturnType<typeof measurePreview>;
@@ -222,7 +229,8 @@ export const probe = {
         const { first, total, lutAndCompose } = report;
         const row = ctx.getImageData(0, 540, 1920, 1).data.join(",");
         if (edited) {
-          if (corrections !== samples + 5) throw Error("editPath");
+          const expected = edited === "diagonal" ? 1080 : edited === "apart" ? 10 : 5;
+          if (fullFrames || corrections !== (samples + 5) * expected) throw Error("editPath");
           const preview = ctx.getImageData(0, 0, 1920, 1080).data;
           if (!engine.commitFilter().ok) throw Error("commit");
           engine.render(ctx);
@@ -232,7 +240,17 @@ export const probe = {
         else if (row !== reference) throw Error("productPixels");
         if (preparations !== 10 || scans !== (legacy ? 10 * (samples + 5) : 0))
           throw Error(`productPath ${preparations}/${scans}`);
-        reports.push({ legacy, preparations, scans, corrections, first, total, lutAndCompose });
+        reports.push({
+          legacy,
+          preparations,
+          scans,
+          corrections,
+          fullFrames,
+          correctedPixels,
+          first,
+          total,
+          lutAndCompose,
+        });
       } finally {
         Raster.prototype.prepareUniformBlend = prepare;
         Raster.prototype.verifySolidPixels = verify;
@@ -481,8 +499,8 @@ export const probe = {
               ? 25
               : 0;
         if (
-          bounded !== expectedBands ||
-          full !== (scene === "wideEdit" ? 25 : 0) ||
+          bounded !== (scene === "wideEdit" ? 25 * height : expectedBands) ||
+          full !== 0 ||
           maps !== (scene === "translucent" ? 25 : 0) ||
           ordinary !== (scene === "ordinary" ? 25 : 0)
         )

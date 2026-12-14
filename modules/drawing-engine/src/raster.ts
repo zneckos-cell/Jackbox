@@ -6,13 +6,11 @@ export type Stroke = Extract<DrawingOperation, { kind: "stroke" }>["payload"];
 export type Point = Stroke["points"][number];
 export type RasterBounds = { left: number; top: number; right: number; bottom: number };
 
-function extend(area: RasterBounds | undefined, bounds: RasterBounds): RasterBounds {
-  if (!area) return { ...bounds };
-  area.left = Math.min(area.left, bounds.left);
-  area.top = Math.min(area.top, bounds.top);
-  area.right = Math.max(area.right, bounds.right);
-  area.bottom = Math.max(area.bottom, bounds.bottom);
-  return area;
+// One conservative [left, end) interval per row. End zero means untouched.
+function includeSpan(rows: Uint16Array, i: number, left: number, end: number) {
+  const previous = rows[i + 1] ?? 0;
+  rows[i] = previous ? Math.min(rows[i] ?? left, left) : left;
+  rows[i + 1] = Math.max(previous, end);
 }
 
 function rgba(color: string) {
@@ -42,9 +40,10 @@ export class Raster {
   // Only a fill replacing every pixel proves uniformity. Draws, partial fills
   // and merges drop the proof. A failed proof never triggers a full scan.
   private filledAlpha: number | undefined;
-  // Independent of dirty consumption. Only the area OUTSIDE these bounds is
-  // known to retain a single color after strokes on a private full fill.
-  #edits: RasterBounds | undefined;
+  // Independent of consumed dirty rectangles. Only untouched pixels outside
+  // these intervals retain their original uniform color.
+  #edits: Uint16Array | undefined;
+  #union: Uint16Array | undefined;
   // Conservative byte range for layer writes, independent of consumed dirty
   // rectangles. Erasing never shrinks the range. Unknown ranges scan in full.
   private firstWrite = 0;
@@ -109,7 +108,8 @@ export class Raster {
     this.#untrusted ||= source.#untrusted || source.#raw.length !== this.#raw.length;
     this.hasContent = source.hasContent;
     this.filledAlpha = source.filledAlpha;
-    this.#edits = source.#edits && source.width === this.width && source.height === this.height ? { ...source.#edits } : undefined;
+    this.#edits = !this.#untrusted && source.width === this.width && source.height === this.height
+      ? source.#edits?.slice() : undefined;
     this.firstWrite = source.firstWrite;
     this.endWrite = source.endWrite;
     this.mayHaveMixedAlpha = source.mayHaveMixedAlpha;
@@ -253,17 +253,43 @@ export class Raster {
     return map;
   }
 
-  #editBounds(layers: readonly Layer[]) {
+  #editRows(layers: readonly Layer[]) {
     if (layers.length < 2) return;
-    let area: RasterBounds | undefined;
+    let rows: Uint16Array | undefined;
     for (const { raster } of layers) {
-      if (raster.#untrusted) return;
-      if (raster.#edits) area = extend(area, raster.#edits);
-      else if (raster.filledAlpha === undefined) return;
+      if (raster.#untrusted || raster.width !== this.width || raster.height !== this.height) return;
+      const edits = raster.#edits;
+      if (!edits) {
+        if (raster.filledAlpha === undefined) return;
+        continue;
+      }
+      if (!rows) {
+        rows = this.#union ??= new Uint16Array(this.height * 2);
+        rows.set(edits);
+      } else {
+        for (let i = 0; i < edits.length; i += 2) {
+          const end = edits[i + 1] ?? 0;
+          if (end) includeSpan(rows, i, edits[i] ?? 0, end);
+        }
+      }
     }
-    if (!area) return;
-    const pixels = (area.right - area.left + 1) * (area.bottom - area.top + 1);
-    if (pixels <= this.width * this.height / 8) return area;
+    if (!rows) return;
+    let pixels = 0,
+      spans = 0,
+      offset = -1;
+    for (let y = 0; y < this.height; y++) {
+      const left = rows[2 * y] ?? 0;
+      const end = rows[2 * y + 1] ?? 0;
+      // Find one pixel outside every edit, including when both corners changed.
+      if (offset < 0 && (left > 0 || end < this.width)) {
+        offset = 4 * (y * this.width + (left ? 0 : end));
+      }
+      if (!end) continue;
+      pixels += end - left;
+      spans++;
+      if (spans > 2048 || pixels > (this.width * this.height) / 8) return;
+    }
+    if (offset >= 0) return { rows, offset };
   }
 
   // Only for a preview over an exact cached prefix. Outside these rows the
@@ -288,13 +314,8 @@ export class Raster {
     const target = layers[0];
     if (!target?.raster.hasContent || target.opacity === 0) return this.recompose(layers, undefined, true);
     let map = this.solidMap(layers);
-    const edits = map ? undefined : this.#editBounds(layers);
-    if (edits) {
-      // A proper subrectangle cannot contain both opposite corners. Read
-      // current bytes outside the union, even if the first pixel was edited.
-      const offset = edits.left === 0 && edits.top === 0 ? this.#raw.length - 4 : 0;
-      map = this.#channelMap(layers, offset);
-    }
+    const edits = map ? undefined : this.#editRows(layers);
+    if (edits) map = this.#channelMap(layers, edits.offset);
     if (map) {
       const out = this.composite;
       const base = this.#raw;
@@ -305,7 +326,13 @@ export class Raster {
         out[i + 3] = 255;
       }
       // Restore every edited pixel from the raw prefix, never from rounded output.
-      if (edits) this.recompose(layers, edits, true);
+      if (edits) {
+        for (let y = 0; y < this.height; y++) {
+          const end = edits.rows[2 * y + 1] ?? 0;
+          if (end)
+            this.recompose(layers, { left: edits.rows[2 * y] ?? 0, right: end - 1, top: y, bottom: y }, true);
+        }
+      }
       return;
     }
     const bands: { top: number; bottom: number }[] = [];
@@ -427,14 +454,17 @@ export class Raster {
     }
   }
 
-  private markDirty(bounds: RasterBounds, stroke = false) {
+  private markDirty(bounds: RasterBounds) {
     const left = Math.max(0, bounds.left), top = Math.max(0, bounds.top);
     const right = Math.min(this.width - 1, bounds.right), bottom = Math.min(this.height - 1, bounds.bottom);
     if (left > right || top > bottom) return;
-    const clipped = { left, top, right, bottom };
-    this.dirty = extend(this.dirty, clipped);
-    if (stroke && !this.#untrusted && (this.filledAlpha !== undefined || this.#edits))
-      this.#edits = extend(this.#edits, clipped);
+    if (!this.dirty) this.dirty = { left, top, right, bottom };
+    else {
+      this.dirty.left = Math.min(this.dirty.left, left);
+      this.dirty.top = Math.min(this.dirty.top, top);
+      this.dirty.right = Math.max(this.dirty.right, right);
+      this.dirty.bottom = Math.max(this.dirty.bottom, bottom);
+    }
   }
 
   compositeFrom(source: Raster, opacity = 1) {
@@ -513,7 +543,9 @@ export class Raster {
       top: Math.floor(Math.min(y0, y0 + dy) - radius),
       right: Math.ceil(Math.max(x0, x0 + dx) + radius),
       bottom: Math.ceil(Math.max(y0, y0 + dy) + radius),
-    }, true);
+    });
+    if (!this.#untrusted && this.filledAlpha !== undefined && this.width <= 65535)
+      this.#edits = new Uint16Array(this.height * 2);
     this.filledAlpha = undefined;
     const brush = style.tool === "brush";
     if (brush) this.brushBase ??= new Uint8ClampedArray(this.#raw.length);
@@ -527,6 +559,7 @@ export class Raster {
         right = x0 + dx * Math.min(1, t + reach);
       const from = Math.max(0, Math.ceil(Math.min(left, right) - radius));
       const to = Math.min(this.width - 1, Math.floor(Math.max(left, right) + radius));
+      if (this.#edits && from <= to) includeSpan(this.#edits, y * 2, from, to + 1);
       for (let x = from; x <= to; x++) {
         const p = y * this.width + x;
         const prior = covered[p] ?? 0;
