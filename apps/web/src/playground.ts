@@ -109,6 +109,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       op.kind === "text" ||
       op.kind === "shape" ||
       op.kind === "fill" ||
+      op.kind === "filterApply" ||
       op.kind === "layerCreate" ||
       op.kind === "layerVisibility" ||
       op.kind === "layerLock" ||
@@ -139,6 +140,138 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   element("#unavailable").hidden = true;
   view.refresh();
   language.disabled = false;
+
+  type FilterMessage = "ready" | "previewing" | "cancelled" | "applied" | "locked" | "hidden" | "stale" | "failed";
+  let filterPreviewTarget: string | undefined;
+  let filterPreviewRevision: number | undefined;
+  let filterMessage: FilterMessage = "ready";
+
+  function resetFilterPreview(message: FilterMessage, cancelEngine = true, refresh = true) {
+    const hadPreview = filterPreviewTarget !== undefined;
+    if (cancelEngine) engine.cancelFilterPreview();
+    filterPreviewTarget = undefined;
+    filterPreviewRevision = undefined;
+    filterMessage = message;
+    if (hadPreview && refresh) view.refresh();
+  }
+
+  function renderFilterControls() {
+    const meta = engine.getDocumentMeta();
+    const activeId = engine.getActiveLayer();
+    const activeIndex = meta.orderedLayers.findIndex((layer) => layer.id === activeId);
+    const activeLayer = meta.orderedLayers[activeIndex];
+    const layerName = activeLayer ? displayLayerName(activeLayer.name) : "";
+    const layerIsAvailable = Boolean(activeLayer && !activeLayer.locked && activeLayer.visible);
+    if (
+      filterPreviewTarget !== undefined &&
+      (!layerIsAvailable || filterPreviewTarget !== activeId || filterPreviewRevision !== meta.revision)
+    )
+      resetFilterPreview("stale");
+
+    const previewActive = filterPreviewTarget !== undefined;
+    const intensity = element<HTMLInputElement>("#filterIntensity");
+    const preview = element<HTMLButtonElement>("#filterPreview");
+    const original = element<HTMLButtonElement>("#filterOriginal");
+    const apply = element<HTMLButtonElement>("#filterApply");
+    intensity.disabled = !layerIsAvailable;
+    preview.disabled = !layerIsAvailable;
+    original.disabled = !previewActive;
+    apply.disabled = !previewActive;
+
+    let message: FilterMessage;
+    if (!activeLayer?.locked && activeLayer && !activeLayer.visible) message = "hidden";
+    else if (!activeLayer || activeLayer.locked) message = "locked";
+    else if (previewActive) message = "previewing";
+    else if (filterMessage === "cancelled" || filterMessage === "stale" || filterMessage === "failed")
+      message = filterMessage;
+    else if (meta.committedFilters.some((filter) => filter.target === activeId && filter.preset === "invert"))
+      message = "applied";
+    else message = "ready";
+
+    const t = drawingMessages[locale];
+    const statusKeys: Record<FilterMessage, "filterReady" | "filterPreviewing" | "filterCancelled" | "filterApplied" | "filterLocked" | "filterHidden" | "filterStale" | "filterFailed"> = {
+      ready: "filterReady",
+      previewing: "filterPreviewing",
+      cancelled: "filterCancelled",
+      applied: "filterApplied",
+      locked: "filterLocked",
+      hidden: "filterHidden",
+      stale: "filterStale",
+      failed: "filterFailed",
+    };
+    const statusText = t[statusKeys[message]];
+    element("#filterStatus").textContent = statusText.replace("{name}", layerName);
+  }
+
+  function previewInvert() {
+    const meta = engine.getDocumentMeta();
+    const target = engine.getActiveLayer();
+    const layer = meta.orderedLayers.find((entry) => entry.id === target);
+    if (!layer || layer.locked || !layer.visible) {
+      filterMessage = layer?.locked ? "locked" : "hidden";
+      renderFilterControls();
+      return;
+    }
+    if (
+      filterPreviewTarget !== undefined &&
+      (filterPreviewTarget !== target || filterPreviewRevision !== meta.revision)
+    )
+      resetFilterPreview("stale");
+    const result = engine.previewFilter({
+      target,
+      preset: "invert",
+      intensity: element<HTMLInputElement>("#filterIntensity").valueAsNumber / 100,
+    });
+    if (!result.ok) {
+      resetFilterPreview("failed");
+      renderFilterControls();
+      return;
+    }
+    filterPreviewTarget = target;
+    filterPreviewRevision = meta.revision;
+    filterMessage = "previewing";
+    view.refresh();
+    renderFilterControls();
+  }
+
+  function commitFilterPreview() {
+    const meta = engine.getDocumentMeta();
+    const activeId = engine.getActiveLayer();
+    const layer = meta.orderedLayers.find((entry) => entry.id === activeId);
+    if (
+      filterPreviewTarget === undefined ||
+      filterPreviewTarget !== activeId ||
+      filterPreviewRevision !== meta.revision ||
+      !layer ||
+      layer.locked ||
+      !layer.visible
+    ) {
+      resetFilterPreview("stale");
+      renderFilterControls();
+      return;
+    }
+    const result = engine.commitFilter();
+    if (!result.ok) resetFilterPreview("failed");
+    else view.refresh();
+    renderFilterControls();
+    element<HTMLButtonElement>("#filterPreview").focus();
+  }
+
+  const filterIntensity = element<HTMLInputElement>("#filterIntensity");
+  const filterIntensityOutput = element<HTMLOutputElement>("#filterIntensityOutput");
+  filterIntensity.oninput = () => {
+    filterIntensityOutput.value = `${filterIntensity.value}%`;
+    filterIntensityOutput.textContent = filterIntensityOutput.value;
+    if (filterPreviewTarget !== undefined) previewInvert();
+  };
+  element<HTMLButtonElement>("#filterPreview").onclick = previewInvert;
+  element<HTMLButtonElement>("#filterOriginal").onclick = () => {
+    resetFilterPreview("cancelled");
+    renderFilterControls();
+    element<HTMLButtonElement>("#filterPreview").focus();
+  };
+  element<HTMLButtonElement>("#filterApply").onclick = commitFilterPreview;
+  renderFilterControls();
 
   language.onclick = () => {
     locale = locale === "sv" ? "en" : "sv";
@@ -180,6 +313,15 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     element("#layersLegend").textContent = t.layers;
     element<HTMLButtonElement>("#addLayer").textContent = t.addLayer;
     element("#layerLimitHint").textContent = t.layerLimit;
+    element("#filterLegend").textContent = t.filterPanel;
+    element("#filterPreset").textContent = t.filterInvert;
+    element("#filterIntensityLabel").textContent = t.filterIntensity;
+    element("#filterHint").textContent = t.filterHint;
+    element<HTMLButtonElement>("#filterPreview").textContent = t.filterPreview;
+    element<HTMLButtonElement>("#filterOriginal").textContent = t.filterOriginal;
+    element<HTMLButtonElement>("#filterApply").textContent = t.filterApply;
+    filterIntensityOutput.value = `${filterIntensity.value}%`;
+    filterIntensityOutput.textContent = filterIntensityOutput.value;
     renderLayerControls();
   };
 
@@ -386,6 +528,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       selection.dataset.layerId = layer.id;
       selection.dataset.layerControl = "select";
       selection.addEventListener("change", () => {
+        if (filterPreviewTarget !== undefined) resetFilterPreview("stale");
         const result = engine.selectLayer(layer.id);
         if (result.ok) {
           updateTool();
@@ -534,6 +677,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
           (control) => control.dataset.layerId === keepFocusId && control.dataset.layerControl === keepFocusControl,
         );
     target?.focus();
+    renderFilterControls();
   }
 
   function commitLayerOperation(
@@ -589,6 +733,18 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   };
   renderLayerControls();
 
+  canvas.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (!event.isPrimary || event.button !== 0 || tool.value === "picker") return;
+      if (filterPreviewTarget !== undefined) {
+        resetFilterPreview("stale");
+        renderFilterControls();
+      }
+    },
+    { capture: true },
+  );
+
   // An active stroke locks the engine's tool. Retry any concurrent control change after release.
   for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
     canvas.addEventListener(event, updateTool);
@@ -596,6 +752,9 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   engine.onCommittedOperation((op) => {
     operations.push(op);
     notice.dataset.revision = String(engine.getDocumentMeta().revision);
+    if (op.kind === "filterApply") resetFilterPreview("applied", false, false);
+    else if (filterPreviewTarget !== undefined) resetFilterPreview("stale", false, false);
+    else if (op.kind === "undo" || op.kind === "redo") filterMessage = "ready";
     if (op.kind === "stroke" && !op.payload.last) return;
     track(op);
     queueSave();
@@ -615,6 +774,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       updateTool();
       renderLayerControls();
     }
+    renderFilterControls();
   });
   clear.onclick = () => clearDialog.showModal();
   element("#cancel").onclick = () => clearDialog.close();

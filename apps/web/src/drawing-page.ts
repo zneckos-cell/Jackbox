@@ -62,6 +62,20 @@ export function drawingPage(locale: Locale, styles: string, nonce: string) {
  <p id="layerStatus" role="status" aria-live="polite"></p>
  <ul id="layerList" aria-labelledby="layersLegend"></ul>
  </fieldset>
+ <fieldset id="filterPanel" class="layer-panel filter-panel">
+ <legend id="filterLegend">${t.filterPanel}</legend>
+ <p id="filterPreset">${t.filterInvert}</p>
+ <label><span id="filterIntensityLabel">${t.filterIntensity}</span>
+ <input id="filterIntensity" type="range" min="0" max="100" step="1" value="100" aria-describedby="filterHint filterStatus">
+ <output id="filterIntensityOutput" for="filterIntensity">100%</output></label>
+ <p id="filterHint">${t.filterHint}</p>
+ <p id="filterStatus" role="status" aria-live="polite"></p>
+ <div class="filter-actions">
+ <button id="filterPreview" type="button">${t.filterPreview}</button>
+ <button id="filterOriginal" type="button" disabled>${t.filterOriginal}</button>
+ <button id="filterApply" type="button" disabled>${t.filterApply}</button>
+ </div>
+ </fieldset>
  <div class="tools">
 <label><span id="toolLabel">${t.tool}</span>
 <select id="tool" aria-describedby="toolHint">
