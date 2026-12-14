@@ -187,11 +187,19 @@ export class Raster {
     return true;
   }
 
+  // UniformBlend reads alpha synchronously and never retains the source view.
+  prepareUniformBlend(cache: UniformBlend, opacity: number) {
+    return cache.prepare(this.#raw, opacity);
+  }
+
   // Raw bytes can escape to callers. Treat the last full fill as a hint only
   // and validate every RGBA word before reducing a layer to a single color.
   isSolidFill() {
     if (this.filledAlpha === undefined || this.#raw[3] !== this.filledAlpha) return false;
-    if (!this.#untrusted) return true;
+    return !this.#untrusted || this.verifySolidPixels();
+  }
+
+  verifySolidPixels() {
     const pixels = new Uint32Array(this.#raw.buffer);
     const first = pixels[0];
     for (let i = 1; i < pixels.length; i++) if (pixels[i] !== first) return false;

@@ -394,3 +394,16 @@ Med `D05_PROFILE=middle` på slutversionen körs första A före första B, där
 | 20 ordinarie helrendering | 102,1/11,3 | 101,9/104,0 | 11,1/11,2 | 104,7/11,3 |
 
 Räknare bekräftade 25 tabellkörningar för de enfärgade lagren och 25 fulla omkompositioner för det redigerade fallet. Varm p95 för det redigerade fallet var lika i den parvisa mätningen medan maxtiden steg 24,0 ms. **D05 är fortsatt öppet.** Resultaten gäller de valda fyllningarna i Edge på dator. Ett enda penndrag kan återföra täta lager till reservvägen och fysisk mobil är inte verifierad.
+
+##### Växla mellan topplager och mellanlager genom dokumentmotorn
+
+`Raster.prepareUniformBlend` låter den interna blandningstabellen läsa alfakanalen synkront utan att lämna ut råbufferten via `bytes`. Kontrollen av enhetlig alfa för varje ny toppförhandsvisning finns kvar. Verklig exponering via `bytes` eller delad renderingsbuffert kräver fortfarande kontroll av samtliga RGBA-ord, även efter ny fyllning.
+
+Sätt `D05_PROFILE=product` före `pnpm --filter @jackbox/drawing-engine run test:browser`. Edge 159.0.4402.55 körde två dokument på 1920×1080 med 20 lager genom `createPenDocument`. A skapade tio pennmärken och tio helfyllningar och tvingade den tidigare läsningen via `bytes`. B spelade upp de 20 operationerna och använde intern läsning. Båda visade en fyllning i taget som översta synliga lager, förhandsvisade invertering, renderade till Canvas och avbröt. Därefter visades alla lager och intensiteten varierades för det elfte lagret. Mätningen omfattar `previewFilter` och `render` men utesluter dokumentbygge, återspelning, de tio inledande toppförhandsvisningarna och kontrollavläsning. A kördes före B. Första bilden ingår i fem uppvärmningar före 50 mätningar. Alla tider i ms.
+
+| Läsning | Fulla RGBA-kontroller under 55 bilder | Första | Varm p50/p95 | Max |
+| --- | ---: | ---: | ---: | ---: |
+| Via `bytes` | 550 | 27,8 | 20,8/29,3 | 31,3 |
+| Intern | 0 | 8,6 | 9,0/11,2 | 11,3 |
+
+Räknare verifierade tio förberedelser för topplager i båda fallen. Hela mittraden i Canvas var identisk vid sista intensiteten. Provet gäller en körning på dator och isolerar ett flöde med enfärgade fyllningar. **D05 är fortsatt öppet** för långsammare reservfall och mobil verifiering.

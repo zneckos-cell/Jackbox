@@ -400,7 +400,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         opaqueBase ??= compositeRaster.cacheOpaqueBase(layers.slice(0, -1));
         // Replace the entire image, including any prefix written by previewTop.
         if (opaqueBase) {
-          if (blend === undefined) blend = uniformBlend.prepare(direct.raster.bytes, direct.opacity) ?? null;
+          if (blend === undefined) blend = direct.raster.prepareUniformBlend(uniformBlend, direct.opacity) ?? null;
           if (!blend && direct.opacity !== 1) compositeRaster.recompose([direct], undefined, true);
           else compositeRaster.previewOverOpaque(direct.raster, direct.table, blend ?? undefined);
         } else compositeRaster.recompose(layers);

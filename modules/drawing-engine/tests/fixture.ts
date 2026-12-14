@@ -108,6 +108,101 @@ function measurePreview(engine: typeof pen, target: LayerId, ctx: CanvasRenderin
   }
 }
 export const probe = {
+  profileProduct() {
+    const surface = document.createElement("canvas");
+    surface.width = 1920;
+    surface.height = 1080;
+    const ctx = surface.getContext("2d");
+    if (!ctx) throw Error("context");
+    const ids = Array.from({ length: 20 }, () => LayerId.parse(crypto.randomUUID()));
+    const target = ids[10];
+    if (!target) throw Error("target");
+    const initial = DrawingDocument.parse({
+      ...documentMeta,
+      background: "#ffffffff",
+      orderedLayers: ids.map((id, i) => ({
+        id,
+        name: String(i),
+        visible: true,
+        locked: false,
+        opacity: 1,
+        blendMode: "normal",
+      })),
+    });
+    const prepare = Raster.prototype.prepareUniformBlend;
+    const verify = Raster.prototype.verifySolidPixels;
+    const reports = [];
+    const history: DrawingOperationType[] = [];
+    const samples = 50;
+    let reference = "";
+    for (const legacy of [true, false]) {
+      const engine = createPenDocument(initial);
+      let scans = 0,
+        preparations = 0;
+      const apply = (kind: string, payload: unknown) => {
+        const op = DrawingOperation.parse({
+          formatVersion: 1,
+          drawingId: initial.drawingId,
+          opId: crypto.randomUUID(),
+          baseRevision: engine.getDocumentMeta().revision,
+          kind,
+          payload,
+        });
+        if (!engine.applyOperation(op).ok) throw Error(kind);
+      };
+      if (legacy) {
+        engine.onCommittedOperation((op) => history.push(op));
+        for (const [i, layerId] of ids.entries()) {
+          const point = { x: i / 20, y: 0.5, pressure: 1 };
+          if (i >= 10)
+            apply("fill", { layerId, at: point, color: i === 10 ? "#12345680" : "#22334410", tolerance: 0 });
+          else {
+            if (!engine.setTool({ tool: "pen", layerId, sizePx: 1, color: "#923304ff" }).ok)
+              throw Error("tool");
+            for (const kind of ["down", "up"] as const)
+              if (!engine.input({ kind, pointerId: 1, point }).ok) throw Error("input");
+          }
+        }
+      } else {
+        for (const op of history.slice(0, 20))
+          if (!engine.replay({ operation: op, resultingRevision: op.baseRevision + 1 }).ok)
+            throw Error("replay");
+      }
+      Raster.prototype.prepareUniformBlend = function (cache, opacity) {
+        preparations++;
+        return legacy ? cache.prepare(this.bytes, opacity) : prepare.call(this, cache, opacity);
+      };
+      Raster.prototype.verifySolidPixels = function () {
+        scans++;
+        return verify.call(this);
+      };
+      try {
+        const show = (layerId: LayerId, visible: boolean) => apply("layerVisibility", { layerId, visible });
+        for (const layerId of ids.slice(10)) show(layerId, false);
+        for (const layerId of ids.slice(10)) {
+          show(layerId, true);
+          if (!engine.previewFilter({ target: layerId, preset: "invert", intensity: 0.7 }).ok)
+            throw Error("top");
+          engine.render(ctx);
+          engine.cancelFilterPreview();
+          show(layerId, false);
+        }
+        for (const layerId of ids.slice(10)) show(layerId, true);
+        scans = 0;
+        const { first, total, lutAndCompose } = measurePreview(engine, target, ctx, samples);
+        const row = ctx.getImageData(0, 540, 1920, 1).data.join(",");
+        if (legacy) reference = row;
+        else if (row !== reference) throw Error("productPixels");
+        if (preparations !== 10 || scans !== (legacy ? 10 * (samples + 5) : 0))
+          throw Error(`productPath ${preparations}/${scans}`);
+        reports.push({ legacy, preparations, scans, first, total, lutAndCompose });
+      } finally {
+        Raster.prototype.prepareUniformBlend = prepare;
+        Raster.prototype.verifySolidPixels = verify;
+      }
+    }
+    return reports;
+  },
   profileSolid() {
     const width = 1920,
       height = 1080;

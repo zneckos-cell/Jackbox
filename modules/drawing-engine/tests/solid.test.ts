@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LayerId } from "@jackbox/types/drawing";
+import { DrawingDocument, DrawingOperation, LayerId } from "@jackbox/types/drawing";
+import { createPenDocument } from "../src/index.ts";
 import { UniformBlend } from "../src/filters/uniform-blend.ts";
 import { Raster } from "../src/raster.ts";
 
@@ -145,4 +146,91 @@ test("D05 escaped views remain untrusted through refill, copy and output aliasin
   fill(alias, "#456723ff");
   alias.recompose([gradient()]);
   assert.equal(alias.isSolidFill(), false);
+});
+
+test("D05 internal blend preparation leaves a proven fill trusted while public bytes escape", (t) => {
+  const source = layer(),
+    cache = new UniformBlend();
+  const scan = t.mock.method(source, "verifySolidPixels");
+  fill(source, "#12345680");
+  assert.equal(source.prepareUniformBlend(cache, 0.5)?.length, 65536);
+  assert.ok(source.isSolidFill());
+  assert.equal(scan.mock.callCount(), 0);
+  const view = source.bytes;
+  assert.ok(source.isSolidFill());
+  assert.equal(scan.mock.callCount(), 1);
+  fill(source, "#65432180");
+  assert.ok(source.prepareUniformBlend(cache, 1));
+  view[view.length - 4] = 0xaa;
+  assert.equal(source.isSolidFill(), false);
+  assert.equal(scan.mock.callCount(), 2);
+});
+
+test("D05 a retained render alias stays untrusted after refill and replay rebuilds detach it", (t) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "ImageData");
+  Object.defineProperty(globalThis, "ImageData", {
+    configurable: true,
+    value: class {
+      readonly data: Uint8ClampedArray;
+      constructor(data: Uint8ClampedArray) {
+        this.data = data;
+      }
+    },
+  });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "ImageData", original);
+    else Reflect.deleteProperty(globalThis, "ImageData");
+  });
+  let alias: Uint8ClampedArray | undefined;
+  const ctx = {
+    putImageData(image: ImageData) {
+      alias = image.data;
+    },
+  } as unknown as CanvasRenderingContext2D;
+  const source = layer();
+  fill(source, "#22334480");
+  source.render(ctx);
+  const saved = alias;
+  assert.ok(saved);
+  fill(source, "#33881280");
+  assert.ok(source.isSolidFill());
+  saved[0] = 0xfa;
+  assert.equal(source.isSolidFill(), false);
+
+  const initial = DrawingDocument.parse({
+    drawingId: crypto.randomUUID(),
+    formatVersion: 1,
+    engineVersion: "0.1.0",
+    revision: 0,
+    width,
+    height: 1,
+    background: "#00000000",
+    committedFilters: [],
+    orderedLayers: [
+      { id: layerId, name: "A", visible: true, locked: false, opacity: 1, blendMode: "normal" },
+    ],
+  });
+  const viewer = createPenDocument(initial);
+  const replay = (color: string) => {
+    const baseRevision = viewer.getDocumentMeta().revision;
+    const operation = DrawingOperation.parse({
+      formatVersion: 1,
+      drawingId: initial.drawingId,
+      opId: crypto.randomUUID(),
+      baseRevision,
+      kind: "fill",
+      payload: { layerId, color, at, tolerance: 0 },
+    });
+    assert.ok(viewer.replay({ operation, resultingRevision: baseRevision + 1 }).ok);
+  };
+  replay("#22334480");
+  viewer.render(ctx);
+  const previous = alias;
+  assert.ok(previous);
+  replay("#33881280");
+  assert.equal(previous[0], 0x33);
+  assert.ok(viewer.undo().ok);
+  assert.ok(viewer.redo().ok);
+  previous[0] = 0xfa;
+  assert.equal(viewer.sampleColor(at), "#33881280");
 });
