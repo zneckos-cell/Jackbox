@@ -104,3 +104,20 @@ En körning före och en efter i Edge 159.0.4402.55 på samma dator som ovan. F�
 | 5 lager, alfa 128 | Delad | 97,4 | 0,2 | 96,7 | 0,0 | 0,9 | 80,3 | 97,6 |
 
 Delstegens percentiler beräknas separat. 0,0 ligger under klockans upplösning. Delad buffert tar bort den explicita kopieringen i Edge. Variationen i den oförändrade kompositionen är betydligt större än kopieringstiden och kan inte tillskrivas ändringen. Komposition vid halvtransparens är fortsatt den största flaskhalsen. D05 är öppet och stabila 16,7 ms har inte verifierats.
+
+#### Återanvändning av opakt underlag vid invertering
+
+För ett översta synligt lager med opacitet 1 kan målpixlarna ha valfri alfa när bakgrunden är opak och varje bidrag under målet är helt täckande eller genomskinligt. Då lagras bakgrund och synliga underlager med sina filter i kompositens befintliga separata råbuffert. Övre lagret blandas med dessa oförändrade färgkanaler för varje intensitet. Ingen extra bildbuffert behövs. Ett nytt mål eller en avbruten förhandsvisning, inklusive drag och revisionsändringar, gör att underlaget måste beräknas på nytt. Halvtransparent bakgrund, mellanliggande opacitet eller blandad pixelalfa under målet kräver den fullständiga beräkningen för att undvika avrundning av mellanresultat.
+
+Differentialprovet jämför RGBA-byte för 256 × 256 kombinationer av alfavärden och kanalvärden vid fem intensiteter mot ordinarie komposition. Separata prov kontrollerar ändringar av lagerinnehåll, synlighet, opacitet, ordning, historik och avbrott.
+
+Före och efter med samma Edge 159.0.4402.55 och 1920×1080 som ovan. En körning per version med 200 mätningar efter 20 uppvärmningar för opaka målpixlar och 20 efter fem uppvärmningar för alfa 128. Tabellen anger synkron förhandsvisning inklusive rendering i ms. Max avser serien efter uppvärmning.
+
+| Lager och mål | Före p50 / p95 / max | Efter p50 / p95 / max | Första anrop före / efter |
+| --- | ---: | ---: | ---: |
+| 1 opakt | 12,1 / 17,6 / 21,8 | 9,6 / 17,3 / 22,4 | 17,1 / 22,7 |
+| 5 opakt | 10,1 / 18,9 / 21,9 | 11,9 / 17,8 / 22,6 | 8,9 / 9,0 |
+| 20 opakt | 15,0 / 25,0 / 29,7 | 17,3 / 24,7 / 28,2 | 19,2 / 17,2 |
+| 5 med alfa 128 | 92,6 / 147,6 / 173,0 | 20,8 / 22,7 / 35,8 | 99,3 / 52,7 |
+
+Den tydligaste vinsten gäller det halvtransparenta målet i detta prov. Första anropet behöver läsa underlagren. Variationen i den opaka serien ger inget stöd för en generell förbättring där. Samtliga p95 överstiger 16,7 ms. D05 är fortsatt öppet.

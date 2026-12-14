@@ -10,6 +10,8 @@ function rgba(color: string) {
   return [packed >>> 24, (packed >>> 16) & 255, (packed >>> 8) & 255, packed & 255] as const;
 }
 
+type Layer = { raster: Raster; opacity: number; table?: Uint8Array | undefined };
+
 export class Raster {
   readonly width: number;
   readonly height: number;
@@ -94,7 +96,47 @@ export class Raster {
     return true;
   }
 
-  recompose(layers: readonly { raster: Raster; opacity: number; table?: Uint8Array | undefined }[], bounds?: RasterBounds) {
+  // Only for the output raster. Its unused raw buffer is separate from the
+  // visible composite on opaque backgrounds. Never quantize a blended base.
+  cacheOpaqueBase(layers: readonly Layer[]): boolean {
+    if (this.background[3] !== 255) return false;
+    const base = this.bytes;
+    base.set(this.background);
+    const words = new Uint32Array(base.buffer);
+    words.fill(words[0] ?? 0);
+    for (const { raster, opacity, table } of layers) {
+      if (!raster.hasContent || opacity === 0) continue;
+      if (opacity !== 1) return false;
+      const bytes = raster.bytes;
+      for (let i = 0; i < bytes.length; i += 4) {
+        const alpha = bytes[i + 3];
+        if (!alpha) continue;
+        if (alpha !== 255) return false;
+        for (let c = i; c < i + 3; c++) {
+          const value = bytes[c] ?? 0;
+          base[c] = table?.[value] ?? value;
+        }
+      }
+    }
+    return true;
+  }
+
+  previewOverOpaque(source: Raster, table: Uint8Array) {
+    const bytes = source.bytes;
+    const out = this.composite;
+    const base = this.bytes;
+    for (let i = 0; i < bytes.length; i += 4) {
+      // Base alpha and output alpha are both exactly 1 for every input byte.
+      const alpha = (bytes[i + 3] ?? 0) / 255;
+      const under = 1 - alpha;
+      out[i] = (table[bytes[i] ?? 0] ?? 0) * alpha + (base[i] ?? 0) * under;
+      out[i + 1] = (table[bytes[i + 1] ?? 0] ?? 0) * alpha + (base[i + 1] ?? 0) * under;
+      out[i + 2] = (table[bytes[i + 2] ?? 0] ?? 0) * alpha + (base[i + 2] ?? 0) * under;
+      out[i + 3] = 255;
+    }
+  }
+
+  recompose(layers: readonly Layer[], bounds?: RasterBounds) {
     const area = bounds ?? { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
     const left = Math.max(0, area.left), top = Math.max(0, area.top);
     const right = Math.min(this.width - 1, area.right), bottom = Math.min(this.height - 1, area.bottom);
