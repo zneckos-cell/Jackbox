@@ -27,7 +27,7 @@ try {
     .transpileModule(await readFile(new URL("fixture.ts", import.meta.url), "utf8"), {
       compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext },
     })
-    .outputText.replace("../src/index.ts", "/engine/index.js");
+    .outputText.replace("../src/index.ts", "/engine/index.js").replace("../src/raster.ts", "/engine/raster.js");
   const roots: Record<string, string> = {
     types: "../../../shared/types/dist/",
     zod: "../../../shared/types/node_modules/zod/",
@@ -170,10 +170,23 @@ try {
   await flush();
   assert.equal((await info()).meta.revision, 3);
   console.log("Viewport checks passed");
+  const bufferResults = await page.evaluate(() => window.probe.checkRenderBuffers());
+  for (const [index, result] of bufferResults.entries()) {
+    assert.equal(result.allocations, index === 0 ? 0 : 2);
+    assert.deepEqual(result.first,[18,52,86,255,255,0,0,128]);
+    assert.deepEqual(result.previous,result.first);
+    assert.deepEqual(result.cleared,[0,0,0,0,0,0,0,0]);
+    assert.deepEqual(result.lastA,[1,2,3,255,4,5,6,255]);
+    assert.deepEqual(result.lastB,result.lastA);
+  }
+  console.log("Render buffer checks passed");
   for (const count of [1, 5, 20]) {
     for (let run = 1; run <= 3; run++) {
       const render = await page.evaluate(([n, measure]) => window.probe.benchmarkLayers(n, measure), [count, run === 1] as const);
-      if (run === 1) assert.equal(render.preview.n, 20);
+      if (run === 1) {
+        assert.equal(render.opaque?.total.n, 200);
+        if (count===5) assert.equal(render.mixed?.total.n, 20);
+      }
       console.log("engine layers", count, "run", run, "idle cached / active stroke+commit+render ms", render);
     }
   }
