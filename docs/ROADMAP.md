@@ -4,7 +4,7 @@
 
 **Fas 1:s lokala leverans är verifierad** på `5d92108`. Den tvåspråkiga basappen har en lokal gästingång och en rityta med penna, pensel, sudd, former, färg, fyllning, text och historik. Journalen återställs från IndexedDB. Den första profilmigrationen passerar i isolerad Postgres, och inloggning, återställning och ihågkomst provas med lokala testdubblar. Verifiering mot full lokal Supabase kvarstår för fas 2.
 
-**Fas 2 pågår.** Första steget kompletterar ritverktygen och utökar de lokala lobbyreglerna. Fler lager, filter, studio, två oberoende rumsklienter och e-postverifiering i en fullständig lokal testmiljö kvarstår innan fasen kan avslutas.
+**Fas 2 pågår.** Lokalt verifierade tillägg omfattar pipett, ångringsbar rensning, zoom/panorering och lobbyns värdbyte, rumslås och kickregler. Se [ändringshistoriken](CHANGELOG.md). Nästa steg är verkliga ritlager och tillgängliga zoomkontroller. Filter, studio, två oberoende rumsklienter med återanslutning och e-postverifiering i en fullständig lokal testmiljö kvarstår innan fasen kan avslutas.
 
 Varje fas ska avslutas med fungerande, verifierbart resultat och git-commit; gå inte vidare genom att markera otestad funktion klar. Samordna kontrakt först. Profiler och åskådare ingår i första spelbara produktleveransen även om motorprototypen byggs innan backend. Alla 16 grundverktyg, båda editorlägena, lager, filter och spellägen ska finnas i produktmålet; etappindela föreslagna extra verktyg, aldrig tyst bortprioritera.
 

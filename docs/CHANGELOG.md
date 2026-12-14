@@ -1,5 +1,12 @@
 # Ändringshistorik
 
+## 2026-12-14 | Fas 2 · Ritverktyg, vy och lokal lobby
+
+* Ritmotorn kan läsa synlig kompositfärg med pipetten och rensa ett lager som en ångringsbar journaloperation. Webbprovet täcker avbruten och bekräftad rensning, ångra och omladdning.
+* Canvas-vyn har lokal zoom och panorering som omvandlar pekarpositioner till dokumentkoordinater. Vyn skalar inte om eller ändrar dokumentets pixlar.
+* Den lokala lobbyn provar värdbyte, rumslås, borttagning och återställning av startbekräftelser när aktiva deltagare ändras. Det är fortfarande en testdubbel, inte serverauktorisation.
+* Efter integration av varje steg passerade `pnpm check`; Edge-proven för ritytan och ritjournalen passerade. I en simulerad skrivbordsprofil låg synkron renderings p95 på 7,9 ms, medan bildruteintervallets p95 var 18,0–18,2 ms. Det senare överstiger 60-FPS-målet. Fysisk touch, flera redigerbara lager och synk mellan klienter återstår.
+
 ## Fas 1 · Text och lokala kontoprov
 
 * Ritprovet har enradig text med valbar färg och storlek. Det medföljande pixeltypsnittet stöder svenska och engelska tecken. Textens pixlar och historik återställs vid omladdning.
