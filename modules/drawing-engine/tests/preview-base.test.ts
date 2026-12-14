@@ -498,3 +498,184 @@ test("D05 bounded middle resumes from unrounded prefix and falls back on wide or
   fill(second, "#33221180");
   verify("full");
 });
+
+test("D05 disjoint middle bands preserve layer order and opaque cover is invalidated on edits", (t) => {
+  const width = 7,
+    height = 12;
+  const layer = () => new Raster(width, height, "#00000000");
+  const lower = layer(),
+    target = layer(),
+    cover = layer();
+  const actual = new Raster(width, height, "#2273a8ff");
+  const reference = new Raster(width, height, "#2273a8ff");
+  const cache = new UniformBlend();
+  const table = Uint8Array.from({ length: 256 }, (_, v) => 255 - v);
+  const layerId = LayerId.parse(crypto.randomUUID());
+  const point = { x: 1, y: 1, pressure: 1 };
+  const fill = (raster: Raster, color: string) => raster.fill({ color, at: point, tolerance: 0, layerId });
+  const band = (start: number, end: number, color: string) => {
+    const raster = layer();
+    raster.draw(
+      { tool: "pen", sizePx: 1, color },
+      { ...point, y: start / (height - 1) },
+      { ...point, y: end / (height - 1) },
+      new Uint8Array(width * height),
+    );
+    raster.consumeDirtyBounds();
+    return { raster, opacity: 0.73, table };
+  };
+  fill(lower, "#662234ff");
+  fill(target, "#12345680");
+  const prefix = [{ raster: lower, opacity: 1, table }];
+  assert.ok(actual.cacheOpaqueBase(prefix));
+  const original = actual.bytes.slice();
+  const rows = t.mock.method(actual, "recompose");
+  const draw = (
+    above: { raster: Raster; opacity: number; table?: Uint8Array }[],
+    expected: ([number, number] | undefined)[],
+  ) => {
+    const stack = [{ raster: target, opacity: 0.42, table }, ...above];
+    rows.mock.resetCalls();
+    actual.composeMiddle(stack, cache);
+    reference.recompose([...prefix, ...stack]);
+    assert.deepEqual(rendered(actual), rendered(reference));
+    assert.deepEqual(actual.bytes, original);
+    assert.deepEqual(
+      rows.mock.calls.map(({ arguments: [, b] }) => b && [b.top, b.bottom]),
+      expected,
+    );
+  };
+  const scattered = [
+    band(11, 11, "#705533fe"),
+    band(2, 3, "#3217897f"),
+    band(0, 0, "#abcd12ff"),
+    band(1, 2, "#75663480"),
+    band(3, 3, "#00000001"),
+  ];
+  draw(scattered, [
+    [0, 3],
+    [11, 11],
+  ]);
+  draw(
+    [...scattered, band(7, 7, "#1002997f")],
+    [
+      [0, 3],
+      [7, 7],
+      [11, 11],
+    ],
+  );
+  draw([...scattered, band(7, 8, "#1002997f")], [undefined]);
+  fill(cover, "#11aabcff");
+  const top = { raster: cover, opacity: 1 };
+  draw([...scattered, top], []);
+  draw([...scattered, { ...top, opacity: 0.99 }], [undefined]);
+  draw([...scattered, { ...top, table }], []);
+  draw([top, band(5, 5, "#aae13080")], [[5, 5]]);
+  draw(
+    [{ ...top, table }, ...scattered],
+    [
+      [0, 3],
+      [11, 11],
+    ],
+  );
+  draw(
+    [...scattered, { ...top, opacity: 0 }],
+    [
+      [0, 3],
+      [11, 11],
+    ],
+  );
+  cover.draw({ tool: "eraser", sizePx: 1, color: "#000000ff" }, point, point, new Uint8Array(width * height));
+  draw([...scattered, top], [undefined]);
+  draw(scattered, [
+    [0, 3],
+    [11, 11],
+  ]);
+});
+
+test("D05 filtered cover with a layer above matches full replay after opacity, history and erasing", (t) => {
+  const [base, target, cover, top] = Array.from({ length: 4 }, () => LayerId.parse(crypto.randomUUID()));
+  assert.ok(base && target && cover && top);
+  const initial = DrawingDocument.parse({
+    drawingId: crypto.randomUUID(),
+    formatVersion: 1,
+    engineVersion: "0.1.0",
+    revision: 0,
+    width: 3,
+    height: 6,
+    background: "#456281ff",
+    committedFilters: [],
+    orderedLayers: [base, target, cover, top].map((id, i) => ({
+      id,
+      name: String(i),
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blendMode: "normal",
+    })),
+  });
+  const engine = createPenDocument(initial);
+  const ops: DrawingOperation[] = [];
+  engine.onCommittedOperation((op) => ops.push(op));
+  const operation = (kind: string, payload: unknown) =>
+    DrawingOperation.parse({
+      drawingId: initial.drawingId,
+      formatVersion: 1,
+      opId: crypto.randomUUID(),
+      baseRevision: ops.length,
+      kind,
+      payload,
+    });
+  const apply = (kind: string, payload: unknown) =>
+    assert.ok(engine.applyOperation(operation(kind, payload)).ok);
+  const point = { x: 1, y: 1, pressure: 1 };
+  for (const [layerId, color] of [
+    [base, "#efa512ff"],
+    [target, "#123ace80"],
+    [cover, "#426735ff"],
+  ] as const)
+    apply("fill", { layerId, at: point, color, tolerance: 0 });
+  apply("filterApply", { target: cover, preset: "invert", intensity: 0.73 });
+  const mark = (layerId: LayerId, tool: "pen" | "eraser") => {
+    assert.ok(engine.setTool({ layerId, tool, sizePx: 1, color: "#ed3aff80" }).ok);
+    for (const kind of ["down", "up"] as const) assert.ok(engine.input({ kind, pointerId: 1, point }).ok);
+  };
+  mark(top, "pen");
+  const pixels = (copy: typeof engine) =>
+    Array.from({ length: 18 }, (_, i) => copy.sampleColor({ x: (i % 3) / 2, y: Math.floor(i / 3) / 5 }));
+  const compare = (hidden: boolean) => {
+    const before = pixels(engine);
+    const payload = { target, preset: "invert" as const, intensity: 1 };
+    assert.ok(engine.previewFilter(payload).ok);
+    const preview = pixels(engine);
+    if (hidden) assert.deepEqual(preview, before);
+    else assert.notDeepEqual(preview, before);
+    engine.cancelFilterPreview();
+    assert.deepEqual(pixels(engine), before);
+    const disable = t.mock.method(Raster.prototype, "cacheOpaqueBase", () => false);
+    try {
+      const viewer = createPenDocument(initial);
+      for (const op of ops)
+        assert.ok(viewer.replay({ operation: op, resultingRevision: op.baseRevision + 1 }).ok);
+      assert.deepEqual(pixels(viewer), before);
+      assert.ok(viewer.applyOperation(operation("filterApply", payload)).ok);
+      assert.deepEqual(pixels(viewer), preview);
+    } finally {
+      disable.mock.restore();
+    }
+  };
+  compare(true);
+  apply("layerOpacity", { layerId: cover, opacity: 0.51 });
+  compare(false);
+  assert.ok(engine.undo().ok);
+  compare(true);
+  assert.ok(engine.redo().ok);
+  compare(false);
+  assert.ok(engine.undo().ok);
+  mark(cover, "eraser");
+  compare(false);
+  assert.ok(engine.undo().ok);
+  compare(true);
+  assert.ok(engine.redo().ok);
+  compare(false);
+});
