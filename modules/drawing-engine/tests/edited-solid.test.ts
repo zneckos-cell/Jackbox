@@ -78,16 +78,26 @@ test("D05 local corrections cover every modified pixel across layers and abandon
   verify(top, "patch");
   verify(copy, "patch");
   const escaped = copy.bytes;
+  fill(copy, "#0b38aa90");
   escaped[escaped.length - 4] = 0xaa;
   verify(copy, "full");
   top.clear();
   fill(top, "#b1438cff");
   dot(top, 1, 1);
   fill(top, "#12389780");
+  verify(top, "patch");
+  top.fill({ at: { ...at, x: 1 }, layerId, color: "#993344ff", tolerance: 0 });
   verify(top, "full");
   top.clear();
   fill(top, "#12389780");
   top.compositeFrom(last);
+  verify(top, "full");
+  dot(top, 0, 0);
+  fill(top, "#098723ff");
+  verify(top, "full");
+  top.clear();
+  dot(top, 0, 0);
+  fill(top, "#098723ff");
   verify(top, "full");
 });
 
@@ -152,7 +162,24 @@ test("D05 corrected document matches full replay after edits, opacity, undo, red
     }
     return preview;
   };
+  const divider = { ...at, y: 2 / (height - 1) };
+  apply("shape", {
+    layerId: top,
+    shape: "line",
+    filled: false,
+    sizePx: 1,
+    color: "#623580ff",
+    start: divider,
+    end: { ...divider, x: 1 },
+  });
+  const beforeFill = compare();
+  apply("fill", { layerId: top, at, color: "#af02739f", tolerance: 0.01 });
   const original = compare();
+  assert.notDeepEqual(original, beforeFill);
+  assert.ok(engine.undo().ok);
+  assert.deepEqual(compare(), beforeFill);
+  assert.ok(engine.redo().ok);
+  assert.deepEqual(compare(), original);
   assert.ok(engine.setTool({ tool: "pen", color: "#da0812ff", sizePx: 3, layerId: top }).ok);
   for (const kind of ["down", "move", "up"] as const)
     assert.ok(

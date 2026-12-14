@@ -180,6 +180,12 @@ try {
     assert.deepEqual(result.lastB,result.lastA);
   }
   console.log("Render buffer checks passed");
+  if (process.env.D05_PROFILE === "fill") {
+    for (const scene of ["fill", "area", "overArea", "rows", "overRows"] as const) {
+      const report = await page.evaluate((kind) => window.probe.profileFill(kind), scene);
+      console.log("profile", browser.version(), scene, JSON.stringify(report));
+    }
+  }
   for (const count of [1, 5, 20]) {
     for (let run = 1; run <= 3; run++) {
       const render = await page.evaluate(

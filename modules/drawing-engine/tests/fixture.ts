@@ -108,6 +108,72 @@ function measurePreview(engine: typeof pen, target: LayerId, ctx: CanvasRenderin
   }
 }
 export const probe = {
+  profileFill(scene: "fill" | "area" | "overArea" | "rows" | "overRows") {
+    const tall = scene === "rows" || scene === "overRows";
+    const surface = document.createElement("canvas");
+    surface.width = tall ? 960 : 1920;
+    surface.height = tall ? 2160 : 1080;
+    const { width, height } = surface;
+    const ctx = surface.getContext("2d");
+    if (!ctx) throw Error("context");
+    const at = { x: 0, y: 0, pressure: 1 };
+    const layerId = LayerId.parse(crypto.randomUUID());
+    const fill = (raster: Raster, color: string) => raster.fill({ at, color, tolerance: 0, layerId });
+    const target = new Raster(width, height, "#00000000");
+    fill(target, "#12345680");
+    const top = new Raster(width, height, "#00000000");
+    fill(top, "#22334410");
+    const line = (x: number, y: number, endX: number, endY: number) => {
+      const point = (a: number, b: number) => ({ x: a / (width - 1), y: b / (height - 1), pressure: 1 });
+      top.draw({ tool: "pen", color: "#fc1e4aff", sizePx: 1 }, point(x, y), point(endX, endY), new Uint8Array(width * height));
+    };
+    const costs: number[] = [];
+    if (scene === "fill") {
+      line(0, 20, width - 1, 20);
+      for (let i = 0; i < 25; i++) {
+        const start = performance.now();
+        fill(top, i % 2 ? "#99887740" : "#182838ac");
+        if (i >= 5) costs.push(performance.now() - start);
+      }
+    } else if (tall) line(0, 0, 0, scene === "rows" ? 2047 : 2048);
+    else {
+      line(0, 0, 0, height - 1);
+      const x = scene === "area" ? 239 : 240;
+      line(x, 0, x, height - 1);
+    }
+    const active = { raster: target, opacity: 1, table: new Uint8Array(256) };
+    const stack = [active, { raster: top, opacity: 1 }];
+    for (let i = 0; i < 8; i++) {
+      const raster = new Raster(width, height, "#00000000");
+      fill(raster, "#22334410");
+      stack.push({ raster, opacity: 1 });
+    }
+    const output = new Raster(width, height, "#ffffffff");
+    if (!output.cacheOpaqueBase([])) throw Error("prefix");
+    const original = output.recompose;
+    let full = 0, corrected = 0;
+    output.recompose = function (layers, bounds, base) {
+      if (!bounds) full++;
+      else corrected += bounds.right - bounds.left + 1;
+      original.call(this, layers, bounds, base);
+    };
+    const blend = new UniformBlend();
+    const times: number[] = [];
+    for (let i = 0; i < 25; i++) {
+      for (let c = 0; c < 256; c++) active.table[c] = Math.round(c + (255 - 2 * c) * (i / 24));
+      const start = performance.now();
+      output.composeMiddle(stack, blend);
+      output.render(ctx);
+      if (i >= 5) times.push(performance.now() - start);
+    }
+    const preview = ctx.getImageData(0, 0, width, height).data;
+    original.call(output, stack);
+    output.render(ctx);
+    if (!ctx.getImageData(0, 0, width, height).data.every((c, i) => preview[i] === c)) throw Error("fillPixels");
+    const expected = scene === "fill" ? 21 * width : scene === "area" ? width * height / 8 : scene === "rows" ? 2048 : 0;
+    if (full !== (expected ? 0 : 25) || corrected !== 25 * expected) throw Error("fillPath");
+    return { full, corrected, fill: costs.length ? stats(costs) : undefined, total: stats(times) };
+  },
   profileProduct(edited: boolean | "diagonal" | "apart" = false) {
     const surface = document.createElement("canvas");
     surface.width = 1920;

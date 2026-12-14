@@ -436,7 +436,7 @@ Räknarna bekräftade 25 begränsade korrigeringar för den lilla ändringen och
 
 ### D05 – radvis korrigering efter spridda drag
 
-På privata helfyllda lager sparar ritmotorn nu ett konservativt x-intervall per berörd rad från ritloopen för penna, pensel, sudd och former. Intervallen överlever tömning av smutsiga områden och kopieras separat vid kompatibel rasterkopiering. Rensning, delfyllning och sammanfogning släpper beviset. Ny helfyllning återställer det på privata raster. Exponerade buffertar förblir opålitliga. Historiken bygger om intervallen via återspelning.
+På privata helfyllda lager sparar ritmotorn nu ett konservativt x-intervall per berörd rad från ritloopen för penna, pensel, sudd och former. Intervallen överlever tömning av smutsiga områden och kopieras separat vid kompatibel rasterkopiering. Rensning och sammanfogning släpper beviset. Delfyllning har sedan fått eget stöd enligt nedan. Ny helfyllning återställer det på privata raster. Exponerade buffertar förblir opålitliga. Historiken bygger om intervallen via återspelning.
 
 För ett mellanlager över ett exakt opakt underlag förenas intervallen radvis över mål och övre lager. En gemensam orörd pixel ger färgerna till kanaltabellen. Varje intervall beräknas sedan om från det råa underlaget med ordinarie flyttalsordning. Två drag på samma rad inkluderar även luckan mellan dem. Över 1/8 av bildytan eller 2 048 berörda rader används reservvägen. Vid bredd över 65 535 saknas intervallstöd. Två Uint16 per rad kräver vid 1 920 × 1 080 nominellt 4 320 byte per redigerat raster och 90 720 byte för 20 sådana raster inklusive en återanvänd union, exklusive objektkostnad och tillfälliga kopior.
 
@@ -449,4 +449,19 @@ För ett mellanlager över ett exakt opakt underlag förenas intervallen radvis 
 
 Tidigare gick alla 25 bilder per motiv via full omkomposition. Nu korrigerades 14 974 pixlar på 1 080 rader respektive 2 160 pixlar på tio rader per bild. Separat parvis kontroll med `D05_PROFILE=middle` på Raster-nivå gav p95 för full omkomposition respektive optimerad väg på 274,2/8,4 ms för diagonalen, 264,3/9,3 ms för en punkt och 105,0/11,4 ms för ordinarie helrendering i kontrollscenen.
 
-**D05 är fortsatt öppet** för stora redigeringar, mobil och stabilitet över flera körningar.
+### D05 – delfyllning och gränsvärden
+
+En delfyllning på ett privat, tidigare helfyllt lager med befintliga radintervall utökar dem för varje pixel som byter färg. Det gäller även toleransfyllning. Fyllningen återanvänder återanropet för ändrade pixlar utan ny bildbuffert eller extra genomsökning. Exponerade, sammanfogade och okända underlag får inga nya intervall. En full ersättning av alla pixlar släpper gamla intervall.
+
+`D05_PROFILE=fill` i Edge 159.0.4402.55 körde först `3ad4cdb` med lokalt mätprov, därefter ändrad motor med kontroll av vald väg. En serie per motiv och version, fem uppvärmningar och 20 mätningar. Raster-provet använder tio halvtransparenta lager över en vit opak bas. Sista bilden jämförs bytevis med full omkomposition. Previewtiden inkluderar komposition och synkron Canvas-rendering. Fyllningstiden mäts separat för 25 växlande fyllningar av de 20 första raderna ovanför ett pennstreck.
+
+| Motiv | p50 före/efter (ms) | p95 före/efter (ms) |
+| --- | ---: | ---: |
+| Fyllning av 38 400 pixlar | 1,3/1,2 | 1,5/1,6 |
+| Preview efter delfyllning | 236,2/15,3 | 237,9/15,4 |
+| 240 pixlar bred union över 1 080 rader | 37,1/38,0 | 39,7/38,2 |
+| 241 pixlar bred union över 1 080 rader | 241,1/232,1 | 244,0/236,0 |
+| En pixel bred, 2 048 rader | 9,5/9,5 | 9,5/9,6 |
+| En pixel bred, 2 049 rader | 242,8/229,8 | 246,2/234,7 |
+
+Ytprovet använder två lodräta streck på 1 920 × 1 080. Radprovet använder 960 × 2 160. Båda gränserna är oförändrade. Nästa mätning bör skilja många korta intervall från stora ytor. Redan vid exakt 1/8 bildyta överskrids 16,7 ms. **D05 är fortsatt öppet** för stora redigeringar, mobil och stabilitet över flera körningar.
