@@ -307,6 +307,17 @@ canvas {
   padding: 0 0.6rem;
   border-radius: 0.85rem;
 }
+#caption {
+  min-width: 0;
+  flex: 1;
+}
+#textControl {
+  min-width: 0;
+}
+#textLabel {
+  white-space: nowrap;
+}
+#textError,
 #notice[data-state="saveError"],
 #notice[data-state="loadError"] {
   color: #ffb5b5;

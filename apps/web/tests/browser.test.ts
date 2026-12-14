@@ -284,3 +284,60 @@ test("D01 D03 D08 line, closed shapes and contiguous fill survive history and re
   }
   assert.deepEqual(errors, []);
 });
+
+test("D01 D03 D08 text placement and language switching survive history and reload", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => {
+    server.close();
+  });
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 }, hasTouch: true });
+  page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(new URL("/draw/sv", url).href);
+  const canvas = page.locator("canvas");
+  const tool = page.getByRole("combobox");
+  await tool.selectOption("text");
+  const field = page.getByRole("textbox", { name: "Din text" });
+  await field.fill("<hej>");
+  await canvas.tap();
+  await page.getByRole("alert").waitFor();
+  assert.ok(await page.locator("#undo").isDisabled());
+  await field.fill("Hej Åsa");
+  await page.locator("#language").click();
+  assert.equal(await page.getByRole("textbox", { name: "Your text" }).inputValue(), "Hej Åsa");
+  await page.getByRole("slider", { name: /Text size/ }).press("ArrowRight");
+  await page.locator("#color").fill("#ff0000");
+  const ink = (visible: boolean) =>
+    page.waitForFunction((visible) => {
+      const c = document.querySelector("canvas");
+      if (!c) return false;
+      const pixels = c
+        .getContext("2d")
+        ?.getImageData(c.width / 2, c.height / 2, c.width / 3, c.height / 6).data;
+      if (!pixels) return false;
+      let count = 0;
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i] === 255 && pixels[i + 1] === 0) count++;
+      return count > 100 === visible;
+    }, visible);
+  await canvas.tap();
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  await ink(true);
+  await page.reload();
+  await page.locator('#notice[data-state="restored"]').waitFor();
+  await ink(true);
+  await page.locator("#undo").click();
+  await ink(false);
+  assert.ok(await page.locator("#undo").isDisabled());
+  await page.locator("#redo").click();
+  await ink(true);
+  await page.setViewportSize({ width: 320, height: 680 });
+  await tool.selectOption("text");
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  assert.deepEqual(errors, []);
+});
