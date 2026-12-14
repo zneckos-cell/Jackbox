@@ -25,7 +25,11 @@ type PenDocument = Pick<
 type Mark = Extract<DrawingOperation, { kind: "shape" | "fill" | "text" | "clear" }>;
 type Shape = Extract<Mark, { kind: "shape" }>["payload"];
 type Fill = Extract<Mark, { kind: "fill" }>["payload"];
-type Group = { id: OperationId; stroke: Stroke } | { id: OperationId; mark: Mark } | { id: OperationId; operation: Extract<DrawingOperation, { kind: "layerCreate" | "layerVisibility" }> };
+type LayerOperation = Extract<
+  DrawingOperation,
+  { kind: "layerCreate" | "layerVisibility" | "layerLock" | "layerOpacity" | "layerReorder" | "layerRename" }
+>;
+type Group = { id: OperationId; stroke: Stroke } | { id: OperationId; mark: Mark } | { id: OperationId; operation: LayerOperation };
 type StrokeStyle = Pick<Stroke, "tool" | "color" | "sizePx" | "layerId">;
 type ShapeStyle = Pick<Shape, "layerId" | "color" | "sizePx" | "filled"> & { tool: Shape["shape"] };
 type FillStyle = Pick<Fill, "layerId" | "color" | "tolerance"> & { tool: "fill" };
@@ -149,8 +153,21 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         doc.orderedLayers.push({ id: operation.payload.id, name: operation.payload.name, locked: false, visible: true, opacity: 1, blendMode: "normal" });
       } else {
         const target = doc.orderedLayers.find((candidate) => candidate.id === operation.payload.layerId);
-        if (target) target.visible = operation.payload.visible;
-        compositeDirty = true;
+        if (!target) return;
+        if (operation.kind === "layerVisibility") {
+          target.visible = operation.payload.visible;
+          compositeDirty = true;
+        } else if (operation.kind === "layerLock") target.locked = operation.payload.locked;
+        else if (operation.kind === "layerOpacity") {
+          target.opacity = operation.payload.opacity;
+          compositeDirty = true;
+        } else if (operation.kind === "layerRename") target.name = operation.payload.name;
+        else if (operation.kind === "layerReorder") {
+          const currentIndex = doc.orderedLayers.indexOf(target);
+          doc.orderedLayers.splice(currentIndex, 1);
+          doc.orderedLayers.splice(operation.payload.index, 0, target);
+          compositeDirty = true;
+        }
       }
     }
   }
@@ -158,7 +175,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     const tail = done.at(-1);
     return tail && "stroke" in tail && !tail.stroke.last ? tail : undefined;
   }
-  function apply(raw: DrawingOperation, emit: boolean, alreadyPainted = false): DrawingResult {
+  function apply(raw: DrawingOperation, emit: boolean, alreadyPainted = false, trustedReplay = false): DrawingResult {
     const result = DrawingOperation.safeParse(raw);
     if (!result.success || drag) return invalid;
     const op = result.data;
@@ -198,18 +215,46 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       paintMark(op);
       done.push({ id: op.opId, mark: op });
       undone.length = 0;
-    } else if (op.kind === "layerCreate" || op.kind === "layerVisibility") {
+    } else if (
+      op.kind === "layerCreate" ||
+      op.kind === "layerVisibility" ||
+      op.kind === "layerLock" ||
+      op.kind === "layerOpacity" ||
+      op.kind === "layerReorder" ||
+      op.kind === "layerRename"
+    ) {
       if (open || (op.kind === "layerCreate" && doc.orderedLayers.length >= 20)) return invalid;
+      let target: DrawingDocument["orderedLayers"][number] | undefined;
       if (op.kind === "layerCreate") {
         if (doc.orderedLayers.some((entry) => entry.id === op.payload.id)) return invalid;
-      } else if (!doc.orderedLayers.some((entry) => entry.id === op.payload.layerId)) return invalid;
+      } else {
+        target = doc.orderedLayers.find((entry) => entry.id === op.payload.layerId);
+        if (!target) return invalid;
+        if (op.kind === "layerReorder" && op.payload.index >= doc.orderedLayers.length) return invalid;
+        if (op.kind !== "layerLock" && target.locked && !trustedReplay) return { ok: false, code: "locked" };
+        if (op.kind === "layerReorder") {
+          const currentIndex = doc.orderedLayers.indexOf(target);
+          const from = Math.min(currentIndex, op.payload.index);
+          const to = Math.max(currentIndex, op.payload.index);
+          if (!trustedReplay && doc.orderedLayers.slice(from, to + 1).some((entry) => entry.locked))
+            return { ok: false, code: "locked" };
+        }
+      }
       applyGroup({ id: op.opId, operation: op });
       if (op.kind === "layerCreate") {
         activeLayerId = op.payload.id;
         style = { ...style, layerId: activeLayerId };
       }
+      if (op.kind === "layerLock" && op.payload.locked && op.payload.layerId === activeLayerId) {
+        activeLayerId =
+          [...doc.orderedLayers].reverse().find((entry) => entry.visible && !entry.locked)?.id ??
+          [...doc.orderedLayers].reverse().find((entry) => !entry.locked)?.id ??
+          activeLayerId;
+        style = { ...style, layerId: activeLayerId };
+      }
       if (op.kind === "layerVisibility" && !op.payload.visible && op.payload.layerId === activeLayerId) {
         activeLayerId = [...doc.orderedLayers].reverse().find((entry) => entry.visible && !entry.locked)?.id ?? activeLayerId;
+        style = { ...style, layerId: activeLayerId };
       }
       done.push({ id: op.opId, operation: op });
       undone.length = 0;
@@ -304,7 +349,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     applyOperation: (op) => apply(op, true),
     replay(entry) {
       const parsed = CommittedOperation.safeParse(entry);
-      return parsed.success ? apply(parsed.data.operation, false) : invalid;
+      return parsed.success ? apply(parsed.data.operation, false, false, true) : invalid;
     },
     undo: () => history("undo", done.at(-1)),
     redo: () => history("redo", undone.at(-1)),
