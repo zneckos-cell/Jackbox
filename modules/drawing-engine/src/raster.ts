@@ -187,9 +187,17 @@ export class Raster {
     return true;
   }
 
-  // UniformBlend reads alpha synchronously and never retains the source view.
+  // Only scalars cross the cache boundary. An escaped view can change even
+  // after a refill, so only a private full fill can skip alpha validation.
   prepareUniformBlend(cache: UniformBlend, opacity: number) {
-    return cache.prepare(this.#raw, opacity);
+    const alpha = this.#raw[3];
+    if (!alpha || !(opacity > 0 && opacity <= 1) || (alpha === 255 && opacity === 1)) return;
+    if (this.#untrusted || this.filledAlpha !== alpha) {
+      for (let i = 7; i < this.#raw.length; i += 4) {
+        if (this.#raw[i] !== alpha) return;
+      }
+    }
+    return cache.forAlpha(alpha, opacity);
   }
 
   // Raw bytes can escape to callers. Treat the last full fill as a hint only
@@ -296,7 +304,7 @@ export class Raster {
   composeTop(top: Layer, cache: UniformBlend) {
     if (top.raster.hasContent && top.opacity > 0) {
       const alpha = top.raster.filledAlpha;
-      const blend = alpha === undefined ? undefined : cache.forAlpha(alpha, top.opacity);
+      const blend = alpha === undefined ? undefined : top.raster.prepareUniformBlend(cache, top.opacity);
       this.previewOverOpaque(top.raster, top.table ?? identity, blend, top.opacity);
     } else this.recompose([top], undefined, true);
   }

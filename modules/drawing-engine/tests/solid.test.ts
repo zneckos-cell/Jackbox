@@ -234,3 +234,50 @@ test("D05 a retained render alias stays untrusted after refill and replay rebuil
   previous[0] = 0xfa;
   assert.equal(viewer.sampleColor(at), "#33881280");
 });
+
+test("D05 an injected blend cache receives only validated scalar arguments", () => {
+  const raster = layer();
+  const injected = new UniformBlend();
+  const calls: unknown[][] = [];
+  injected.prepare = (...args) => {
+    calls.push(args);
+    return undefined;
+  };
+  injected.forAlpha = (...args) => {
+    calls.push(args);
+    return new Uint8ClampedArray(65536);
+  };
+  fill(raster, "#25178880");
+  assert.ok(raster.prepareUniformBlend(injected, 0.42));
+  assert.deepEqual(calls, [[128, 0.42]]);
+  const escaped = raster.bytes;
+  escaped[escaped.length - 1] = 127;
+  assert.equal(raster.prepareUniformBlend(injected, 0.5), undefined);
+  const outputRaster = output();
+  assert.ok(outputRaster.cacheOpaqueBase([]));
+  outputRaster.composeTop({ raster, opacity: 0.5 }, injected);
+  const reference = output();
+  reference.recompose([{ raster, opacity: 0.5 }]);
+  assert.deepEqual(pixels(outputRaster), pixels(reference));
+  assert.equal(calls.length, 1);
+  fill(raster, "#21137140");
+  escaped[7] = 0;
+  assert.equal(raster.prepareUniformBlend(injected, 0.5), undefined);
+  escaped[7] = 64;
+  assert.ok(raster.prepareUniformBlend(injected, 0.5));
+  assert.deepEqual(calls, [
+    [128, 0.42],
+    [64, 0.5],
+  ]);
+  const point = { x: 1, y: 0, pressure: 1 };
+  const source = layer();
+  source.draw({ tool: "pen", color: "#77441180", sizePx: 1 }, at, point, new Uint8Array(width));
+  assert.ok(source.prepareUniformBlend(injected, 1));
+  source.draw({ tool: "eraser", color: "#000000ff", sizePx: 1 }, point, point, new Uint8Array(width));
+  assert.equal(source.prepareUniformBlend(injected, 1), undefined);
+  assert.deepEqual(calls, [
+    [128, 0.42],
+    [64, 0.5],
+    [128, 1],
+  ]);
+});

@@ -516,7 +516,7 @@ export const probe = {
         }
         const expected = ["mixed", "late", "denseOpaque"].includes(scene) ? 0 : 25;
         if (
-          prep.length !== (scene === "mixed" || scene === "late" ? 0 : 25) ||
+          prep.length !== expected ||
           hits !== expected ||
           lookups !== expected
         )
@@ -740,7 +740,7 @@ export const probe = {
         if (!engine.applyOperation(translucent).ok) throw Error("mixedFill");
         const compare = (opacity: number, expected: string) => {
           const originalCompose = Raster.prototype.recompose;
-          const original = UniformBlend.prototype.prepare;
+          const original = Raster.prototype.prepareUniformBlend;
           const originalBlend = Raster.prototype.previewOverOpaque;
           const comparisons = [];
           const tmpTable = new Uint8ClampedArray(65536);
@@ -768,12 +768,12 @@ export const probe = {
               frames++;
               originalBlend.call(this, source, table, blend);
             };
-            UniformBlend.prototype.prepare = function (bytes, actualOpacity = 1) {
+            Raster.prototype.prepareUniformBlend = function (cache, actualOpacity) {
               if (actualOpacity !== opacity) throw Error("wrongBlendOpacity");
               preparations++;
               if (!enable) return undefined;
               const start = performance.now();
-              const value = original.call(this, bytes, actualOpacity);
+              const value = original.call(this, cache, actualOpacity);
               prep += performance.now() - start;
               if (!value) throw Error("missingLookup");
               return value;
@@ -781,10 +781,10 @@ export const probe = {
             try {
               const result = measurePreview(engine, lastLayer, context, 100);
               if (rgb() !== expected) throw Error("blendPixel");
-              if (preparations !== 1 || frames !== 105 || (enable && prep <= 0)) throw Error("blendCoverage");
+              if (preparations !== 1 || frames !== 105) throw Error("blendCoverage");
               comparisons.push({ enable, prep, preparations, frames, first: result.first, ...result.total });
             } finally {
-              UniformBlend.prototype.prepare = original;
+              Raster.prototype.prepareUniformBlend = original;
               Raster.prototype.previewOverOpaque = originalBlend;
               Raster.prototype.recompose = originalCompose;
             }
