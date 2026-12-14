@@ -158,3 +158,38 @@ test("composite clear remains unavailable when a document has multiple layers", 
   });
   assert.equal(engine.applyOperation(clear).ok, false);
 });
+
+test("render reuses its pixel ImageData for the same context without changing pixels", () => {
+  const { engine } = fixture();
+  let allocations = 0;
+  let blits = 0;
+  let firstImage: ImageData | undefined;
+  let firstPixel: number[] = [];
+  const target = {
+    createImageData(width: number, height: number) {
+      allocations++;
+      return { data: new Uint8ClampedArray(width * height * 4) } as ImageData;
+    },
+    putImageData(image: ImageData) {
+      if (!firstImage) firstImage = image;
+      assert.equal(image, firstImage);
+      firstPixel = Array.from(image.data.slice(0, 4));
+      blits++;
+    },
+  } as unknown as CanvasRenderingContext2D;
+  engine.render(target);
+  engine.render(target);
+  assert.deepEqual([allocations, blits, firstPixel], [1, 2, [255, 255, 255, 255]]);
+
+  let otherImage: ImageData | undefined;
+  const otherTarget = {
+    createImageData(width: number, height: number) {
+      return { data: new Uint8ClampedArray(width * height * 4) } as ImageData;
+    },
+    putImageData(image: ImageData) {
+      otherImage = image;
+    },
+  } as unknown as CanvasRenderingContext2D;
+  engine.render(otherTarget);
+  assert.notEqual(otherImage, firstImage);
+});

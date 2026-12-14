@@ -40,12 +40,16 @@ I detta steg är ta bort, duplicera, byta namn, ändra ordning, lås, opacitet/b
 
 #### Mätning av lagerkomposition
 
-Provet `pnpm --filter @jackbox/drawing-engine test:browser` kör i headless Edge 159 på Windows, 1920×1080. `engine layers` mäter först uppvärmd, cachad stillbild och därefter operation + rendering efter ett litet nytt penseldrag på varje provpunkt. De senare värdena är en kort synkron arbetsmätning, inte ett fullständigt frame-time- eller mobilprov.
+`Raster.render()` återanvänder nu en `ImageData` per målrityta med en `WeakMap`. Det undviker att skapa en ny ~8,3 MB pixelbuffert vid varje 1920×1080-rendering. Enhetstestet kontrollerar att två renderingar till samma kontext återanvänder objektet och bevarar pixelvärdena.
 
-| Lager | Cachad stillbild p50/p95 | Nytt penseldrag + rendering p50/p95 |
-| ---: | ---: | ---: |
-| 1 | 4,6 / 6,9 ms | 3,8 / 6,8 ms |
-| 5 | 2,8 / 4,4 ms | 3,8 / 36,9 ms |
-| 20 | 7,9 / 19,5 ms | 5,0 / 38,5 ms |
+`pnpm --filter @jackbox/drawing-engine test:browser` kör i headless Edge 159 på Windows vid 1920×1080. Varje aktiv mätkörning använder ett nytt motorinstansdokument, 20 uppvärmningsdrag och 100 mätta drag, där varje drag ändrar en liten region före commit och rendering. Tre körningar per lagerantal genomfördes i två separata Edge-processer. Tabellen sammanfattar de sex p95-resultaten; p95-range visar lägsta och högsta körning.
 
-Aktiv serie inkluderar input, commit och render; p95 låg över målet 16,7 ms vid 5 och 20 lager, och behöver undersökas vidare. I det separata mus-/pekarprovet låg bildruteintervallet p95 på 16,8–16,9 ms för 1/5/20 statiska visningslager; det provet mäter inte 20 redigerbara ritlager. Dessa korta skrivbordsmätningar godkänner inte mobilprestanda.
+| Lager | Aktiv p50, median | Aktiv p95, median | Aktiv p95, range |
+| ---: | ---: | ---: | ---: |
+| 1 | 2,65 ms | 7,25 ms | 5,5–8,3 ms |
+| 5 | 2,95 ms | 8,35 ms | 3,7–10,7 ms |
+| 20 | 2,50 ms | 3,45 ms | 3,3–3,7 ms |
+
+En A/B-baslinje utan `ImageData`-återanvändning kördes med samma 100-provs-harness tre gånger i en separat Edge-process. Dess aktiva p95-ranges var 4,2–6,0 ms (1 lager), 7,6–10,2 ms (5 lager) och 5,5–8,2 ms (20 lager). Efter-versionens sex körningar överlappar baslinjen vid 1 och 5 lager; vid 20 lager ligger de lägre i detta korta prov. Variationen och provets begränsning gör att det inte styrker en generell latensvinst. Den verifierade effekten är att motorn slutar allokera en ny stor `ImageData` vid varje render.
+
+Serien omfattar input, commit och render för små penseldrag, inte kontinuerliga långa drag eller stora ändrade områden. I separata mus-/pekar-/storleksprov varierade bildruteintervallets p95 mellan 16,8 och 33,4 ms; en femlagers mussekvens gav 33,4 ms. Det provet använder statiska visningsöverlägg och är inte ett rent mått på redigerbara lager. Trots stabilare aktiva mätserier är 60 FPS inte verifierat för hela editorn eller på mobil. Renderingen kopierar och presenterar fortfarande hela pixelbufferten.

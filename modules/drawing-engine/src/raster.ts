@@ -20,6 +20,7 @@ export class Raster {
   private readonly composite: Uint8ClampedArray<ArrayBuffer>;
   private brushBase?: Uint8ClampedArray<ArrayBuffer>;
   private dirty: RasterBounds | undefined;
+  private readonly renderImages = new WeakMap<object, ImageData>();
 
   constructor(width: number, height: number, background: string) {
     this.width = width;
@@ -144,7 +145,11 @@ export class Raster {
   }
 
   render(target: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
-    const image = target.createImageData(this.width, this.height);
+    let image = this.renderImages.get(target);
+    if (!image) {
+      image = target.createImageData(this.width, this.height);
+      this.renderImages.set(target, image);
+    }
     image.data.set(this.composite);
     target.putImageData(image, 0, 0);
   }
