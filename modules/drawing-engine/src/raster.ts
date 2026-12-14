@@ -18,6 +18,8 @@ export class Raster {
   readonly bytes: Uint8ClampedArray<ArrayBuffer>;
   hasContent = false;
 
+  // Conservative hint only. The prefix pass still validates every source byte.
+  private mayHaveMixedAlpha = false;
   private readonly background: ReturnType<typeof rgba>;
   private readonly composite: Uint8ClampedArray<ArrayBuffer>;
   private brushBase?: Uint8ClampedArray<ArrayBuffer>;
@@ -37,6 +39,7 @@ export class Raster {
   clear() {
     this.bytes.fill(0);
     this.hasContent = false;
+    this.mayHaveMixedAlpha = false;
     this.dirty = { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
     if (this.bytes === this.composite) return;
     this.composite.set(this.background);
@@ -45,8 +48,10 @@ export class Raster {
   }
 
   private updateComposite(i: number) {
+    const byte = this.bytes[i + 3] ?? 0;
+    if (byte !== 0 && byte !== 255) this.mayHaveMixedAlpha = true;
     if (this.bytes === this.composite) return;
-    const alpha = (this.bytes[i + 3] ?? 0) / 255;
+    const alpha = byte / 255;
     const under = (this.background[3] / 255) * (1 - alpha);
     const out = alpha + under;
     for (const c of [0, 1, 2] as const)
@@ -67,6 +72,7 @@ export class Raster {
   copyFrom(source: Raster) {
     this.bytes.set(source.bytes);
     this.hasContent = source.hasContent;
+    this.mayHaveMixedAlpha = source.mayHaveMixedAlpha;
     if (this.bytes !== this.composite) this.composite.set(source.composite);
     this.dirty = { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
   }
@@ -98,8 +104,12 @@ export class Raster {
 
   // Only for the output raster. Its unused raw buffer is separate from the
   // visible composite on opaque backgrounds. Never quantize a blended base.
-  cacheOpaqueBase(layers: readonly Layer[]): boolean {
+  cacheOpaqueBase(layers: readonly Layer[], ordinaryRender = false): boolean {
     if (this.background[3] !== 255) return false;
+    // Avoid scanning part of the prefix and then repeating that work in a full render.
+    if (ordinaryRender && layers.some(({ raster, opacity }) =>
+      raster.hasContent && opacity !== 0 && (opacity !== 1 || raster.mayHaveMixedAlpha)
+    )) return false;
     const base = this.bytes;
     base.set(this.background);
     const words = new Uint32Array(base.buffer);
@@ -214,6 +224,7 @@ export class Raster {
       throw new RangeError("invalidComposite");
     if (opacity === 0 || !source.hasContent) return;
     this.hasContent = true;
+    this.mayHaveMixedAlpha = true;
     for (let i = 0; i < this.composite.length; i += 4) {
       const sourceAlpha = ((source.bytes[i + 3] ?? 0) / 255) * opacity;
       if (sourceAlpha === 0) continue;

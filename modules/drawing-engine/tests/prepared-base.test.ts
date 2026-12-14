@@ -1,0 +1,172 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DrawingDocument, DrawingOperation, LayerId } from "@jackbox/types/drawing";
+import { createPenDocument } from "../src/index.ts";
+import { Raster } from "../src/raster.ts";
+
+function fixture(background = "#f3a342ff", lowerColor = "#3443adff", lowerOpacity = 1) {
+  const bottom = LayerId.parse(crypto.randomUUID());
+  const top = LayerId.parse(crypto.randomUUID());
+  const initial = DrawingDocument.parse({
+    drawingId: crypto.randomUUID(),
+    formatVersion: 1,
+    engineVersion: "0.1.0",
+    revision: 0,
+    width: 4,
+    height: 1,
+    background,
+    committedFilters: [],
+    orderedLayers: [bottom, top].map((id, i) => ({
+      id,
+      name: String(i),
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blendMode: "normal",
+    })),
+  });
+  const engine = createPenDocument(initial);
+  const ops: DrawingOperation[] = [];
+  engine.onCommittedOperation((op) => ops.push(op));
+  function apply(kind: string, payload: unknown) {
+    assert.ok(
+      engine.applyOperation(
+        DrawingOperation.parse({
+          formatVersion: 1,
+          drawingId: initial.drawingId,
+          opId: crypto.randomUUID(),
+          baseRevision: ops.length,
+          kind,
+          payload,
+        }),
+      ).ok,
+    );
+  }
+  const points = [0, 1, 2, 3].map((n) => ({ x: n / 3, y: 0, pressure: 1 }));
+  const pixels = () => points.map((p) => engine.sampleColor(p));
+  const preview = (target = top) => {
+    assert.ok(engine.previewFilter({ target, preset: "invert", intensity: 1 }).ok);
+    return pixels();
+  };
+  apply("fill", { layerId: bottom, color: lowerColor, tolerance: 0, at: points[0] });
+  apply("fill", { layerId: top, color: "#12568980", tolerance: 0, at: points[0] });
+  apply("layerOpacity", { layerId: bottom, opacity: lowerOpacity });
+  apply("layerOpacity", { layerId: top, opacity: 0.5 });
+  return { engine, apply, pixels, preview, bottom, top, points };
+}
+
+test("D05 full render prepares the top base once, dirty rectangles and revisions invalidate it", (t) => {
+  const { engine, apply, pixels, preview, bottom, top, points } = fixture();
+  const cache = t.mock.method(Raster.prototype, "cacheOpaqueBase");
+  const original = pixels();
+  assert.equal(cache.mock.callCount(), 1);
+  assert.equal(cache.mock.calls[0]?.result, true);
+  const filtered = preview();
+  assert.notDeepEqual(filtered, original);
+  assert.equal(cache.mock.callCount(), 1);
+  engine.cancelFilterPreview();
+  assert.deepEqual(pixels(), original);
+  const afterCancel = cache.mock.callCount();
+  // A one-pixel edit cannot release the old snapshot to a new preview.
+  assert.ok(engine.setTool({ tool: "pen", layerId: bottom, sizePx: 1, color: "#ed3290ff" }).ok);
+  const point = points[1];
+  assert.ok(point);
+  for (const kind of ["down", "up"] as const) assert.ok(engine.input({ kind, pointerId: 1, point }).ok);
+  const edited = pixels();
+  assert.notEqual(edited[1], original[1]);
+  assert.equal(cache.mock.callCount(), afterCancel);
+  const changed = preview();
+  assert.equal(cache.mock.callCount(), afterCancel + 1);
+  assert.notEqual(changed[1], filtered[1]);
+  assert.equal(changed[0], filtered[0]);
+  assert.ok(engine.commitFilter().ok);
+  assert.deepEqual(pixels(), changed);
+  assert.ok(engine.undo().ok);
+  assert.deepEqual(pixels(), edited);
+  apply("layerVisibility", { layerId: bottom, visible: false });
+  const hidden = preview();
+  assert.notDeepEqual(hidden, changed);
+  assert.ok(engine.commitFilter().ok);
+  assert.deepEqual(pixels(), hidden);
+  assert.ok(engine.undo().ok);
+  assert.ok(engine.undo().ok);
+  assert.deepEqual(pixels(), edited);
+  apply("filterApply", { target: bottom, preset: "invert", intensity: 1 });
+  const lowerFiltered = preview(top);
+  assert.notDeepEqual(lowerFiltered, changed);
+  assert.ok(engine.commitFilter().ok);
+  assert.deepEqual(pixels(), lowerFiltered);
+});
+
+test("D05 partial alpha, fractional opacity and transparent backgrounds use full composition", (t) => {
+  const cache = t.mock.method(Raster.prototype, "cacheOpaqueBase");
+  const full = t.mock.method(Raster.prototype, "recompose");
+  for (const [background, lowerColor, lowerOpacity] of [
+    ["#00000000", "#3443adff", 1],
+    ["#00aaff00", "#3443adff", 1],
+    ["#af804f80", "#3443adff", 1],
+    ["#f3a342ff", "#3443adfe", 1],
+    ["#f3a342ff", "#3443adff", 0.51],
+  ] as const) {
+    const { engine, pixels, preview } = fixture(background, lowerColor, lowerOpacity);
+    const original = pixels();
+    assert.equal(cache.mock.calls.at(-1)?.result, false);
+    assert.equal(full.mock.calls.at(-1)?.arguments[0].length, 2);
+    const filtered = preview();
+    assert.equal(full.mock.calls.at(-1)?.arguments[0].length, 2);
+    assert.notDeepEqual(filtered, original);
+    assert.ok(engine.commitFilter().ok);
+    assert.deepEqual(pixels(), filtered);
+    assert.ok(engine.undo().ok);
+    assert.deepEqual(pixels(), original);
+  }
+});
+
+test("D05 100 small strokes keep bounded renders after an ordinary full composition", (t) => {
+  const lower = LayerId.parse(crypto.randomUUID());
+  const top = LayerId.parse(crypto.randomUUID());
+  const engine = createPenDocument(
+    DrawingDocument.parse({
+      drawingId: crypto.randomUUID(),
+      formatVersion: 1,
+      engineVersion: "0.1.0",
+      revision: 0,
+      width: 64,
+      height: 64,
+      background: "#ffffffff",
+      committedFilters: [],
+      orderedLayers: [lower, top].map((id, i) => ({
+        id,
+        name: String(i),
+        visible: true,
+        locked: false,
+        opacity: 1,
+        blendMode: "normal",
+      })),
+    }),
+  );
+  function dot(layerId: LayerId, x: number) {
+    assert.ok(engine.setTool({ tool: "pen", layerId, sizePx: 1, color: "#123456ff" }).ok);
+    for (const kind of ["down", "up"] as const)
+      assert.ok(engine.input({ kind, pointerId: 1, point: { x, y: 0.5, pressure: 1 } }).ok);
+  }
+  dot(lower, 0);
+  dot(top, 1);
+  const cache = t.mock.method(Raster.prototype, "cacheOpaqueBase");
+  const composition = t.mock.method(Raster.prototype, "recompose");
+  const render = () => engine.sampleColor({ x: 0.5, y: 0.5 });
+  render();
+  render();
+  assert.equal(composition.mock.callCount(), 1);
+  assert.equal(composition.mock.calls[0]?.arguments[1], undefined);
+  for (let i = 0; i < 100; i++) {
+    dot(i % 2 ? lower : top, ((i % 61) + 1) / 63);
+    render();
+  }
+  assert.equal(cache.mock.callCount(), 1);
+  assert.equal(composition.mock.callCount(), 101);
+  for (const entry of composition.mock.calls.slice(1)) {
+    const bounds = entry.arguments[1];
+    assert.ok(bounds && bounds.right - bounds.left <= 2 && bounds.bottom - bounds.top <= 2);
+  }
+});

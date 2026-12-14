@@ -188,7 +188,7 @@ try {
       );
       if (run === 1) {
         assert.equal(render.opaque?.total.n, 200);
-        if (process.env.D05_BLEND_AB === "half") assert.ok(render.blendReport);
+        if (["half", "prefix"].includes(process.env.D05_BLEND_AB ?? "")) assert.ok(render.blendReport);
         if (count === 5) {
           assert.equal(render.mixed?.total.n, 20);
           assert.equal(render.middle?.total.n, 20);
