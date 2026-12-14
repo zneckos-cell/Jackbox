@@ -51,7 +51,7 @@ function newDocument(): Draft {
     orderedLayers: [
       {
         id: LayerId.parse(crypto.randomUUID()),
-        name: drawingMessages[locale].layer,
+        name: drawingMessages.en.layerName.replace("{index}", "1"),
         visible: true,
         opacity: 1,
         locked: false,
@@ -75,6 +75,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   function status(value: Status) {
     currentStatus = value;
     notice.dataset.state = value;
+    notice.dataset.revision = String(engine.getDocumentMeta().revision);
     notice.textContent = drawingMessages[locale][value];
   }
   status(canSave ? (operations.length ? "restored" : "notice") : "loadError");
@@ -108,6 +109,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       op.kind === "text" ||
       op.kind === "shape" ||
       op.kind === "fill" ||
+      op.kind === "layerCreate" ||
+      op.kind === "layerVisibility" ||
       (op.kind === "stroke" && op.payload.last)
     ) {
       applied++;
@@ -123,9 +126,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     }
   }
   for (const op of operations) track(op);
-  const layer = engine.getDocumentMeta().orderedLayers[0];
-  if (!layer) throw Error("missingLayer");
-  const layerId = layer.id;
+  if (!engine.getDocumentMeta().orderedLayers[0]) throw Error("missingLayer");
   undo.disabled = applied === 0;
   clear.disabled = applied === 0;
   redo.disabled = reverted === 0;
@@ -172,6 +173,10 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       button.title = t[key];
     }
     element("#centerView").textContent = t.centerView;
+    element("#layersLegend").textContent = t.layers;
+    element<HTMLButtonElement>("#addLayer").textContent = t.addLayer;
+    element("#layerLimitHint").textContent = t.layerLimit;
+    renderLayerControls();
   };
 
   function updateViewControls() {
@@ -255,7 +260,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     if (selected === "picker") return;
     previousTool = selected === "eraser" ? "pen" : selected;
     if (selected === "text") return;
-    const common = { layerId, color: `${color.value}${alpha}` };
+    const common = { layerId: engine.getActiveLayer(), color: `${color.value}${alpha}` };
     const sizePx = size.valueAsNumber;
     if (selected === "fill") {
       engine.setTool({ tool: selected, ...common, tolerance: tolerance.valueAsNumber / 100 });
@@ -298,7 +303,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
         baseRevision: engine.getDocumentMeta().revision,
         kind: "text",
         payload: {
-          layerId,
+          layerId: engine.getActiveLayer(),
           text: caption.value,
           color: `${color.value}${alpha}`,
           sizePx: textSize.valueAsNumber,
@@ -330,18 +335,157 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   for (const input of [size, tolerance, filled]) input.oninput = updateTool;
   updateTool();
   updateHint();
+
+  function displayLayerName(name: string, index: number) {
+    const number = String(index + 1);
+    const generatedNames = [
+      drawingMessages.sv.layerName.replace("{index}", number),
+      drawingMessages.en.layerName.replace("{index}", number),
+    ];
+    return generatedNames.includes(name) ? drawingMessages[locale].layerName.replace("{index}", number) : name;
+  }
+
+  function renderLayerControls(statusMessage?: string, focusLayerId?: string) {
+    const documentState = engine.getDocumentMeta();
+    const activeLayerId = engine.getActiveLayer();
+    const activeIndex = documentState.orderedLayers.findIndex((layer) => layer.id === activeLayerId);
+    const activeLayer = documentState.orderedLayers[activeIndex];
+    const t = drawingMessages[locale];
+    const addLayer = element<HTMLButtonElement>("#addLayer");
+    const atLimit = documentState.orderedLayers.length >= 20;
+    addLayer.disabled = atLimit;
+    element("#layerLimitHint").hidden = !atLimit;
+    element("#layerStatus").textContent =
+      statusMessage ??
+      (atLimit
+        ? t.layerLimit
+        : activeLayer
+          ? (activeLayer.visible ? t.activeLayerNamed : t.activeLayerHidden).replace(
+              "{name}",
+              displayLayerName(activeLayer.name, activeIndex),
+            )
+          : "");
+
+    const list = element<HTMLUListElement>("#layerList");
+    const focused = document.activeElement instanceof HTMLInputElement ? document.activeElement : null;
+    const keepFocusId = focusLayerId ?? focused?.dataset.layerId;
+    const keepFocusControl = focusLayerId ? "select" : focused?.dataset.layerControl;
+    list.replaceChildren();
+    for (const { layer, index } of documentState.orderedLayers
+      .map((layer, index) => ({ layer, index }))
+      .reverse()) {
+      const name = displayLayerName(layer.name, index);
+      const item = document.createElement("li");
+      const selectionLabel = document.createElement("label");
+      const selection = document.createElement("input");
+      selection.type = "radio";
+      selection.name = "activeLayer";
+      selection.value = layer.id;
+      selection.checked = layer.id === activeLayerId;
+      selection.disabled = layer.locked;
+      selection.dataset.layerId = layer.id;
+      selection.dataset.layerControl = "select";
+      selection.addEventListener("change", () => {
+        const result = engine.selectLayer(layer.id);
+        if (result.ok) {
+          updateTool();
+          renderLayerControls();
+        } else renderLayerControls(t.layerActionFailed);
+      });
+      const nameNode = document.createElement("span");
+      nameNode.textContent = name;
+      const visibilityState = document.createElement("span");
+      visibilityState.className = "layer-visibility-state";
+      visibilityState.id = `layer-state-${index}`;
+      visibilityState.textContent = layer.visible ? t.layerVisible : t.layerHidden;
+      selection.setAttribute("aria-describedby", visibilityState.id);
+      selectionLabel.append(selection, nameNode, visibilityState);
+
+      const visibilityLabel = document.createElement("label");
+      visibilityLabel.className = "layer-visibility";
+      const visibility = document.createElement("input");
+      visibility.type = "checkbox";
+      visibility.checked = layer.visible;
+      visibility.dataset.layerId = layer.id;
+      visibility.dataset.layerControl = "visibility";
+      visibility.setAttribute(
+        "aria-label",
+        (layer.visible ? t.hideLayerNamed : t.showLayerNamed).replace("{name}", name),
+      );
+      visibility.addEventListener("change", () => {
+        const op = DrawingOperation.safeParse({
+          formatVersion: initial.formatVersion,
+          drawingId,
+          opId: OperationId.parse(crypto.randomUUID()),
+          baseRevision: engine.getDocumentMeta().revision,
+          kind: "layerVisibility",
+          payload: { layerId: layer.id, visible: visibility.checked },
+        });
+        if (op.success && engine.applyOperation(op.data).ok) {
+          updateTool();
+          view.refresh();
+        } else renderLayerControls(t.layerActionFailed);
+      });
+      const visibilityText = document.createElement("span");
+      visibilityText.textContent = layer.visible ? t.layerVisible : t.layerHidden;
+      visibilityLabel.append(visibility, visibilityText);
+      item.append(selectionLabel, visibilityLabel);
+      list.append(item);
+    }
+    const target = focusLayerId
+      ? [...list.querySelectorAll<HTMLInputElement>('input[data-layer-control="select"]')].find(
+          (input) => input.dataset.layerId === focusLayerId,
+        )
+      : [...list.querySelectorAll<HTMLInputElement>("input")].find(
+          (input) =>
+            input.dataset.layerId === keepFocusId && input.dataset.layerControl === keepFocusControl,
+        );
+    target?.focus();
+  }
+
+  element<HTMLButtonElement>("#addLayer").onclick = () => {
+    const documentState = engine.getDocumentMeta();
+    if (documentState.orderedLayers.length >= 20) {
+      renderLayerControls(drawingMessages[locale].layerLimit);
+      return;
+    }
+    const newLayerId = LayerId.parse(crypto.randomUUID());
+    const op = DrawingOperation.safeParse({
+      formatVersion: initial.formatVersion,
+      drawingId,
+      opId: OperationId.parse(crypto.randomUUID()),
+      baseRevision: documentState.revision,
+      kind: "layerCreate",
+      payload: {
+        id: newLayerId,
+        name: drawingMessages[locale].layerName.replace("{index}", String(documentState.orderedLayers.length + 1)),
+      },
+    });
+    if (op.success && engine.applyOperation(op.data).ok) {
+      updateTool();
+      view.refresh();
+      renderLayerControls(undefined, String(newLayerId));
+    } else renderLayerControls(drawingMessages[locale].layerActionFailed);
+  };
+  renderLayerControls();
+
   // An active stroke locks the engine's tool. Retry any concurrent control change after release.
   for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
     canvas.addEventListener(event, updateTool);
 
   engine.onCommittedOperation((op) => {
     operations.push(op);
+    notice.dataset.revision = String(engine.getDocumentMeta().revision);
     if (op.kind === "stroke" && !op.payload.last) return;
     track(op);
     queueSave();
     undo.disabled = applied === 0;
     clear.disabled = applied === 0;
     redo.disabled = reverted === 0;
+    if (op.kind === "layerCreate" || op.kind === "layerVisibility" || op.kind === "undo" || op.kind === "redo") {
+      updateTool();
+      renderLayerControls();
+    }
   });
   clear.onclick = () => clearDialog.showModal();
   element("#cancel").onclick = () => clearDialog.close();

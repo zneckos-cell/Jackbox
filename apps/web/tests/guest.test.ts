@@ -27,6 +27,9 @@ test("L01 D01 both drawing pages provide a localized label for every tool", asyn
     assert.ok(markup.includes(`aria-label="${labels.viewControls}"`));
     assert.ok(markup.includes(`aria-label="${labels.zoom}"`));
     assert.ok(markup.includes(`aria-label="${labels.panLeft}"`));
+    assert.ok(markup.includes(`<legend id="layersLegend">${labels.layers}</legend>`));
+    assert.ok(markup.includes(`>${labels.addLayer}</button>`));
+    assert.ok(markup.includes(labels.layerLimit));
   }
   for (const path of ["/engine/tools/unknown.js", "/types/platform.js", "/engine/package.json"])
     assert.equal((await fetch(new URL(path, url))).status, 404);
