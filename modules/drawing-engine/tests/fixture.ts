@@ -64,6 +64,7 @@ const stats = (times: number[]) => {
   const sorted = times.slice().sort((a, b) => a - b);
   return {
     n: sorted.length,
+    max: sorted.at(-1),
     p50: sorted[Math.ceil(sorted.length * 0.5) - 1],
     p95: sorted[Math.ceil(sorted.length * 0.95) - 1],
   };

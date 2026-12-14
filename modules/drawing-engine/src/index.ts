@@ -89,10 +89,12 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   let previewCoverage: Uint8Array | undefined;
   let filterPreview: FilterOperation | undefined;
   let renderedFilterTarget: Raster | undefined;
+  let opaqueBase: boolean | undefined;
   function cancelFilterPreview() {
     if (!filterPreview) return;
     filterPreview = undefined;
     renderedFilterTarget = undefined;
+    opaqueBase = undefined;
     compositeDirty = true;
   }
   let compositeDirty = true;
@@ -363,9 +365,13 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       const preview = target && target !== "composite" ? rasters.get(target) : undefined;
       // Only a fully visible top layer can replace opaque pixels without blending.
       const direct = preview && top?.raster === preview && top.opacity === 1 ? top : undefined;
-      if (!direct?.table || !compositeRaster.previewTop(direct.raster, direct.table, renderedFilterTarget === preview)) {
-        // The direct path may have written a prefix before encountering mixed alpha.
-        compositeRaster.recompose(layers, direct ? undefined : dirty);
+      if (renderedFilterTarget !== direct?.raster) opaqueBase = undefined;
+      if (!direct?.table) compositeRaster.recompose(layers, dirty);
+      else if (!compositeRaster.previewTop(direct.raster, direct.table, renderedFilterTarget === preview)) {
+        opaqueBase ??= compositeRaster.cacheOpaqueBase(layers.slice(0, -1));
+        // Replace the entire image, including any prefix written by previewTop.
+        if (opaqueBase) compositeRaster.previewOverOpaque(direct.raster, direct.table);
+        else compositeRaster.recompose(layers);
       }
       renderedFilterTarget = direct?.raster;
     }

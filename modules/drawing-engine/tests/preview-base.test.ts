@@ -1,0 +1,142 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DrawingDocument, DrawingOperation, LayerId } from "@jackbox/types/drawing";
+import { createPenDocument } from "../src/index.ts";
+import { Raster } from "../src/raster.ts";
+
+function rendered(raster: Raster) {
+  let result: Uint8ClampedArray | undefined;
+  raster.render({
+    createImageData: () => ({ data: new Uint8ClampedArray(raster.bytes.length) }),
+    putImageData: (image: ImageData) => {
+      result = image.data.slice();
+    },
+  } as unknown as CanvasRenderingContext2D);
+  assert.ok(result);
+  return result;
+}
+
+test("D05 cached base matches unrounded composition for all alpha and channel bytes", () => {
+  const base = new Raster(256, 256, "#00000000");
+  const source = new Raster(256, 256, "#00000000");
+  const output = new Raster(256, 256, "#d3a817ff");
+  const reference = new Raster(256, 256, "#d3a817ff");
+  base.hasContent = source.hasContent = true;
+  for (let alpha = 0; alpha < 256; alpha++) {
+    for (let value = 0; value < 256; value++) {
+      const i = (alpha * 256 + value) * 4;
+      source.bytes.set([value, 255 - value, (value * 37) % 256, alpha], i);
+      base.bytes.set([255 - value, alpha, (value * 17) % 256, value % 3 ? 255 : 0], i);
+    }
+  }
+  const lower = [{ raster: base, opacity: 1, table: Uint8Array.from({ length: 256 }, (_, c) => 255 - c) }];
+  assert.ok(output.cacheOpaqueBase(lower));
+  for (const intensity of [0, 0.3, 0.5, 1, 0.8]) {
+    const table = Uint8Array.from({ length: 256 }, (_, c) => Math.round(c + intensity * (255 - 2 * c)));
+    reference.recompose([...lower, { raster: source, opacity: 1, table }]);
+    output.previewOverOpaque(source, table);
+    assert.deepEqual(rendered(output), rendered(reference));
+  }
+});
+
+test("D05 a translucent background, pixel or layer cannot enter the opaque cache", () => {
+  const base = new Raster(2, 1, "#00000000");
+  base.hasContent = true;
+  base.bytes.set([255, 0, 0, 255, 1, 2, 3, 254]);
+  const lower = [{ raster: base, opacity: 1 }];
+  const output = new Raster(2, 1, "#ffffffff");
+  assert.equal(output.cacheOpaqueBase(lower), false);
+  base.bytes[7] = 255;
+  assert.equal(output.cacheOpaqueBase([{ raster: base, opacity: 0.99 }]), false);
+  for (const background of ["#00000000", "#112233fe"]) {
+    const transparent = new Raster(2, 1, background);
+    assert.equal(transparent.cacheOpaqueBase(lower), false);
+  }
+  assert.ok(output.cacheOpaqueBase(lower));
+});
+
+test("D05 edits and history invalidate the base of a mixed top preview", () => {
+  const base = LayerId.parse(crypto.randomUUID());
+  const top = LayerId.parse(crypto.randomUUID());
+  const initial = DrawingDocument.parse({
+    drawingId: crypto.randomUUID(),
+    formatVersion: 1,
+    engineVersion: "0.1.0",
+    revision: 0,
+    width: 2,
+    height: 1,
+    background: "#fefdfcff",
+    committedFilters: [],
+    orderedLayers: [base, top].map((id, index) => ({
+      id,
+      name: String(index),
+      visible: true,
+      opacity: 1,
+      locked: false,
+      blendMode: "normal",
+    })),
+  });
+  const engine = createPenDocument(initial);
+  const ops: DrawingOperation[] = [];
+  engine.onCommittedOperation((op) => ops.push(op));
+  const origin = { x: 0, y: 0, pressure: 1 };
+  const right = { x: 1, y: 0, pressure: 1 };
+  function mark(layerId: LayerId, color: string) {
+    assert.ok(engine.setTool({ tool: "pen", layerId, color, sizePx: 1 }).ok);
+    for (const kind of ["down", "up"] as const)
+      assert.ok(engine.input({ kind, pointerId: 1, point: origin }).ok);
+  }
+  function op(kind: string, payload: unknown) {
+    return DrawingOperation.parse({
+      formatVersion: 1,
+      drawingId: initial.drawingId,
+      opId: crypto.randomUUID(),
+      baseRevision: ops.length,
+      kind,
+      payload,
+    });
+  }
+  const pixels = (copy: typeof engine) => [copy.sampleColor(origin), copy.sampleColor(right)];
+  function compare() {
+    // Committed filters always use the general compositor.
+    for (const intensity of [0, 0.5, 1]) {
+      const expected = createPenDocument(initial);
+      for (const operation of ops)
+        assert.ok(expected.replay({ operation, resultingRevision: operation.baseRevision + 1 }).ok);
+      const payload = { target: top, preset: "invert" as const, intensity };
+      assert.ok(engine.previewFilter(payload).ok);
+      assert.ok(expected.applyOperation(op("filterApply", payload)).ok);
+      assert.deepEqual(pixels(engine), pixels(expected));
+      if (intensity !== 1) {
+        const original = pixels(engine);
+        assert.ok(engine.previewFilter(payload).ok);
+        assert.deepEqual(pixels(engine), original);
+      }
+    }
+  }
+  mark(base, "#445566ff");
+  mark(top, "#22334480");
+  compare();
+  mark(base, "#cc44aaff");
+  compare();
+  for (const [kind, payload] of [
+    ["layerVisibility", { layerId: base, visible: false }],
+    ["layerVisibility", { layerId: base, visible: true }],
+    ["layerOpacity", { layerId: base, opacity: 0.5 }],
+    ["layerOpacity", { layerId: base, opacity: 1 }],
+    ["layerReorder", { layerId: top, index: 0 }],
+    ["layerReorder", { layerId: top, index: 1 }],
+  ] as const) {
+    assert.ok(engine.applyOperation(op(kind, payload)).ok);
+    assert.equal(engine.commitFilter().ok, false);
+    compare();
+  }
+  const preview = pixels(engine);
+  assert.ok(engine.commitFilter().ok);
+  assert.deepEqual(pixels(engine), preview);
+  assert.ok(engine.undo().ok);
+  compare();
+  engine.cancelFilterPreview();
+  assert.ok(engine.redo().ok);
+  assert.deepEqual(pixels(engine), preview);
+});
