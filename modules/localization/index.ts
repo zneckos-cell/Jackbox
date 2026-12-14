@@ -47,7 +47,16 @@ export const guestMessages = {
   } satisfies Record<GuestKey, string>,
 };
 
-export const drawingTools = ["pen", "brush", "eraser", "line", "rectangle", "ellipse", "fill"] as const;
+export const drawingTools = [
+  "pen",
+  "brush",
+  "eraser",
+  "line",
+  "rectangle",
+  "ellipse",
+  "fill",
+  "text",
+] as const;
 const drawingSv = {
   title: "Ritprov",
   back: "Tillbaka",
@@ -66,6 +75,11 @@ const drawingSv = {
   rectangle: "Rektangel",
   ellipse: "Ellips",
   fill: "Fyllning",
+  text: "Text",
+  textLabel: "Din text",
+  textSize: "Textstorlek",
+  textHint: "Skriv en rad och tryck på ritytan där texten ska börja.",
+  textError: "Skriv 1–256 tecken utan vinkelparenteser eller styrtecken.",
   filled: "Fylld form",
   tolerance: "Tolerans",
   lineHint: "Håll ned Shift medan du drar för att låsa vinkeln.",
@@ -102,6 +116,11 @@ export const drawingMessages = {
     rectangle: "Rectangle",
     ellipse: "Ellipse",
     fill: "Fill",
+    text: "Text",
+    textLabel: "Your text",
+    textSize: "Text size",
+    textHint: "Type one line and tap the drawing area where the text should start.",
+    textError: "Enter 1–256 characters without angle brackets or control characters.",
     filled: "Filled shape",
     tolerance: "Tolerance",
     lineHint: "Hold Shift while dragging to snap the angle.",

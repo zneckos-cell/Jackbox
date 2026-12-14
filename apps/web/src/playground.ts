@@ -1,6 +1,12 @@
 import { createPenDocument, bindPenCanvas } from "@jackbox/drawing-engine";
 import { loadPenJournal, savePenJournal } from "@jackbox/drawing-engine/journal";
-import { DrawingId, LayerId, type DrawingOperation, type DrawingDocument } from "@jackbox/types/drawing";
+import {
+  DrawingId,
+  LayerId,
+  OperationId,
+  DrawingOperation,
+  type DrawingDocument,
+} from "@jackbox/types/drawing";
 import type { Locale } from "@jackbox/types";
 import { drawingMessages, drawingTools } from "../../../modules/localization/index.ts";
 
@@ -18,6 +24,9 @@ const output = element<HTMLOutputElement>('output[for="size"]');
 const filled = element<HTMLInputElement>("#filled");
 const tolerance = element<HTMLInputElement>("#tolerance");
 const toleranceOutput = element<HTMLOutputElement>('output[for="tolerance"]');
+const caption = element<HTMLInputElement>("#caption");
+const textSize = element<HTMLInputElement>("#textSize");
+const textError = element("#textError");
 const hint = element("#toolHint");
 const undo = element<HTMLButtonElement>("#undo");
 const redo = element<HTMLButtonElement>("#redo");
@@ -90,7 +99,12 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   let applied = 0,
     reverted = 0;
   function track(op: DrawingOperation) {
-    if (op.kind === "shape" || op.kind === "fill" || (op.kind === "stroke" && op.payload.last)) {
+    if (
+      op.kind === "text" ||
+      op.kind === "shape" ||
+      op.kind === "fill" ||
+      (op.kind === "stroke" && op.payload.last)
+    ) {
       applied++;
       reverted = 0;
     }
@@ -128,6 +142,9 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     language.lang = locale === "sv" ? "en" : "sv";
     undo.textContent = t.undo;
     redo.textContent = t.redo;
+    element("#textLabel").textContent = t.textLabel;
+    element("#textSizeLabel").textContent = t.textSize;
+    textError.textContent = t.textError;
     element("#colorLabel").textContent = t.color;
     element("#sizeLabel").textContent = t.width;
     element("#toolLabel").textContent = t.tool;
@@ -143,7 +160,11 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     const t = drawingMessages[locale];
     const selected = tool.value;
     const text =
-      selected === "rectangle" || selected === "ellipse" || selected === "fill" || selected === "line"
+      selected === "rectangle" ||
+      selected === "ellipse" ||
+      selected === "fill" ||
+      selected === "line" ||
+      selected === "text"
         ? t[`${selected}Hint`]
         : "";
     hint.hidden = !text;
@@ -154,10 +175,13 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     const canFill = selected === "rectangle" || selected === "ellipse";
     element("#filledControl").hidden = !canFill;
     element("#toleranceControl").hidden = selected !== "fill";
-    element("#widthControl").hidden = selected === "fill";
+    element("#widthControl").hidden = selected === "fill" || selected === "text";
+    element("#textControl").hidden = selected !== "text";
+    element("#textSizeControl").hidden = selected !== "text";
     color.disabled = selected === "eraser";
     output.value = size.value;
     toleranceOutput.value = `${tolerance.value}%`;
+    if (selected === "text") return;
     const common = { layerId, color: `${color.value}ff` };
     const sizePx = size.valueAsNumber;
     if (selected === "fill") {
@@ -168,7 +192,54 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       engine.setTool({ tool: selected, ...common, sizePx });
     }
   }
+  textSize.oninput = () => {
+    element<HTMLOutputElement>('output[for="textSize"]').value = textSize.value;
+  };
+  caption.oninput = () => {
+    textError.hidden = true;
+    caption.removeAttribute("aria-invalid");
+  };
+  // Consume text taps before the canvas adapter starts a stroke with the previous tool.
+  canvas.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (tool.value !== "text") return;
+      event.stopImmediatePropagation();
+      if (!event.isPrimary || event.button !== 0) return;
+      const box = canvas.getBoundingClientRect();
+      const op = DrawingOperation.safeParse({
+        formatVersion: 1,
+        drawingId,
+        opId: OperationId.parse(crypto.randomUUID()),
+        baseRevision: engine.getDocumentMeta().revision,
+        kind: "text",
+        payload: {
+          layerId,
+          text: caption.value,
+          color: `${color.value}ff`,
+          sizePx: textSize.valueAsNumber,
+          font: "default",
+          at: {
+            x: (event.clientX - box.left) / box.width,
+            y: (event.clientY - box.top) / box.height,
+            pressure: 1,
+          },
+        },
+      });
+      if (!op.success) {
+        event.preventDefault();
+        textError.hidden = false;
+        caption.setAttribute("aria-invalid", "true");
+        caption.focus();
+        return;
+      }
+      if (engine.applyOperation(op.data).ok) view.refresh();
+    },
+    { capture: true },
+  );
   tool.onchange = () => {
+    textError.hidden = true;
+    caption.removeAttribute("aria-invalid");
     updateTool();
     updateHint();
   };

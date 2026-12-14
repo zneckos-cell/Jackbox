@@ -24,8 +24,12 @@ Provet använder `createPenDocument` och `bindPenCanvas` på ett 1920×1080-doku
 
 Webbläsarprovet kontrollerar även delmoment av D01–D03 och D08 med mus, emulerad touch, pixelavläsning, språkbyte, ångra/gör om och omskalning. Det här är ett avgränsat prov inför den gemensamma editorn.
 
+## Text
+
+Välj Text, skriv en rad, välj färg och textstorlek och tryck på ritytan vid textens övre vänstra hörn. Språkbyte bevarar inmatningen. Bara placerad text sparas. Varje placering kan ångras separat.
+
 ## Lokalt sparande
 
-Efter avslutat drag, form, fyllning, ångra eller gör om köas en asynkron sparning med motorns journal i IndexedDB. Vänta tills sparningen bekräftats innan sidan laddas om. Återställningen använder motorns validerade återspelning. Vid skrivfel finns bilden kvar i minnet och nästa ändring ger ett nytt sparförsök. Ett läsfel startar en tom rityta med sparande avstängt för att skydda tidigare data.
+Efter avslutat drag, form, fyllning, textplacering, ångra eller gör om köas en asynkron sparning med motorns journal i IndexedDB. Vänta tills sparningen bekräftats innan sidan laddas om. Återställningen använder motorns validerade återspelning. Vid skrivfel finns bilden kvar i minnet och nästa ändring ger ett nytt sparförsök. Ett läsfel startar en tom rityta med sparande avstängt för att skydda tidigare data.
 
 Samtidiga flikar kan ge konflikt. Motorn nekar överskrivning av en avvikande historik. Ingen automatisk sammanslagning görs. Lagringskvot och nekad läsning testas med simulerade fel. Verklig kvotbrist, flikkrasch och prestanda med långa historiker återstår.

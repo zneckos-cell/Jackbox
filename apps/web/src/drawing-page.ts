@@ -48,6 +48,8 @@ export function drawingPage(locale: Locale, styles: string, nonce: string) {
 <select id="tool" aria-describedby="toolHint">
 ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</option>`).join("")}
 </select></label>
+ <label id="textControl" class="adjustment" hidden><span id="textLabel">${t.textLabel}</span><input id="caption" type="text" maxlength="256" autocomplete="off" aria-describedby="toolHint textError"></label>
+ <label id="textSizeControl" class="adjustment" hidden><span id="textSizeLabel">${t.textSize}</span><input id="textSize" type="range" min="1" max="256" value="72"><output for="textSize">72</output></label>
  <label><span id="colorLabel">${t.color}</span> <input type="color" id="color" value="#30204b"></label>
  <label class="adjustment" id="widthControl"><span id="sizeLabel">${t.width}</span> <input id="size" type="range" min="1" max="100" value="16"><output for="size">16</output></label>
  <label class="adjustment" id="toleranceControl" hidden><span id="toleranceLabel">${t.tolerance}</span> <input id="tolerance" type="range" min="0" max="100" value="0"><output for="tolerance">0%</output></label>
@@ -55,6 +57,7 @@ ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</optio
  <button id="undo" disabled>${t.undo}</button>
  <button id="redo" disabled>${t.redo}</button>
  </div>
+ <p id="textError" role="alert" hidden>${t.textError}</p>
  <p id="toolHint" aria-live="polite" hidden></p>
  <p id="notice" role="status">${t.notice}</p>
  </section></main>
