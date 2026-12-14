@@ -164,6 +164,27 @@ export class Raster {
     return true;
   }
 
+  // Only for a preview over an exact cached prefix. Outside these rows the
+  // target is the last contributor. Inside, start again at the raw prefix so
+  // the top-only pass cannot introduce intermediate rounding.
+  composeMiddle(layers: readonly Layer[], cache: UniformBlend) {
+    const target = layers[0];
+    if (!target?.raster.hasContent || target.opacity === 0) return this.recompose(layers, undefined, true);
+    let top = this.height, bottom = -1;
+    const stride = this.width * 4;
+    for (let i = 1; i < layers.length; i++) {
+      const layer = layers[i];
+      if (!layer?.raster.hasContent || layer.opacity === 0) continue;
+      const { firstWrite, endWrite } = layer.raster;
+      if (!endWrite) return this.recompose(layers, undefined, true);
+      top = Math.min(top, Math.floor(firstWrite / stride));
+      bottom = Math.max(bottom, Math.floor((endWrite - 1) / stride));
+      if (bottom - top + 1 > this.height / 2) return this.recompose(layers, undefined, true);
+    }
+    this.composeTop(target, cache);
+    if (bottom >= top) this.recompose(layers, { left: 0, right: this.width - 1, top, bottom }, true);
+  }
+
   // Final visible layer only, after cacheOpaqueBase succeeded. Unknown
   // source alpha uses per-pixel arithmetic without a validation scan.
   composeTop(top: Layer, cache: UniformBlend) {

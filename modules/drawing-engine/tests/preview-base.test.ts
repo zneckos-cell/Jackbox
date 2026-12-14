@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { DrawingDocument, DrawingOperation, LayerId } from "@jackbox/types/drawing";
 import { createPenDocument } from "../src/index.ts";
 import { channelTable } from "../src/filters/invert.ts";
+import { UniformBlend } from "../src/filters/uniform-blend.ts";
 import { Raster } from "../src/raster.ts";
 
 function rendered(raster: Raster) {
@@ -175,7 +176,7 @@ test("D05 lower, middle and top previews match replay across opacity, holes and 
     engineVersion: "0.1.0",
     revision: 0,
     width: 6,
-    height: 1,
+    height: 3,
     background: "#ad6754ff",
     committedFilters: [],
     orderedLayers: [bottom, middle, top].map((id, i) => ({
@@ -214,7 +215,8 @@ test("D05 lower, middle and top previews match replay across opacity, holes and 
   assert.ok(
     engine.applyOperation(operation("filterApply", { target: bottom, preset: "invert", intensity: 0.23 })).ok,
   );
-  const pixels = (copy: typeof engine) => points.map((p) => copy.sampleColor(p));
+  const pixels = (copy: typeof engine) =>
+    [0, 0.5, 1].flatMap((y) => points.map((p) => copy.sampleColor({ x: p.x, y })));
   for (const [layerId, opacity] of [
     [top, 1],
     [top, 0.42],
@@ -427,4 +429,72 @@ test("D05 fractional and invisible top layers match full composition with and wi
       }
     }
   }
+});
+
+test("D05 bounded middle resumes from unrounded prefix and falls back on wide or unknown rows", (t) => {
+  const width = 11,
+    height = 8;
+  const layer = () => new Raster(width, height, "#00000000");
+  const lower = layer(),
+    target = layer(),
+    first = layer(),
+    second = layer();
+  const actual = new Raster(width, height, "#235478ff");
+  const reference = new Raster(width, height, "#235478ff");
+  const cache = new UniformBlend();
+  const lookup = Uint8Array.from({ length: 256 }, (_, c) => Math.round(c + 0.73 * (255 - 2 * c)));
+  const layerId = LayerId.parse(crypto.randomUUID());
+  const fill = (raster: Raster, color: string) =>
+    raster.fill({ color, at: { x: 0, y: 0, pressure: 1 }, tolerance: 0, layerId });
+  const dot = (raster: Raster, x: number, y: number, color: string) => {
+    const point = { x: x / (width - 1), y: y / (height - 1), pressure: 1 };
+    raster.draw({ tool: "pen", sizePx: 1, color }, point, point, new Uint8Array(width * height));
+    raster.consumeDirtyBounds();
+  };
+  dot(lower, 0, 0, "#651284ff");
+  dot(lower, 5, 4, "#fababaFF");
+  const prefix = [{ raster: lower, opacity: 1, table: lookup }];
+  assert.ok(actual.cacheOpaqueBase(prefix));
+  const rows = t.mock.method(actual, "recompose");
+  const verify = (expected: [number, number] | "full" | "none") => {
+    for (const opacity of [0.42, 0.5, 1]) {
+      for (const table of [lookup, Uint8Array.from({ length: 256 }, (_, c) => 255 - c)]) {
+        const stack = [
+          { raster: target, opacity, table },
+          { raster: first, opacity: 0.77, table: lookup },
+          { raster: second, opacity: 0.51 },
+        ];
+        rows.mock.resetCalls();
+        actual.composeMiddle(stack, cache);
+        reference.recompose([...prefix, ...stack]);
+        assert.deepEqual(rendered(actual), rendered(reference));
+        assert.equal(rows.mock.callCount(), expected === "none" ? 0 : 1);
+        const bounds = rows.mock.calls[0]?.arguments[1];
+        if (typeof expected === "string") assert.equal(bounds, undefined);
+        else assert.deepEqual(bounds, { top: expected[0], bottom: expected[1], left: 0, right: width - 1 });
+      }
+    }
+  };
+  fill(target, "#14256780");
+  verify("none");
+  dot(first, 0, 0, "#6a89ad7f");
+  dot(second, 0, 0, "#fe012380");
+  dot(second, 10, 3, "#a25785fe");
+  verify([0, 3]);
+  dot(target, 0, 0, "#10ff997f");
+  verify([0, 3]);
+  dot(first, 0, 4, "#11223301");
+  verify("full");
+  first.clear();
+  second.clear();
+  dot(first, 10, 7, "#ff103780");
+  second.copyFrom(first);
+  verify([7, 7]);
+  second.clear();
+  second.hasContent = true;
+  second.bytes.set([111, 222, 10, 127]);
+  verify("full");
+  second.clear();
+  fill(second, "#33221180");
+  verify("full");
 });
