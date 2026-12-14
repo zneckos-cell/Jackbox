@@ -495,3 +495,27 @@ Serie 3 varierade mer än de tidigare serierna. Vid 3/16 blev exempelvis p50 219
 Separat `D05_PROFILE=fill` bekräftade den valda vägen med kontroll av sista bildens alla kanaler. Första anrop/p95 i ms var 44,5/37,2 för 240 kolumner och 36,0/37,9 för 241. Vid 961 kolumner blev det 25 fulla omkompositioner och 231,5/265,5 ms. Modultestet kontrollerar även exakt en pixel över halva ytan. För en pixel breda intervall på 960 × 2 160 blev det 13,6/10,0 ms vid 2 048 rader och 304,9/535,0 ms vid 2 049. Den senare reservvägen varierade kraftigt mellan körningar.
 
 **D05 är fortsatt öppet.** Även radkorrigeringen missar 16,7 ms i de parvisa ytproven. Större ytor och andra enheter har inte jämförts parvis.
+
+### D05 – tidsåtgång för komposition och Canvas-publicering
+
+`D05_PROFILE=stages` upprepar ytprovet med tio lager, 1 080 ändrade rader och 1 920 × 1 080 i Edge 159.0.4402.55. Ytorna kördes i ordningen 1/8, 1/2, 1/2, 1/8. För de två första serierna kördes full omkomposition först i första paret, sedan radkorrigering först i de två sista serierna. Varje serie växlade ordning för varje par. Fem uppvärmningspar följdes av 20 mätpar. Alla bildkanaler jämfördes vid intensitet 0, 0,5 och 1. Första tiden omfattar enbart första anropet för respektive väg med underlaget förberett.
+
+| Yta | Första full/rad (ms) | p95 full/rad (ms) | p50 rad (ms) |
+| --- | ---: | ---: | ---: |
+| 1/8 | 241,2/39,4 | 239,4/36,5 | 36,3 |
+| 1/2 | 242,5/130,1 | 240,7/134,2 | 127,4 |
+| 1/2 | 228,9/128,3 | 237,3/125,7 | 123,1 |
+| 1/8 | 233,3/38,1 | 236,3/38,5 | 38,3 |
+
+För radvägen delas `composeMiddle` vid första anropet till `recompose`. Förarbetet omfattar bl.a. intervallunion, tabellbygge och tabelluppslag över hela bilden. Resten inkluderar alla radkorrigeringar. En enda tidsgräns per bild undviker ett klockanrop per rad. `Raster.render` inkluderar det synkrona anropet till `putImageData`. Slutlig visning på skärmen ingår inte. Separata percentiler kan inte summeras.
+
+| Yta | composeMiddle p95 | Förarbete p95 | Korrigering p50/p95 | Raster.render p95 | putImageData p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1/8 | 35,8 | 6,4 | 29,4/29,6 | 1,0 | 1,0 |
+| 1/2 | 133,5 | 8,6 | 118,3/125,2 | 1,1 | 1,1 |
+| 1/2 | 125,0 | 6,0 | 116,5/118,9 | 1,1 | 1,1 |
+| 1/8 | 37,8 | 8,3 | 29,3/29,5 | 0,8 | 0,8 |
+
+Korrigeringen tar cirka fyra gånger så lång tid för fyra gånger så många pixlar vid lika många rader. I dessa prov räknar `recompose` om samtliga tio lager per korrigerad pixel även när den ändrade ytan har samma färg utom vid kanten.
+
+**Förslag till nästa prov.** Vid stora intervall och ett enda redigerat raster i en i övrigt betrodd enfärgad lagerstack kan två extra kanaltabeller prövas. Bygg dem för de första två distinkta råa RGBA-värdena i intervallen med befintlig `#channelMap`, samma flyttalsordning och avrundning först i slutet. Kontrollera varje berörd pixels råvärde och använd det opaka underlagets faktiska byte vid uppslag. Vid tredje värdet kan alla intervall korrigeras om från rått underlag. Tabellerna tar sammanlagt 1 536 byte per anrop och behöver inte överleva mellan bilder. Mät även sena avvikelser, många färger och korta intervall mot dagens väg. **D05 är fortsatt öppet.**

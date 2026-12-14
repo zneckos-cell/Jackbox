@@ -108,7 +108,7 @@ function measurePreview(engine: typeof pen, target: LayerId, ctx: CanvasRenderin
   }
 }
 export const probe = {
-  profileArea(count: number, columns: number, rows: number) {
+  profileArea(count: number, columns: number, rows: number, patchFirst = false) {
     const surface = document.createElement("canvas");
     surface.width = 1920;
     surface.height = 1080;
@@ -137,10 +137,20 @@ export const probe = {
     const output = new Raster(width, height, "#ffffffff");
     if (!output.cacheOpaqueBase([])) throw Error("prefix");
     const full = output.recompose;
-    let spans = 0;
+    // One timing boundary per frame. Per-row timers would perturb short corrections.
+    let spans = 0, rowStart = 0, putTime = 0, puts = 0;
+    const put = ctx.putImageData;
+    // This context belongs exclusively to this measurement.
+    ctx.putImageData = (...args: unknown[]) => {
+      const start = performance.now();
+      Reflect.apply(put, ctx, args);
+      putTime = performance.now() - start;
+      puts++;
+    };
     output.recompose = function (layers, bounds, base) {
       if (!base || !bounds || bounds.left || bounds.right !== columns - 1 || bounds.top !== bounds.bottom)
         throw Error("areaPath");
+      if (spans % rows === 0) rowStart = performance.now();
       spans++;
       full.call(this, layers, bounds, base);
     };
@@ -148,16 +158,37 @@ export const probe = {
     const direct: number[] = [];
     const patch: number[] = [];
     const first = { full: 0, patch: 0 };
+    const compose: number[] = [], setup: number[] = [], correction: number[] = [];
+    const render: number[] = [], upload: number[] = [];
+    let firstPatch: Record<string, number> | undefined;
+
     for (let i = 0; i < 25; i++) {
       for (let c = 0; c < 256; c++) table[c] = Math.round(c + (255 - 2 * c) * (i / 24));
       let reference: Uint8ClampedArray | undefined;
       // Reverse the order every pair. Exclude pixel readback from timed work.
-      for (const bounded of [i % 2 !== 0, i % 2 === 0]) {
+      const startBounded = i % 2 === 0 ? patchFirst : !patchFirst;
+      for (const bounded of [startBounded, !startBounded]) {
         const start = performance.now();
         if (bounded) output.composeMiddle(stack, blend);
         else full.call(output, stack, undefined, true);
+        const composed = performance.now();
         output.render(ctx);
-        const elapsed = performance.now() - start;
+        const end = performance.now();
+        const elapsed = end - start;
+        if (bounded) {
+          if (rowStart < start || rowStart > composed || spans !== rows * (i + 1)) throw Error("areaTimer");
+          if (i === 0) firstPatch = {
+            compose: composed - start, setup: rowStart - start, correction: composed - rowStart,
+            render: end - composed, put: putTime,
+          };
+          if (i >= 5) {
+            compose.push(composed - start);
+            setup.push(rowStart - start);
+            correction.push(composed - rowStart);
+            render.push(end - composed);
+            upload.push(putTime);
+          }
+        }
         if (i === 0) first[bounded ? "patch" : "full"] = elapsed;
         if (i >= 5) (bounded ? patch : direct).push(elapsed);
         if (i === 0 || i === 12 || i === 24) {
@@ -167,8 +198,12 @@ export const probe = {
         }
       }
     }
-    if (spans !== rows * 25) throw Error("areaRows");
-    return { first, full: stats(direct), patch: stats(patch) };
+    if (spans !== rows * 25 || puts !== 50) throw Error("areaRows");
+    return {
+      first, full: stats(direct), patch: stats(patch), firstPatch,
+      compose: stats(compose), setup: stats(setup), correction: stats(correction),
+      render: stats(render), put: stats(upload),
+    };
   },
   profileFill(scene: "direct" | "fill" | "area" | "overArea" | "overHalf" | "rows" | "overRows") {
     const tall = scene === "rows" || scene === "overRows";

@@ -180,6 +180,15 @@ try {
     assert.deepEqual(result.lastB,result.lastA);
   }
   console.log("Render buffer checks passed");
+  if (process.env.D05_PROFILE === "stages") {
+    for (const [index, columns] of [240, 960, 960, 240].entries()) {
+      const report = await page.evaluate(
+        ([w, patchFirst]) => window.probe.profileArea(10, w, 1080, patchFirst),
+        [columns, index >= 2] as const,
+      );
+      console.log("profile", browser.version(), index, columns, JSON.stringify(report));
+    }
+  }
   if (process.env.D05_PROFILE === "area") {
     for (const [layers, columns, rows] of [
       [10, 240, 1080],
