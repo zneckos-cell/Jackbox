@@ -18,7 +18,14 @@ type Layer = { raster: Raster; opacity: number; table?: Uint8Array | undefined }
 export class Raster {
   readonly width: number;
   readonly height: number;
-  readonly bytes: Uint8ClampedArray<ArrayBuffer>;
+  readonly #raw: Uint8ClampedArray<ArrayBuffer>;
+  // An escaped view can be edited long after a new fill, even across a clear.
+  // Never recover trust for this buffer. Aliased output writes are untrusted too.
+  #untrusted = false;
+  get bytes() {
+    this.#untrusted = true;
+    return this.#raw;
+  }
   hasContent = false;
 
   // Conservative hint only. The prefix pass still checks every candidate pixel.
@@ -39,22 +46,22 @@ export class Raster {
   constructor(width: number, height: number, background: string) {
     this.width = width;
     this.height = height;
-    this.bytes = new Uint8ClampedArray(width * height * 4);
+    this.#raw = new Uint8ClampedArray(width * height * 4);
     this.background = rgba(background);
     // A fully transparent black background needs no extra display buffer.
-    this.composite = this.background.some(Boolean) ? new Uint8ClampedArray(this.bytes.length) : this.bytes;
+    this.composite = this.background.some(Boolean) ? new Uint8ClampedArray(this.#raw.length) : this.#raw;
     this.clear();
   }
 
   clear() {
-    this.bytes.fill(0);
+    this.#raw.fill(0);
     this.hasContent = false;
     this.filledAlpha = undefined;
-    this.firstWrite = this.bytes.length;
+    this.firstWrite = this.#raw.length;
     this.endWrite = 0;
     this.mayHaveMixedAlpha = false;
     this.dirty = { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
-    if (this.bytes === this.composite) return;
+    if (this.#raw === this.composite) return;
     this.composite.set(this.background);
     const words = new Uint32Array(this.composite.buffer);
     words.fill(words[0] ?? 0);
@@ -63,15 +70,15 @@ export class Raster {
   private updateComposite(i: number) {
     if (i < this.firstWrite) this.firstWrite = i;
     if (i + 4 > this.endWrite) this.endWrite = i + 4;
-    const byte = this.bytes[i + 3] ?? 0;
+    const byte = this.#raw[i + 3] ?? 0;
     if (byte !== 0 && byte !== 255) this.mayHaveMixedAlpha = true;
-    if (this.bytes === this.composite) return;
+    if (this.#raw === this.composite) return;
     const alpha = byte / 255;
     const under = (this.background[3] / 255) * (1 - alpha);
     const out = alpha + under;
     for (const c of [0, 1, 2] as const)
       this.composite[i + c] = out
-        ? ((this.bytes[i + c] ?? 0) * alpha + this.background[c] * under) / out
+        ? ((this.#raw[i + c] ?? 0) * alpha + this.background[c] * under) / out
         : this.background[c];
     this.composite[i + 3] = 255 * out;
   }
@@ -85,13 +92,14 @@ export class Raster {
   }
 
   copyFrom(source: Raster) {
-    this.bytes.set(source.bytes);
+    this.#raw.set(source.#raw);
+    this.#untrusted ||= source.#untrusted || source.#raw.length !== this.#raw.length;
     this.hasContent = source.hasContent;
     this.filledAlpha = source.filledAlpha;
     this.firstWrite = source.firstWrite;
     this.endWrite = source.endWrite;
     this.mayHaveMixedAlpha = source.mayHaveMixedAlpha;
-    if (this.bytes !== this.composite) this.composite.set(source.composite);
+    if (this.#raw !== this.composite) this.composite.set(source.composite);
     this.dirty = { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
   }
 
@@ -104,7 +112,8 @@ export class Raster {
   // A repeated intensity change cannot affect holes in the same layer. Mixed
   // alpha or uncached holes require the exact unrounded compositor instead.
   previewTop(source: Raster, table: Uint8Array, reuseHoles: boolean): boolean {
-    const bytes = source.bytes;
+    if (this.#raw === this.composite) this.#untrusted = true;
+    const bytes = source.#raw;
     const out = this.composite;
     for (let i = 0; i < bytes.length; i += 4) {
       const alpha = bytes[i + 3];
@@ -128,14 +137,28 @@ export class Raster {
     if (ordinaryRender && layers.some(({ raster, opacity }) =>
       raster.hasContent && opacity !== 0 && (opacity !== 1 || raster.mayHaveMixedAlpha)
     )) return false;
-    const base = this.bytes;
+    this.#untrusted = true;
+    const base = this.#raw;
+    const cover = layers.at(-1);
+    // An unfiltered full overwrite hides the entire lower stack. Leave the
+    // eligibility checks above intact for ordinary rendering.
+    if (
+      ordinaryRender &&
+      cover?.opacity === 1 &&
+      cover.raster.filledAlpha === 255 &&
+      !cover.table &&
+      cover.raster.isSolidFill()
+    ) {
+      base.set(cover.raster.#raw);
+      return true;
+    }
     base.set(this.background);
     const words = new Uint32Array(base.buffer);
     words.fill(words[0] ?? 0);
     for (const { raster, opacity, table } of layers) {
       if (!raster.hasContent || opacity === 0) continue;
       if (opacity !== 1) return false;
-      const bytes = raster.bytes;
+      const bytes = raster.#raw;
       const sparse = raster.endWrite > 0 && raster.endWrite - raster.firstWrite <= bytes.length / 2;
       const start = sparse ? raster.firstWrite : 0;
       const end = sparse ? raster.endWrite : bytes.length;
@@ -164,6 +187,54 @@ export class Raster {
     return true;
   }
 
+  // Only scalars cross the cache boundary. An escaped view can change even
+  // after a refill, so only a private full fill can skip alpha validation.
+  prepareUniformBlend(cache: UniformBlend, opacity: number) {
+    const alpha = this.#raw[3];
+    if (typeof opacity !== "number" || !Number.isFinite(opacity)) return;
+    if (!alpha || opacity <= 0 || opacity > 1 || (alpha === 255 && opacity === 1)) return;
+    if (this.#untrusted || this.filledAlpha !== alpha) {
+      for (let i = 7; i < this.#raw.length; i += 4) {
+        if (this.#raw[i] !== alpha) return;
+      }
+    }
+    return cache.forAlpha(alpha, opacity);
+  }
+
+  // Raw bytes can escape to callers. Treat the last full fill as a hint only
+  // and validate every RGBA word before reducing a layer to a single color.
+  isSolidFill() {
+    if (this.filledAlpha === undefined || this.#raw[3] !== this.filledAlpha) return false;
+    return !this.#untrusted || this.verifySolidPixels();
+  }
+
+  verifySolidPixels() {
+    const pixels = new Uint32Array(this.#raw.buffer);
+    const first = pixels[0];
+    for (let i = 1; i < pixels.length; i++) if (pixels[i] !== first) return false;
+    return true;
+  }
+
+  // With verified solid layers only the opaque base byte varies. Fold in the same
+  // order as recompose, rounding once per final channel. Never cache across edits.
+  solidMap(layers: readonly Layer[]) {
+    if (layers.length < 2 || !layers.every(({ raster }) => raster.filledAlpha !== undefined)) return;
+    if (!layers.every(({ raster }) => raster.isSolidFill())) return;
+    const map = new Uint8ClampedArray(3 * 256);
+    for (let channel = 0; channel < 3; channel++) {
+      for (let base = 0; base < 256; base++) {
+        let value = base;
+        for (const { raster, opacity, table } of layers) {
+          const alpha = ((raster.#raw[3] ?? 0) / 255) * opacity;
+          const source = raster.#raw[channel] ?? 0;
+          value = (table?.[source] ?? source) * alpha + value * (1 - alpha);
+        }
+        map[channel * 256 + base] = value;
+      }
+    }
+    return map;
+  }
+
   // Only for a preview over an exact cached prefix. Outside these rows the
   // target is the last contributor. Inside, start again at the raw prefix so
   // the top-only pass cannot introduce intermediate rounding.
@@ -171,12 +242,13 @@ export class Raster {
     // At effective alpha 1 the previous color is multiplied by zero. Start
     // again at the highest proven cover, preserving its filter and all layers
     // above. RGB tables never change alpha. Leave the raw prefix untouched.
+    if (this.#raw === this.composite) this.#untrusted = true;
     let layers = stack;
     for (let i = stack.length - 1; i > 0; i--) {
       const cover = stack[i];
-      if (cover?.opacity !== 1 || cover.raster.filledAlpha !== 255) continue;
+      if (cover?.opacity !== 1 || cover.raster.filledAlpha !== 255 || !cover.raster.isSolidFill()) continue;
       if (i === stack.length - 1 && !cover.table) {
-        this.composite.set(cover.raster.bytes);
+        this.composite.set(cover.raster.#raw);
         return;
       }
       layers = stack.slice(i);
@@ -184,6 +256,18 @@ export class Raster {
     }
     const target = layers[0];
     if (!target?.raster.hasContent || target.opacity === 0) return this.recompose(layers, undefined, true);
+    const map = this.solidMap(layers);
+    if (map) {
+      const out = this.composite;
+      const base = this.#raw;
+      for (let i = 0; i < base.length; i += 4) {
+        out[i] = map[base[i] ?? 0] ?? 0;
+        out[i + 1] = map[256 + (base[i + 1] ?? 0)] ?? 0;
+        out[i + 2] = map[512 + (base[i + 2] ?? 0)] ?? 0;
+        out[i + 3] = 255;
+      }
+      return;
+    }
     const bands: { top: number; bottom: number }[] = [];
     const stride = this.width * 4;
     for (let i = 1; i < layers.length; i++) {
@@ -221,15 +305,16 @@ export class Raster {
   composeTop(top: Layer, cache: UniformBlend) {
     if (top.raster.hasContent && top.opacity > 0) {
       const alpha = top.raster.filledAlpha;
-      const blend = alpha === undefined ? undefined : cache.forAlpha(alpha, top.opacity);
+      const blend = alpha === undefined ? undefined : top.raster.prepareUniformBlend(cache, top.opacity);
       this.previewOverOpaque(top.raster, top.table ?? identity, blend, top.opacity);
     } else this.recompose([top], undefined, true);
   }
 
   previewOverOpaque(source: Raster, table: Uint8Array, blend?: Uint8ClampedArray, opacity = 1) {
-    const bytes = source.bytes;
+    if (this.#raw === this.composite) this.#untrusted = true;
+    const bytes = source.#raw;
     const out = this.composite;
-    const base = this.bytes;
+    const base = this.#raw;
     if (blend) {
       for (let i = 0; i < bytes.length; i += 4) {
         out[i] = blend[((table[bytes[i] ?? 0] ?? 0) << 8) | (base[i] ?? 0)] ?? 0;
@@ -251,6 +336,7 @@ export class Raster {
   }
 
   recompose(layers: readonly Layer[], bounds?: RasterBounds, overOpaqueBase = false) {
+    if (this.#raw === this.composite) this.#untrusted = true;
     const opaque = overOpaqueBase || this.background[3] === 255;
     const area = bounds ?? { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
     const left = Math.max(0, area.left), top = Math.max(0, area.top);
@@ -264,17 +350,17 @@ export class Raster {
         // cacheOpaqueBase only accepts opaque backgrounds and exact RGB bytes.
         // Resume at the target, preserving every subsequent blend and rounding.
         if (overOpaqueBase) {
-          red = this.bytes[i] ?? 0;
-          green = this.bytes[i + 1] ?? 0;
-          blue = this.bytes[i + 2] ?? 0;
+          red = this.#raw[i] ?? 0;
+          green = this.#raw[i + 1] ?? 0;
+          blue = this.#raw[i + 2] ?? 0;
         }
         for (const { raster, opacity, table } of layers) {
           if (!raster.hasContent || opacity === 0) continue;
-          const sourceAlpha = ((raster.bytes[i + 3] ?? 0) / 255) * opacity;
+          const sourceAlpha = ((raster.#raw[i + 3] ?? 0) / 255) * opacity;
           if (!sourceAlpha) continue;
-          const redByte = raster.bytes[i] ?? 0;
-          const greenByte = raster.bytes[i + 1] ?? 0;
-          const blueByte = raster.bytes[i + 2] ?? 0;
+          const redByte = raster.#raw[i] ?? 0;
+          const greenByte = raster.#raw[i + 1] ?? 0;
+          const blueByte = raster.#raw[i + 2] ?? 0;
           const sourceRed = (table?.[redByte] ?? redByte) * sourceAlpha;
           const sourceGreen = (table?.[greenByte] ?? greenByte) * sourceAlpha;
           const sourceBlue = (table?.[blueByte] ?? blueByte) * sourceAlpha;
@@ -322,15 +408,15 @@ export class Raster {
     this.mayHaveMixedAlpha = true;
     this.filledAlpha = undefined;
     this.firstWrite = 0;
-    this.endWrite = this.bytes.length;
+    this.endWrite = this.#raw.length;
     for (let i = 0; i < this.composite.length; i += 4) {
-      const sourceAlpha = ((source.bytes[i + 3] ?? 0) / 255) * opacity;
+      const sourceAlpha = ((source.#raw[i + 3] ?? 0) / 255) * opacity;
       if (sourceAlpha === 0) continue;
       const destinationAlpha = (this.composite[i + 3] ?? 0) / 255;
       const alpha = sourceAlpha + destinationAlpha * (1 - sourceAlpha);
       for (const channel of [0, 1, 2] as const) {
         this.composite[i + channel] = alpha
-          ? ((source.bytes[i + channel] ?? 0) * sourceAlpha + (this.composite[i + channel] ?? 0) * destinationAlpha * (1 - sourceAlpha)) / alpha
+          ? ((source.#raw[i + channel] ?? 0) * sourceAlpha + (this.composite[i + channel] ?? 0) * destinationAlpha * (1 - sourceAlpha)) / alpha
           : 0;
       }
       this.composite[i + 3] = 255 * alpha;
@@ -338,7 +424,7 @@ export class Raster {
   }
 
   fill(payload: Extract<DrawingOperation, { kind: "fill" }>["payload"]) {
-    const changed = floodFill(this.bytes, this.width, this.height, payload, (offset) => {
+    const changed = floodFill(this.#raw, this.width, this.height, payload, (offset) => {
       this.updateComposite(offset);
       const pixel = offset / 4;
       this.markDirty({ left: pixel % this.width, top: Math.floor(pixel / this.width), right: pixel % this.width, bottom: Math.floor(pixel / this.width) });
@@ -349,6 +435,7 @@ export class Raster {
   }
 
   render(target: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
+    if (this.#raw === this.composite) this.#untrusted = true;
     let image = this.renderImages.get(target);
     if (!image) {
       // Use native RGBA8 storage only when ImageData preserves the exact view.
@@ -388,7 +475,7 @@ export class Raster {
       bottom: Math.ceil(Math.max(y0, y0 + dy) + radius),
     });
     const brush = style.tool === "brush";
-    if (brush) this.brushBase ??= new Uint8ClampedArray(this.bytes.length);
+    if (brush) this.brushBase ??= new Uint8ClampedArray(this.#raw.length);
     const start = Math.max(0, Math.ceil(y0 + Math.min(0, dy) - radius));
     const end = Math.min(this.height - 1, Math.floor(y0 + Math.max(0, dy) + radius));
     for (let y = start; y <= end; y++) {
@@ -416,21 +503,21 @@ export class Raster {
         covered[p] = coverage;
         const i = p * 4;
         if (erase) {
-          this.bytes.fill(0, i, i + 4);
+          this.#raw.fill(0, i, i + 4);
           this.updateComposite(i);
           continue;
         }
-        const base = brush && this.brushBase ? this.brushBase : this.bytes;
+        const base = brush && this.brushBase ? this.brushBase : this.#raw;
         if (brush && !prior) {
-          for (let c = 0; c < 4; c++) base[i + c] = this.bytes[i + c] ?? 0;
+          for (let c = 0; c < 4; c++) base[i + c] = this.#raw[i + c] ?? 0;
         }
         const alpha = (ink[3] / 255) * (coverage / 255);
         if (alpha * 255 <= 0.5) continue;
         const under = ((base[i + 3] ?? 0) / 255) * (1 - alpha);
         const out = alpha + under;
         for (const c of [0, 1, 2] as const)
-          this.bytes[i + c] = (ink[c] * alpha + (base[i + c] ?? 0) * under) / out;
-        this.bytes[i + 3] = 255 * out;
+          this.#raw[i + c] = (ink[c] * alpha + (base[i + c] ?? 0) * under) / out;
+        this.#raw[i + 3] = 255 * out;
         this.updateComposite(i);
       }
     }

@@ -202,7 +202,7 @@ För att upprepa Edge-jämförelsen, sätt miljövariabeln `D05_BLEND_AB=1` inf�
 | 2 | A direkt | 37,0–58,2 | 23,6–26,1 | 32,1–34,8 | 38,3–40,5 |
 | 2 | B uppslag | 29,0–53,3 | 12,3–16,8 | 14,1–34,6 | 15,9–51,5 |
 
-Mätningen kontrollerar att varje serie anropar `prepare` exakt en gång och använder rätt väg i alla 105 bilder, även vid intensitet 0 som ger en identitetstabell för färgkanalerna. A tvingar fram direkt beräkning. B kräver att blandningstabellen används och att förberedelsen har uppmätts. Vid avbrott, målbyte eller ny revision måste nästa förhandsvisning kontrollera alfakanalen på nytt. Ett pixelprov jämför med separat återspelning när alfa växlar mellan 128 och 64, även efter omordning, ångra och gör om.
+Mätningen kontrollerar att varje serie anropar `Raster.prepareUniformBlend` (tidigare `prepare`) exakt en gång och använder rätt väg i alla 105 bilder, även vid intensitet 0 som ger en identitetstabell för färgkanalerna. A tvingar fram direkt beräkning. B kräver att blandningstabellen används. Förberedelsen kan ta mindre tid än mätupplösningen. Vid avbrott, målbyte eller ny revision måste nästa förhandsvisning kontrollera alfakanalen på nytt. Ett pixelprov jämför med separat återspelning när alfa växlar mellan 128 och 64, även efter omordning, ångra och gör om.
 
 Separat fyllning av tabellen vid 100 alfavärden tog p50 0,2 ms, p95 0,3–0,5 ms och maximalt 1,4 ms. Kontroll av hela alfakanalen inklusive första tabellen tog 4,9–5,3 ms. Förnyad kontroll när samma tabell kunde användas tog 1,3–1,7 ms. Första anropet omfattar även sammansättning av underlaget.
 
@@ -300,7 +300,7 @@ Första försöket med enbart intervall gav 313,1/352,8 ms totalt för 19 fyllda
 
 #### Blandningstabellen vid ordinarie helrendering
 
-När ett opakt underlag har förberetts kan sista synliga lagret använda dokumentets befintliga blandningstabell på 64 KiB. En fyllning som ersatt varje pixel bevisar att alfan är enhetlig. Kopiering tar med beviset. Rensning, delfyllning, drag och sammanslagning gör det ogiltigt. Motorn bygger om tabellen när pixelalfa eller lageropacitet ändrats. Vid okänd alfa eller helt opak källa används samma aritmetik per pixel som i förhandsvisningen med lageropaciteten inräknad. Om underlaget inte kan förberedas används ordinarie omkomposition. Ingen extra bildbuffert eller alfaskanning behövs vid helrendering. Förhandsvisningen behåller sin egen kontroll av alfa.
+När ett opakt underlag har förberetts kan sista synliga lagret använda dokumentets befintliga blandningstabell på 64 KiB. En fyllning som ersatt varje pixel bevisar att alfan är enhetlig. Kopiering tar med beviset. Rensning, delfyllning, drag och sammanslagning gör det ogiltigt. Motorn bygger om tabellen när pixelalfa eller lageropacitet ändrats. Vid okänd alfa eller helt opak källa används samma aritmetik per pixel som i förhandsvisningen med lageropaciteten inräknad. Om underlaget inte kan förberedas används ordinarie omkomposition. Ingen extra bildbuffert behövs. Ett privat, helfyllt lager kan användas utan alfaskanning. Om en helfylld buffert har exponerats granskas alfan innan tabellen får användas.
 
 Ett första försök med skanning före tabellval kunde kosta 4,9 ms extra vid en sen avvikelse och förkastades. För slutversionen, sätt `D05_PROFILE=top` före `pnpm --filter @jackbox/drawing-engine run test:browser`. A är den tidigare kompositionen med `recompose` och B använder `composeTop` på samma raster och Canvas. Båda inkluderar underlag, topplager och publicering. B inkluderar eventuell tabellförberedelse. Första A körs alltid före första B med ny tabellcache. Efter ytterligare fyra uppvärmningar per väg mäts 20 par med växlande körordning. Inmatning, dokumentlogik, kontrollavläsning och asynkront GPU-arbete ingår inte.
 
@@ -357,3 +357,53 @@ Edge 159.0.4402.55, 1920×1080, tider i ms. Första A kördes före första B, d
 | 20 ordinarie helrendering | 94,0/96,5 | 93,8/96,4 | 93,7/94,4 | 96,5/94,9 |
 
 I första försöket, innan stöd för filtrerad täckning under ytterligare lager, var B:s p95 för utspridda märken 11,2 ms, opak täckning 1,3 ms och täta halvtransparenta lager 258,5 ms. Tiderna varierar. I slutprovet ökade medianen i den halvtransparenta kontrollen med 1,6 ms medan p95 sjönk 5,3 ms. Det fallet använde full omkomposition alla 25 gånger. **D05 är fortsatt öppet** eftersom halvtransparenta lager och ordinarie helrendering överskrider 16,7 ms. Fysisk mobil har inte mätts här.
+
+#### Enfärgade, halvtransparenta lager och ordinarie helrendering
+
+Ett mellanlager med exakt opakt underlag och enfärgat mål samt enfärgade överlager kan beräknas för alla 256 möjliga underlagsvärden per färgkanal. `solidMap` tar 768 byte per sådan bild. Varje tabellvärde beräknas nerifrån och upp med samma operationer och filterordning som `recompose`. Först den sista tilldelningen till `Uint8ClampedArray` avrundar. Tabellen återanvänds aldrig mellan bilder. Vid ordinarie helrendering kan motorn kopiera det översta underlagret om det är en ofiltrerad opak helfyllning med lageropacitet 1.
+
+Endast en fyllning som ersatt alla pixlar kan bevisa enhetlig färg. Lagerbyte, filter eller ändrad opacitet kräver inga gamla tabellvärden. Penndrag, delfyllning, sammanslagning och rensning tar bort fyllningsbeviset. Den interna råbufferten är privat. Om någon läser `bytes` eller använder lagret som utdata med delad buffert krävs därefter kontroll av alla RGBA-ord innan motorn får anta enhetlig färg. Det gäller även efter ny fyllning och vid kopiering från en exponerad källa. En sparad referens kan ändra bufferten i efterhand. Inga extra fullbildsbuffertar behövs.
+
+##### Tidsfördelning
+
+Sätt `D05_PROFILE=solid` före `pnpm --filter @jackbox/drawing-engine run test:browser`. Edge 159.0.4402.55 körde 1920×1080 med 20 lager. Först kördes oförändrad motorkod från `2a85648` med det lokalt tillagda provet. Därefter kördes samma scener med ändrad kod och räknare för den nya tabellvägen. Mellanlagret har alfa 128, tio underlager med ett märke var och nio helfyllda överlager med alfa 128. Det redigerade fallet har ett extra penndrag i första överlagret. Ordinarie helrendering har 19 opaka helfyllningar och ett topplager med alfa 128 och lageropacitet 0,5. I den redigerade kontrollen har alla 19 underlager fått var sitt penndrag.
+
+Median per del i ms efter fem uppvärmningar och 20 mätningar. Genomgång omfattar underlagsbygge och eventuell RGBA-kontroll. Förhandsvisningen återanvänder underlaget efter första bilden. Tabelltid inkluderar filtertabell och eventuell blandningstabell. Publicering omfattar synkron tid genom `putImageData`. Noll kan bero på mätupplösningen. Separata medianer kan inte summeras.
+
+| Fall | Version | Genomgång | Tabell | Blandning | Publicering | Första totalt | Varm p50/p95 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mellanlager | Före | 0,0 | 0,0 | 331,7 | 0,6 | 375,9 | 332,5/428,0 |
+| Mellanlager | Efter | 0,0 | 0,1 | 8,2 | 0,7 | 9,3 | 9,0/9,3 |
+| Redigerat mellanlagerprov | Före | 0,0 | 0,0 | 259,7 | 0,6 | 307,5 | 260,3/262,3 |
+| Redigerat mellanlagerprov | Efter | 0,0 | 0,0 | 272,2 | 0,6 | 280,0 | 272,9/274,9 |
+| Helrendering | Före | 91,3 | 0,0 | 9,8 | 0,8 | 103,0 | 101,9/104,2 |
+| Helrendering | Efter | 0,5 | 0,0 | 9,9 | 0,7 | 14,7 | 11,2/11,2 |
+| Redigerad helrendering | Före | 91,2 | 0,0 | 9,9 | 0,8 | 102,2 | 101,9/103,6 |
+| Redigerad helrendering | Efter | 91,2 | 0,0 | 9,9 | 0,8 | 96,2 | 101,9/105,3 |
+
+I ett mellanprov som verifierade varje RGBA-ord även på helt interna buffertar tog förhandsvisningen 23,1/46,4 ms p50/p95. Själva kontrollen tog 13,3/36,8 ms. De separata körningarna ovan varierade även i reservfallen och räcker inte för att avgöra små prestandaskillnader.
+
+##### Parvis kontroll
+
+Med `D05_PROFILE=middle` på slutversionen körs första A före första B, därefter ytterligare fyra uppvärmningspar och 20 uppmätta par med växlande ordning. A använder full omkomposition för mellanlager. I kontrollen av ordinarie helrendering använder A nu `cacheOpaqueBase(lower, false)` för att tvinga genomgång av alla 19 underlagren medan B använder den ordinarie anropsvägen. Detta ersätter det tidigare provets två identiska beräkningsvägar för den raden. Kontrollavläsning av tre bildrader ingår inte i tiderna.
+
+| Fall | Första A/B | Varm A p50/p95 | Varm B p50/p95 | Max A/B |
+| --- | ---: | ---: | ---: | ---: |
+| 20 täta halvtransparenta | 260,6/14,4 | 261,2/263,8 | 9,0/9,2 | 264,4/10,8 |
+| Samma efter ett penndrag | 260,3/263,0 | 261,2/263,4 | 261,1/263,4 | 267,3/291,3 |
+| 20 ordinarie helrendering | 102,1/11,3 | 101,9/104,0 | 11,1/11,2 | 104,7/11,3 |
+
+Räknare bekräftade 25 tabellkörningar för de enfärgade lagren och 25 fulla omkompositioner för det redigerade fallet. Varm p95 för det redigerade fallet var lika i den parvisa mätningen medan maxtiden steg 24,0 ms. **D05 är fortsatt öppet.** Resultaten gäller de valda fyllningarna i Edge på dator. Ett enda penndrag kan återföra täta lager till reservvägen och fysisk mobil är inte verifierad.
+
+##### Växla mellan topplager och mellanlager genom dokumentmotorn
+
+`Raster.prepareUniformBlend` kontrollerar själv enhetlig alfa. För en privat helfyllning räcker fyllningsbeviset. När beviset saknas eller bufferten har exponerats kontrolleras alfavärdena innan en tabell kan användas. Blandad alfa går till den aritmetiska reservvägen. `cache.forAlpha` får endast två tal, alfavärdet och lageropaciteten. Verklig exponering via `bytes` eller delad renderingsbuffert kräver fortfarande kontroll av samtliga RGBA-ord, även efter ny fyllning.
+
+Sätt `D05_PROFILE=product` före `pnpm --filter @jackbox/drawing-engine run test:browser`. Edge 159.0.4402.55 körde två dokument på 1920×1080 med 20 lager genom `createPenDocument`. A skapade tio pennmärken och tio helfyllningar och tvingade den tidigare läsningen via `bytes`. B spelade upp de 20 operationerna och använde intern läsning. Båda visade en fyllning i taget som översta synliga lager, förhandsvisade invertering, renderade till Canvas och avbröt. Därefter visades alla lager och intensiteten varierades för det elfte lagret. Mätningen omfattar `previewFilter` och `render` men utesluter dokumentbygge, återspelning, de tio inledande toppförhandsvisningarna och kontrollavläsning. A kördes före B. Första bilden ingår i fem uppvärmningar före 50 mätningar. Alla tider i ms.
+
+| Läsning | Fulla RGBA-kontroller under 55 bilder | Första | Varm p50/p95 | Max |
+| --- | ---: | ---: | ---: | ---: |
+| Via `bytes` | 550 | 27,8 | 20,8/29,3 | 31,3 |
+| Intern | 0 | 8,6 | 9,0/11,2 | 11,3 |
+
+Räknare verifierade tio förberedelser för topplager i båda fallen. Hela mittraden i Canvas var identisk vid sista intensiteten. Tabellen ovan avser den första versionen med intern läsning (`a64b8d3`). Vid en upprepning där enbart tal skickades till cachen gav A p50/p95 21,9/28,6 ms och B 8,9/9,5 ms. B:s första bild tog 8,6 ms och högsta varma tiden blev 11,0 ms. Antalet fulla kontroller var återigen 550 respektive 0. Provet gäller en körning på dator och isolerar ett flöde med enfärgade fyllningar. **D05 är fortsatt öppet** för långsammare reservfall och mobil verifiering.

@@ -245,6 +245,10 @@ try {
     assert.ok(resize.render.n >= 30);
     console.log(count, "resize", resize);
   }
+  if (process.env.D05_PROFILE === "product")
+    console.log("profile", browser.version(), JSON.stringify(await page.evaluate(() => window.probe.profileProduct())));
+  if (process.env.D05_PROFILE === "solid")
+    console.log("profile", browser.version(), JSON.stringify(await page.evaluate(() => window.probe.profileSolid())));
   if (process.env.D05_PROFILE === "middle")
     console.log("profile", browser.version(), JSON.stringify(await page.evaluate(() => window.probe.profileFullRender(false, true))));
   if (process.env.D05_PROFILE === "top")
