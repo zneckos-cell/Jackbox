@@ -276,3 +276,24 @@ Före avser motorkoden i `302bb4d` med samma mätprov som efter i `10a033d`. Bas
 | 20 | Efter | 116,0–122,2 | 15,2–15,7 | 13,6–14,8 | 15,4–21,9 | 1,8–2,1 |
 
 **Ordinarie helrendering ligger fortfarande över 16,7 ms.** Med 20 lager tog den 116,0–122,2 ms efter ändringen. Den första förhandsvisningen därefter tog 15,2–15,7 ms. De korta dragen låg inom tidsbudgeten både före och efter. Enstaka serier av varma förhandsvisningar överskred p95-målet. En körning per version på dator räcker inte för att verifiera stabil prestanda eller mobil. **D05 är fortsatt öppet.**
+
+#### Kostnad för ordinarie helrendering med 20 lager
+
+Sätt `D05_PROFILE=1` före `pnpm --filter @jackbox/drawing-engine run test:browser`. Provet kör `cacheOpaqueBase`, `recompose` och `render` var för sig på 1920×1080 med vit bakgrund och ett heltäckande topplager med alfa 128 och lageropacitet 0,5. De 19 undre lagren är antingen tomma, märkta med en opak pixel per använt lager eller helt fyllda med opak färg. Inget underlager har filter. Publicering omfattar synkron tid genom `putImageData`. GPU-arbete efter anropet, inmatning, dokumentlogik, skapande av lager och kontrollavläsning ingår inte. Edge 159.0.4402.55 körde baslinjen `fe0e79e` först, sedan ändringen med samma prov. Varje fall har tre uppvärmningar och 20 mätningar. Alla tider är p50/p95 i ms. Separata percentiler kan inte summeras.
+
+Baslinjen kördes med oförändrad motorkod från `fe0e79e` och enbart de nya mätändringarna i `tests/browser.ts` och `tests/fixture.ts` lokalt tillagda. Samma prov kördes sedan oförändrat med den optimerade motorn och ingår i `4cf0a07`.
+
+| Underlager | Version | Underlag | Topplager | Publicering | Totalt |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 19 tomma | Före | 0,4/0,5 | 43,8/48,7 | 0,9/1,1 | 44,7/49,9 |
+| 1 märkt | Före | 3,4/4,2 | 44,4/49,3 | 0,7/1,2 | 48,6/53,2 |
+| 19 märkta | Före | 61,8/67,5 | 43,2/51,6 | 1,1/1,4 | 107,8/114,7 |
+| 19 fyllda | Före | 180,7/245,5 | 43,5/62,0 | 0,9/1,2 | 225,4/286,8 |
+| 19 tomma | Efter | 0,3/0,4 | 45,0/52,7 | 0,9/1,4 | 46,3/54,0 |
+| 1 märkt | Efter | 0,3/0,5 | 44,9/47,6 | 0,7/0,9 | 45,9/48,8 |
+| 19 märkta | Efter | 0,3/0,5 | 44,4/47,0 | 1,0/1,3 | 45,8/48,3 |
+| 19 fyllda | Efter | 100,2/105,5 | 44,8/49,4 | 1,0/1,4 | 146,2/152,2 |
+
+Två tal per raster håller reda på första och sista skrivna positionen sedan rensning. Ett känt intervall på högst halva bufferten begränsar sökningen. Utspridda märken kan fortfarande kräva full genomgång. Radering krymper aldrig intervallet. Kopiering tar med gränserna och sammanslagning antar hela bildytan. Vid opak källa utan filter kopieras alla fyra kanaler som ett ord genom vyer på befintliga buffertar. Filtrerade färger slås fortfarande upp kanalvis. Delvis transparenta pixlar i underlaget kräver den vanliga kompositionen.
+
+Första försöket med enbart intervall gav 313,1/352,8 ms totalt för 19 fyllda lager och förkastades. Slutversionen minskade tiden i både det glesa och det fyllda fallet. Kontrollen med tomma lager varierade uppåt. En serie per version utan växlande körordning räcker inte för stabila slutsatser om små skillnader. Filtrerade underlager, reservvägens prestanda och mobila enheter mättes inte här. **D05 är fortsatt öppet.** Nästa mätbara steg är att pröva samma blandningstabell som i förhandsvisningen vid ordinarie helrendering av ett topplager med jämn alfa och mäta även kostnaden att bygga tabellen.
