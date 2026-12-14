@@ -495,13 +495,14 @@ export class Raster {
     // Only strokes over a private full fill establish an editable baseline.
     // Flood fill reports each changed byte offset, including tolerance matches.
     const edits = this.#untrusted ? undefined : this.#edits;
+    const uniform = !this.#untrusted && this.filledAlpha !== undefined;
     const changed = floodFill(this.#raw, this.width, this.height, payload, (offset) => {
       this.updateComposite(offset);
       const pixel = offset / 4;
       const x = pixel % this.width, y = Math.floor(pixel / this.width);
       this.markDirty({ left: x, top: y, right: x, bottom: y });
       if (edits) includeSpan(edits, y * 2, x, x + 1);
-    });
+    }, uniform);
     const alpha = Number.parseInt(payload.color.slice(7, 9), 16);
     if (changed) {
       const complete = changed === this.width * this.height;

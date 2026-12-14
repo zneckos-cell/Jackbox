@@ -465,3 +465,9 @@ En delfyllning på ett privat, tidigare helfyllt lager med befintliga radinterva
 | En pixel bred, 2 049 rader | 242,8/229,8 | 246,2/234,7 |
 
 Ytprovet använder två lodräta streck på 1 920 × 1 080. Radprovet använder 960 × 2 160. Båda gränserna är oförändrade. Nästa mätning bör skilja många korta intervall från stora ytor. Redan vid exakt 1/8 bildyta överskrids 16,7 ms. **D05 är fortsatt öppet** för stora redigeringar, mobil och stabilitet över flera körningar.
+
+#### Direkt omfyllning utan tidigare drag
+
+På en privat, oförändrad helfyllning är alla pixlar sammanhängande och har samma RGBA som startpunkten. Oberoende av tolerans kan nästa fyllning därför bara ändra alla pixlar eller ingen. Inga radintervall behövs. Vid samma färg avslutas fyllningen efter validering och färgjämförelse, före allokering av besöks- och körbuffertar. På en exponerad buffert kan andra pixlar fortfarande matcha toleransen och byta färg även om startpixeln är oförändrad.
+
+Direktprovet i `D05_PROFILE=fill` körde först `be5edab` med nytt prov och sedan snabbreturen i Edge 159.0.4402.55, en serie vardera. Vid 1 920 × 1 080 växlade provet mellan två helfyllningsfärger med tolerans 0 och upprepade varje färg med tolerans 0,1 utan mellanliggande drag. Efter fem uppvärmningar gav 20 mätningar p95 på 35,5/0,1 ms för oförändrad färg och 64,8/67,1 ms för full färgändring. Efterföljande preview gav 9,5/9,3 ms utan radkorrigering eller full omkomposition. Den sista bilden var byteidentisk med referensen. Full färgändring är fortfarande dyr.

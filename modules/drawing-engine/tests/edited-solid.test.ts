@@ -24,6 +24,25 @@ function bytes(raster: Pick<Raster, "render">) {
   return pixels;
 }
 
+test("D05 direct solid refills preserve the proof until a writable view escapes", () => {
+  const raster = layer();
+  fill(raster, "#12345680");
+  raster.consumeDirtyBounds();
+  const same = { at, layerId, color: "#12345680", tolerance: 0.1 };
+  raster.fill(same);
+  assert.equal(raster.consumeDirtyBounds(), undefined);
+  assert.ok(raster.isSolidFill());
+  raster.fill({ ...same, color: "#13345680" });
+  assert.ok(raster.isSolidFill());
+  assert.deepEqual(raster.consumeDirtyBounds(), { left: 0, top: 0, right: width - 1, bottom: height - 1 });
+  const escaped = raster.bytes;
+  escaped[4] = 0x14;
+  assert.ok(!raster.isSolidFill());
+  raster.fill({ ...same, color: "#13345680" });
+  assert.equal(escaped[4], 0x13);
+  assert.deepEqual(raster.consumeDirtyBounds(), { left: 1, top: 0, right: 1, bottom: 0 });
+});
+
 test("D05 local corrections cover every modified pixel across layers and abandon invalid regions", (t) => {
   const base = layer(),
     target = layer(),
@@ -162,6 +181,16 @@ test("D05 corrected document matches full replay after edits, opacity, undo, red
     }
     return preview;
   };
+  const beforeRefill = compare();
+  apply("fill", { layerId: top, at, color: "#139bef7f", tolerance: 0.1 });
+  assert.deepEqual(compare(), beforeRefill);
+  apply("fill", { layerId: top, at, color: "#1432efa0", tolerance: 0.1 });
+  const refilled = compare();
+  assert.notDeepEqual(refilled, beforeRefill);
+  assert.ok(engine.undo().ok);
+  assert.deepEqual(compare(), beforeRefill);
+  assert.ok(engine.redo().ok);
+  assert.deepEqual(compare(), refilled);
   const divider = { ...at, y: 2 / (height - 1) };
   apply("shape", {
     layerId: top,

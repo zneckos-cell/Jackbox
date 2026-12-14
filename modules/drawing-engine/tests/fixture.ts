@@ -108,7 +108,7 @@ function measurePreview(engine: typeof pen, target: LayerId, ctx: CanvasRenderin
   }
 }
 export const probe = {
-  profileFill(scene: "fill" | "area" | "overArea" | "rows" | "overRows") {
+  profileFill(scene: "direct" | "fill" | "area" | "overArea" | "rows" | "overRows") {
     const tall = scene === "rows" || scene === "overRows";
     const surface = document.createElement("canvas");
     surface.width = tall ? 960 : 1920;
@@ -128,7 +128,22 @@ export const probe = {
       top.draw({ tool: "pen", color: "#fc1e4aff", sizePx: 1 }, point(x, y), point(endX, endY), new Uint8Array(width * height));
     };
     const costs: number[] = [];
-    if (scene === "fill") {
+    const noops: number[] = [];
+    if (scene === "direct") {
+      for (let i = 0; i < 25; i++) {
+        const color = i % 2 ? "#99887740" : "#182838ac";
+        const start = performance.now();
+        fill(top, color);
+        const middle = performance.now();
+        top.fill({ at, color, tolerance: 0.1, layerId });
+        const end = performance.now();
+        if (!top.isSolidFill()) throw Error("directFill");
+        if (i >= 5) {
+          costs.push(middle - start);
+          noops.push(end - middle);
+        }
+      }
+    } else if (scene === "fill") {
       line(0, 20, width - 1, 20);
       for (let i = 0; i < 25; i++) {
         const start = performance.now();
@@ -171,8 +186,8 @@ export const probe = {
     output.render(ctx);
     if (!ctx.getImageData(0, 0, width, height).data.every((c, i) => preview[i] === c)) throw Error("fillPixels");
     const expected = scene === "fill" ? 21 * width : scene === "area" ? width * height / 8 : scene === "rows" ? 2048 : 0;
-    if (full !== (expected ? 0 : 25) || corrected !== 25 * expected) throw Error("fillPath");
-    return { full, corrected, fill: costs.length ? stats(costs) : undefined, total: stats(times) };
+    if (full !== (expected || scene === "direct" ? 0 : 25) || corrected !== 25 * expected) throw Error("fillPath");
+    return { full, corrected, fill: costs.length ? stats(costs) : undefined, noop: noops.length ? stats(noops) : undefined, total: stats(times) };
   },
   profileProduct(edited: boolean | "diagonal" | "apart" = false) {
     const surface = document.createElement("canvas");
