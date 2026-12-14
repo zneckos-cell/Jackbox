@@ -169,10 +169,20 @@ export class Raster {
   render(target: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
     let image = this.renderImages.get(target);
     if (!image) {
-      image = target.createImageData(this.width, this.height);
+      // Use native RGBA8 storage only when ImageData preserves the exact view.
+      // Test doubles and older runtimes can still supply an independent buffer.
+      if (typeof ImageData !== "undefined") {
+        try {
+          const shared = new ImageData(this.composite, this.width, this.height);
+          if (shared.data === this.composite) image = shared;
+        } catch {
+          // Some implementations only accept a width and height.
+        }
+      }
+      image ??= target.createImageData(this.width, this.height);
       this.renderImages.set(target, image);
     }
-    image.data.set(this.composite);
+    if (image.data !== this.composite) image.data.set(this.composite);
     target.putImageData(image, 0, 0);
   }
 

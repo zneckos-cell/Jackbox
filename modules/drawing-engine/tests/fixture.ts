@@ -1,6 +1,8 @@
 import { createPenDocument, bindPenCanvas } from "../src/index.ts";
 import { DrawingDocument, DrawingOperation, LayerId, OperationId, type DrawingOperation as DrawingOperationType } from "@jackbox/types/drawing";
 
+import { Raster } from "../src/raster.ts";
+
 const documentMeta = DrawingDocument.parse({
   drawingId: crypto.randomUUID(),
   formatVersion: 1,
@@ -66,7 +68,89 @@ const stats = (times: number[]) => {
     p95: sorted[Math.ceil(sorted.length * 0.95) - 1],
   };
 };
+// The probe runs synchronously. Restore both methods before returning to the page.
+function measurePreview(engine: typeof pen, target: LayerId, ctx: CanvasRenderingContext2D, samples: number) {
+  const render = Raster.prototype.render;
+  const put = ctx.putImageData;
+  const setup: number[] = [], composition: number[] = [], image: number[] = [], upload: number[] = [], total: number[] = [];
+  let renderStart = 0, putStart = 0, putEnd = 0, first = 0;
+  try {
+    Raster.prototype.render = function (output) {
+      renderStart = performance.now();
+      render.call(this, output);
+    };
+    ctx.putImageData = (...args: unknown[]) => {
+      putStart = performance.now();
+      Reflect.apply(put, ctx, args);
+      putEnd = performance.now();
+    };
+    const warmup = samples === 200 ? 20 : 5;
+    for (let i = 0; i < samples + warmup; i++) {
+      const start = performance.now();
+      if (!engine.previewFilter({target,preset:"invert",intensity:i/(samples+warmup-1)}).ok) throw Error("filter");
+      const prepared = performance.now();
+      engine.render(ctx);
+      const elapsed = performance.now() - start;
+      if (i===0) first = elapsed;
+      if (i<warmup) continue;
+      setup.push(prepared-start);
+      composition.push(renderStart-prepared);
+      image.push(putStart-renderStart);
+      upload.push(putEnd-putStart);
+      total.push(elapsed);
+    }
+    return {first,setup:stats(setup),lutAndCompose:stats(composition),imageCacheAndCopy:stats(image),putImageData:stats(upload),total:stats(total)};
+  } finally {
+    Raster.prototype.render = render;
+    delete (ctx as Partial<CanvasRenderingContext2D>).putImageData;
+  }
+}
 export const probe = {
+  checkRenderBuffers() {
+    const Native = globalThis.ImageData;
+    const run = (mode: "native" | "copy" | "throw") => {
+      const raster = new Raster(2, 1, "#00000000");
+      let allocations = 0;
+      const makeContext = () => {
+        const surface = document.createElement("canvas");
+        surface.width = 2;
+        surface.height = 1;
+        const ctx = surface.getContext("2d");
+        if (!ctx) throw Error("canvas");
+        const create = ctx.createImageData.bind(ctx);
+        ctx.createImageData = (...args: unknown[]) => {
+          allocations++;
+          return Reflect.apply(create,ctx,args);
+        };
+        return ctx;
+      };
+      const a = makeContext(), b = makeContext();
+      const bytes = (ctx: CanvasRenderingContext2D) => Array.from(ctx.getImageData(0,0,2,1).data);
+      if (mode !== "native") globalThis.ImageData = new Proxy(Native, {
+        construct(_,args) {
+          if (mode === "throw") throw new TypeError("no wrapped data");
+          return new Native(new Uint8ClampedArray(args[0]),2,1);
+        }
+      });
+      try {
+        raster.bytes.set([18,52,86,255,255,0,0,128]);
+        raster.render(a);
+        raster.render(b);
+        const first = bytes(a);
+        raster.clear();
+        raster.render(a);
+        const cleared = bytes(a);
+        const previous = bytes(b);
+        raster.bytes.set([1,2,3,255,4,5,6,255]);
+        raster.render(b);
+        raster.render(a);
+        return {allocations,first,cleared,previous,lastA:bytes(a),lastB:bytes(b)};
+      } finally {
+        globalThis.ImageData = Native;
+      }
+    };
+    return [run("native"),run("copy"),run("throw")];
+  },
   info() {
     const ctx = canvas?.getContext("2d");
     if (!ctx) throw Error("missingContext");
@@ -175,8 +259,8 @@ export const probe = {
       engine.render(context);
       if (index >= warmupSamples) activeStrokeTimes.push(performance.now() - start);
     }
-    const previewTimes: number[] = [];
-    let firstPreviewMs: number | undefined;
+    let opaque: ReturnType<typeof measurePreview> | undefined;
+    let mixed: ReturnType<typeof measurePreview> | undefined;
     if (measureFilter) {
       // Cover the target layer and exercise the full image, including lookup and composition.
       const at = { x: 0, y: 0, pressure: 1 };
@@ -187,14 +271,7 @@ export const probe = {
       });
       if (!engine.applyOperation(fill).ok) throw Error("fill");
       const rgb = () => context.getImageData(0, 0, 1, 1).data.join(",");
-      for (let i = 0; i < 25; i++) {
-        const start = performance.now();
-        if (!engine.previewFilter({target:lastLayer,preset:"invert",intensity:i/24}).ok) throw Error("filter");
-        engine.render(context);
-        const elapsed = performance.now() - start;
-        if (i === 0) firstPreviewMs = elapsed;
-        if (i >= 5) previewTimes.push(elapsed);
-      }
+      opaque = measurePreview(engine,lastLayer,context,200);
       if (rgb() !== "237,203,169,255") throw Error("previewPixel");
       engine.cancelFilterPreview();
       engine.render(context);
@@ -202,8 +279,16 @@ export const probe = {
       if (!engine.previewFilter({target:lastLayer,preset:"invert",intensity:1}).ok || !engine.commitFilter().ok) throw Error("commit");
       engine.render(context);
       if (rgb() !== "237,203,169,255") throw Error("committedPixel");
+      if (count === 5) {
+        if (!engine.undo().ok || !engine.clear().ok) throw Error("reset");
+        const translucent = DrawingOperation.parse({...fill, opId:crypto.randomUUID(),baseRevision:engine.getDocumentMeta().revision,
+          payload:{...fill.payload,color:"#12345680"}});
+        if (!engine.applyOperation(translucent).ok) throw Error("mixedFill");
+        mixed = measurePreview(engine,lastLayer,context,20);
+        if(rgb() !== "246,229,212,255") throw Error("mixedPixel");
+      }
     }
-    return { firstPreviewMs, preview: stats(previewTimes), idle: stats(times), activeStrokeAndRender: stats(activeStrokeTimes), sampleCount: activeStrokeTimes.length, warmupSamples };
+    return { opaque, mixed, idle: stats(times), activeStrokeAndRender: stats(activeStrokeTimes), sampleCount: activeStrokeTimes.length, warmupSamples };
   },
   start() {
     inputs.length = renders.length = frames.length = 0;

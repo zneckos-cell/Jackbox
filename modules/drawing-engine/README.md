@@ -85,3 +85,22 @@ Samma Edge-prov, dator och bildstorlek som ovan. Första anropet mäts separat v
 | 20 | 318,6 | 12,9 | 9,8 | 13,0 |
 
 Detta fall klarade 16,7 ms i mätningen. Lägre lager, delvis transparenta pixlar, ändrad lageropacitet och uppdatering efter bekräftelse eller avbrott kan fortfarande kräva full omkomposition. Tidsbudgeten för dessa fall är inte verifierad. D05 är fortsatt öppet.
+
+#### Delmätning av ImageData och rendering
+
+`Raster.render` återanvänder ett `ImageData` per Canvas-kontext. Om konstruktorn behåller exakt samma `Uint8ClampedArray` som kompositen utgår kopieringen av 7,91 MiB per anrop vid 1920×1080. Saknad konstruktor, undantag eller annan array ger en separat bildbuffert med `data.set`. Edge-provet jämför återgivna RGBA-byte efter upprepade renderingar, rensning och växling mellan två kontexter. Det provar även konstruktorer som kastar fel eller gör en kopia.
+
+En körning före och en efter i Edge 159.0.4402.55 på samma dator som ovan. Första serien per lagerantal varierar intensiteten från 0 till 1 på översta lagret i 1920×1080. Ogenomskinlig fyllning använder 20 uppvärmningar och 200 mätningar. För fem lager mäts även fyllning med alfa 128 efter fem uppvärmningar och 20 mätningar. Övriga lager innehåller glesa pennmärken. Siffrorna avser synkront arbete per anrop i ms, utan skärmpresentation eller pixelavläsning. Första anropet särredovisas.
+
+| Fall | Variant | Första | Validering p95 | Uppslag och komposition p95 | ImageData och kopiering p95 | putImageData p95 | Total p50 | Total p95 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 lager | Före | 11,1 | 0,3 | 14,6 | 1,2 | 1,4 | 11,7 | 16,5 |
+| 1 lager | Delad | 18,0 | 0,2 | 13,3 | 0,0 | 1,2 | 8,7 | 14,4 |
+| 5 lager | Före | 11,7 | 0,2 | 17,0 | 1,3 | 1,5 | 11,9 | 19,1 |
+| 5 lager | Delad | 11,4 | 0,2 | 15,8 | 0,1 | 1,4 | 11,9 | 16,9 |
+| 20 lager | Före | 30,8 | 0,2 | 21,0 | 1,2 | 1,4 | 15,7 | 22,9 |
+| 20 lager | Delad | 12,8 | 0,2 | 19,0 | 0,0 | 1,5 | 14,8 | 20,5 |
+| 5 lager, alfa 128 | Före | 149,8 | 0,2 | 219,0 | 1,2 | 2,4 | 155,4 | 220,8 |
+| 5 lager, alfa 128 | Delad | 97,4 | 0,2 | 96,7 | 0,0 | 0,9 | 80,3 | 97,6 |
+
+Delstegens percentiler beräknas separat. 0,0 ligger under klockans upplösning. Delad buffert tar bort den explicita kopieringen i Edge. Variationen i den oförändrade kompositionen är betydligt större än kopieringstiden och kan inte tillskrivas ändringen. Komposition vid halvtransparens är fortsatt den största flaskhalsen. D05 är öppet och stabila 16,7 ms har inte verifierats.
