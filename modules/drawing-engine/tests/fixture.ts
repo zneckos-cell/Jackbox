@@ -84,6 +84,12 @@ export const probe = {
   lose() {
     canvas?.releasePointerCapture(pointer);
   },
+  alphaAt(x: number, y: number) {
+    return display?.getImageData(x, y, 1, 1).data[3];
+  },
+  getViewport: adapter.getViewport,
+  setViewport: adapter.setViewport,
+  clientToDocument: adapter.clientToDocument,
   refresh: adapter.refresh,
   dispose: adapter.dispose,
   prepare(count: number) {

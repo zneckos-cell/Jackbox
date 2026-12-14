@@ -19,6 +19,8 @@ export function bindPenCanvas(canvas: HTMLCanvasElement, engine: Pen) {
 
   const oldTouch = canvas.style.touchAction;
   canvas.style.touchAction = "none";
+  type Viewport = Parameters<DrawingEngine["setViewport"]>[0];
+  let viewport: Viewport = { zoom: 1, x: 0, y: 0 };
   let active: number | undefined;
   let frame: number | undefined;
   let last = { x: 0, y: 0, pressure: 0 };
@@ -34,7 +36,8 @@ export function bindPenCanvas(canvas: HTMLCanvasElement, engine: Pen) {
     engine.render(documentContext);
     view.save();
     view.globalCompositeOperation = "copy";
-    view.drawImage(source, 0, 0, w, h);
+    const { x, y, zoom } = viewport;
+    view.drawImage(source, x * width, y * height, width / zoom, height / zoom, 0, 0, w, h);
     view.restore();
   };
   const refresh = () => {
@@ -52,6 +55,14 @@ export function bindPenCanvas(canvas: HTMLCanvasElement, engine: Pen) {
     refresh();
   };
   const clamp = (n: number) => Math.max(0, Math.min(1, n));
+  function mapPoint(clientX: number, clientY: number, captured: boolean) {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return null;
+    const u = (clientX - rect.left) / rect.width;
+    const v = (clientY - rect.top) / rect.height;
+    if (!captured && (u < 0 || u > 1 || v < 0 || v > 1)) return null;
+    return { x: viewport.x + clamp(u) / viewport.zoom, y: viewport.y + clamp(v) / viewport.zoom };
+  }
   function handle(event: PointerEvent) {
     const id = event.pointerId;
     const down = event.type === "pointerdown";
@@ -60,15 +71,14 @@ export function bindPenCanvas(canvas: HTMLCanvasElement, engine: Pen) {
       cancel();
       return;
     }
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) {
+    const point = mapPoint(event.clientX, event.clientY, !down);
+    if (!point) {
       cancel();
       return;
     }
     const kind = down ? "down" : event.type === "pointerup" ? "up" : "move";
     last = {
-      x: clamp((event.clientX - rect.left) / rect.width),
-      y: clamp((event.clientY - rect.top) / rect.height),
+      ...point,
       pressure: event.pressure,
     };
     if (!engine.input({ kind, pointerId: id, point: last, shiftKey: event.shiftKey }).ok) {
@@ -117,6 +127,20 @@ export function bindPenCanvas(canvas: HTMLCanvasElement, engine: Pen) {
   paint();
   return {
     refresh,
+    /** Normalized top-left document coordinates. A zoom of 1 fits the entire drawing. */
+    getViewport: () => ({ ...viewport }),
+    setViewport(next: Viewport) {
+      if (![next.zoom, next.x, next.y].every(Number.isFinite)) throw new RangeError("invalidViewport");
+      const zoom = Math.min(16, Math.max(1, next.zoom));
+      const limit = 1 - 1 / zoom;
+      const x = Math.min(limit, clamp(next.x));
+      const y = Math.min(limit, clamp(next.y));
+      if (viewport.zoom === zoom && viewport.x === x && viewport.y === y) return;
+      cancel();
+      viewport = { zoom, x, y };
+      refresh();
+    },
+    clientToDocument: (clientX: number, clientY: number) => mapPoint(clientX, clientY, false),
     dispose() {
       controller.abort();
       observer.disconnect();

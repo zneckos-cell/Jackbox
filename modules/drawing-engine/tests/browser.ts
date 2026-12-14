@@ -95,6 +95,35 @@ try {
   console.log("Pointer checks passed", browser.version());
   assert.deepEqual(errors, []);
   const touch = await page.context().newCDPSession(page);
+  // D02: move the existing tap at (0.25, 0.5) into the center of the cropped view.
+  await page.mouse.move(350, 60);
+  await page.mouse.down();
+  await page.evaluate(() => window.probe.setViewport({ zoom: 2, x: 0, y: 0.25 }));
+  await page.mouse.up();
+  await flush();
+  assert.equal((await info()).events.length, 2);
+  assert.equal((await info()).capture, false);
+  assert.ok(((await info()).alpha ?? 0) > 0);
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const { getViewport, clientToDocument } = window.probe;
+      getViewport().x = 0.5;
+      return [
+        getViewport(),
+        clientToDocument(260, 155),
+        clientToDocument(19, 155),
+        clientToDocument(NaN, 155),
+      ];
+    }),
+    [{ zoom: 2, x: 0, y: 0.25 }, { x: 0.25, y: 0.5 }, null, null],
+  );
+  await assert.rejects(
+    page.evaluate(() => window.probe.setViewport({ zoom: Infinity, x: 0, y: 0 })),
+    /invalidViewport/,
+  );
+  await page.evaluate(() => window.probe.setViewport({ zoom: 2, x: 0.5, y: 0.5 }));
+  await flush();
+  assert.equal((await info()).alpha, 0);
   for (const deviceScaleFactor of [1, 2]) {
     await touch.send("Emulation.setDeviceMetricsOverride", {
       width: 1100,
@@ -111,6 +140,36 @@ try {
     );
     assert.equal((await info()).meta.width, 1920);
   }
+  await page.touchscreen.tap(260, 155);
+  await flush();
+  const zoomTap = (await info()).events[2];
+  assert.ok(zoomTap?.kind === "stroke");
+  assert.equal(zoomTap.payload.points[0]?.x, 0.75);
+  assert.equal(zoomTap.payload.points[0]?.y, 0.75);
+  // 0.75 rounds to document pixel (1439,809), offset (479,269) from the crop origin.
+  assert.equal(await page.evaluate(() => window.probe.alphaAt(479, 269)), 255);
+  await page.locator("canvas").evaluate((canvas) => {
+    canvas.style.width = "960px";
+    canvas.style.height = "540px";
+  });
+  await flush();
+  assert.deepEqual(await page.evaluate(() => window.probe.clientToDocument(500, 290)), { x: 0.75, y: 0.75 });
+  assert.ok(((await page.evaluate(() => window.probe.alphaAt(958, 538))) ?? 0) > 0);
+  assert.deepEqual(
+    await page.evaluate(() => {
+      window.probe.setViewport({ zoom: 32, x: -1, y: 2 });
+      const max = window.probe.getViewport();
+      window.probe.setViewport({ zoom: 1, x: 1, y: 1 });
+      return [max, window.probe.getViewport()];
+    }),
+    [
+      { zoom: 16, x: 0, y: 15 / 16 },
+      { zoom: 1, x: 0, y: 0 },
+    ],
+  );
+  await flush();
+  assert.equal((await info()).meta.revision, 3);
+  console.log("Viewport checks passed");
   for (const count of [1, 5, 20]) {
     await page.evaluate((n) => {
       const surface = document.querySelector("canvas");
