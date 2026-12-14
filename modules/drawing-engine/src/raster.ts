@@ -253,9 +253,54 @@ export class Raster {
     return map;
   }
 
+  // Compare whole RGBA words without copying or exposing the private storage.
+  // Return representative byte offsets only after checking every interval.
+  private editColorOffsets() {
+    const rows = this.#edits;
+    if (!rows || this.#untrusted) return;
+    const words = new Uint32Array(this.#raw.buffer);
+    let first = -1, second = -1;
+    for (let y = 0; y < this.height; y++) {
+      const row = y * this.width;
+      const end = row + (rows[2 * y + 1] ?? 0);
+      for (let p = row + (rows[2 * y] ?? 0); p < end; p++) {
+        if (first < 0) first = p;
+        else if (words[p] !== words[first]) {
+          if (second < 0) second = p;
+          else if (words[p] !== words[second]) return;
+        }
+      }
+    }
+    if (first >= 0) return { first: first * 4, second: second * 4 };
+  }
+
+  #correctColors(layers: readonly Layer[], edited: Raster, rows: Uint16Array) {
+    const offsets = edited.editColorOffsets();
+    if (!offsets) return false;
+    const words = new Uint32Array(edited.#raw.buffer);
+    const color = words[offsets.first / 4];
+    const first = this.#channelMap(layers, offsets.first);
+    const second = offsets.second < 0 ? first : this.#channelMap(layers, offsets.second);
+    const out = this.composite, base = this.#raw;
+    for (let y = 0; y < this.height; y++) {
+      const row = y * this.width;
+      const end = row + (rows[2 * y + 1] ?? 0);
+      for (let p = row + (rows[2 * y] ?? 0); p < end; p++) {
+        const map = words[p] === color ? first : second;
+        const i = 4 * p;
+        out[i] = map[base[i] ?? 0] ?? 0;
+        out[i + 1] = map[256 + (base[i + 1] ?? 0)] ?? 0;
+        out[i + 2] = map[512 + (base[i + 2] ?? 0)] ?? 0;
+        // The preceding full-image pass already set opaque alpha.
+      }
+    }
+    return true;
+  }
+
   #editRows(layers: readonly Layer[]) {
     if (layers.length < 2) return;
     let rows: Uint16Array | undefined;
+    let single: Raster | undefined;
     for (const { raster } of layers) {
       if (raster.#untrusted || raster.width !== this.width || raster.height !== this.height) return;
       const edits = raster.#edits;
@@ -264,9 +309,11 @@ export class Raster {
         continue;
       }
       if (!rows) {
+        single = raster;
         rows = this.#union ??= new Uint16Array(this.height * 2);
         rows.set(edits);
       } else {
+        single = undefined;
         for (let i = 0; i < edits.length; i += 2) {
           const end = edits[i + 1] ?? 0;
           if (end) includeSpan(rows, i, edits[i] ?? 0, end);
@@ -290,7 +337,7 @@ export class Raster {
       // Limit the extra full-image lookup to the largest area tested against full composition.
       if (spans > 2048 || pixels > (this.width * this.height) / 2) return;
     }
-    if (offset >= 0) return { rows, offset };
+    if (offset >= 0) return { rows, offset, single: pixels >= 65_536 ? single : undefined };
   }
 
   // Only for a preview over an exact cached prefix. Outside these rows the
@@ -328,6 +375,7 @@ export class Raster {
       }
       // Restore every edited pixel from the raw prefix, never from rounded output.
       if (edits) {
+        if (edits.single && this.#correctColors(layers, edits.single, edits.rows)) return;
         for (let y = 0; y < this.height; y++) {
           const end = edits.rows[2 * y + 1] ?? 0;
           if (end)

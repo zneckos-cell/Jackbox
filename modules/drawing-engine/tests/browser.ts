@@ -183,7 +183,7 @@ try {
   if (process.env.D05_PROFILE === "stages") {
     for (const [index, columns] of [240, 960, 960, 240].entries()) {
       const report = await page.evaluate(
-        ([w, patchFirst]) => window.probe.profileArea(10, w, 1080, patchFirst),
+        ([w, patchFirst]) => window.probe.profileArea(10, w, 1080, patchFirst, true),
         [columns, index >= 2] as const,
       );
       console.log("profile", browser.version(), index, columns, JSON.stringify(report));
@@ -201,6 +201,12 @@ try {
     ] as const) {
       const report = await page.evaluate(([n, w, h]) => window.probe.profileArea(n, w, h), [layers, columns, rows] as const);
       console.log("profile", browser.version(), layers, columns, rows, JSON.stringify(report));
+    }
+  }
+  if (process.env.D05_PROFILE === "colors") {
+    for (const [columns, third] of [[32, false], [240, false], [960, false], [240, true], [960, true]] as const) {
+      const report = await page.evaluate(([w, many]) => window.probe.profileTwoColors(w, many), [columns, third] as const);
+      console.log("profile", browser.version(), columns, third, JSON.stringify(report));
     }
   }
   if (process.env.D05_PROFILE === "fill") {
