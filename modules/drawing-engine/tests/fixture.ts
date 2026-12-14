@@ -109,7 +109,7 @@ export const probe = {
       layers.push(layer);
     }
   },
-  benchmarkLayers(count: number) {
+  benchmarkLayers(count: number, measureFilter = false) {
     const ids = Array.from({ length: count }, () => LayerId.parse(crypto.randomUUID()));
     const meta = DrawingDocument.parse({
       drawingId: crypto.randomUUID(),
@@ -175,7 +175,35 @@ export const probe = {
       engine.render(context);
       if (index >= warmupSamples) activeStrokeTimes.push(performance.now() - start);
     }
-    return { idle: stats(times), activeStrokeAndRender: stats(activeStrokeTimes), sampleCount: activeStrokeTimes.length, warmupSamples };
+    const previewTimes: number[] = [];
+    let firstPreviewMs: number | undefined;
+    if (measureFilter) {
+      // Cover the target layer and exercise the full image, including lookup and composition.
+      const at = { x: 0, y: 0, pressure: 1 };
+      const fill = DrawingOperation.parse({
+        formatVersion: 1, drawingId: meta.drawingId, opId: crypto.randomUUID(),
+        baseRevision: engine.getDocumentMeta().revision, kind: "fill",
+        payload: { layerId: lastLayer, at, tolerance: 0, color: "#123456ff" },
+      });
+      if (!engine.applyOperation(fill).ok) throw Error("fill");
+      const rgb = () => context.getImageData(0, 0, 1, 1).data.join(",");
+      for (let i = 0; i < 25; i++) {
+        const start = performance.now();
+        if (!engine.previewFilter({target:lastLayer,preset:"invert",intensity:i/24}).ok) throw Error("filter");
+        engine.render(context);
+        const elapsed = performance.now() - start;
+        if (i === 0) firstPreviewMs = elapsed;
+        if (i >= 5) previewTimes.push(elapsed);
+      }
+      if (rgb() !== "237,203,169,255") throw Error("previewPixel");
+      engine.cancelFilterPreview();
+      engine.render(context);
+      if (rgb() !== "18,52,86,255") throw Error("cancelPixel");
+      if (!engine.previewFilter({target:lastLayer,preset:"invert",intensity:1}).ok || !engine.commitFilter().ok) throw Error("commit");
+      engine.render(context);
+      if (rgb() !== "237,203,169,255") throw Error("committedPixel");
+    }
+    return { firstPreviewMs, preview: stats(previewTimes), idle: stats(times), activeStrokeAndRender: stats(activeStrokeTimes), sampleCount: activeStrokeTimes.length, warmupSamples };
   },
   start() {
     inputs.length = renders.length = frames.length = 0;

@@ -172,7 +172,8 @@ try {
   console.log("Viewport checks passed");
   for (const count of [1, 5, 20]) {
     for (let run = 1; run <= 3; run++) {
-      const render = await page.evaluate((n) => window.probe.benchmarkLayers(n), count);
+      const render = await page.evaluate(([n, measure]) => window.probe.benchmarkLayers(n, measure), [count, run === 1] as const);
+      if (run === 1) assert.equal(render.preview.n, 20);
       console.log("engine layers", count, "run", run, "idle cached / active stroke+commit+render ms", render);
     }
   }

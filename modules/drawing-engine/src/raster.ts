@@ -75,7 +75,26 @@ export class Raster {
     return dirty;
   }
 
-  recompose(layers: readonly { raster: Raster; opacity: number }[], bounds?: RasterBounds) {
+  // A repeated intensity change cannot affect holes in the same layer. Mixed
+  // alpha or uncached holes require the exact unrounded compositor instead.
+  previewTop(source: Raster, table: Uint8Array, reuseHoles: boolean): boolean {
+    const bytes = source.bytes;
+    const out = this.composite;
+    for (let i = 0; i < bytes.length; i += 4) {
+      const alpha = bytes[i + 3];
+      if (alpha !== 255) {
+        if (reuseHoles && alpha === 0) continue;
+        return false;
+      }
+      out[i] = table[bytes[i] ?? 0] ?? 0;
+      out[i + 1] = table[bytes[i + 1] ?? 0] ?? 0;
+      out[i + 2] = table[bytes[i + 2] ?? 0] ?? 0;
+      out[i + 3] = 255;
+    }
+    return true;
+  }
+
+  recompose(layers: readonly { raster: Raster; opacity: number; table?: Uint8Array | undefined }[], bounds?: RasterBounds) {
     const area = bounds ?? { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
     const left = Math.max(0, area.left), top = Math.max(0, area.top);
     const right = Math.min(this.width - 1, area.right), bottom = Math.min(this.height - 1, area.bottom);
@@ -85,14 +104,17 @@ export class Raster {
         const backgroundAlpha = this.background[3] / 255;
         let alpha = backgroundAlpha;
         let red = this.background[0], green = this.background[1], blue = this.background[2];
-        for (const { raster, opacity } of layers) {
+        for (const { raster, opacity, table } of layers) {
           if (!raster.hasContent || opacity === 0) continue;
           const sourceAlpha = ((raster.bytes[i + 3] ?? 0) / 255) * opacity;
           if (!sourceAlpha) continue;
           const nextAlpha = sourceAlpha + alpha * (1 - sourceAlpha);
-          red = nextAlpha ? ((raster.bytes[i] ?? 0) * sourceAlpha + red * alpha * (1 - sourceAlpha)) / nextAlpha : 0;
-          green = nextAlpha ? ((raster.bytes[i + 1] ?? 0) * sourceAlpha + green * alpha * (1 - sourceAlpha)) / nextAlpha : 0;
-          blue = nextAlpha ? ((raster.bytes[i + 2] ?? 0) * sourceAlpha + blue * alpha * (1 - sourceAlpha)) / nextAlpha : 0;
+          const redByte = raster.bytes[i] ?? 0;
+          red = nextAlpha ? ((table?.[redByte] ?? redByte) * sourceAlpha + red * alpha * (1 - sourceAlpha)) / nextAlpha : 0;
+          const greenByte = raster.bytes[i + 1] ?? 0;
+          green = nextAlpha ? ((table?.[greenByte] ?? greenByte) * sourceAlpha + green * alpha * (1 - sourceAlpha)) / nextAlpha : 0;
+          const blueByte = raster.bytes[i + 2] ?? 0;
+          blue = nextAlpha ? ((table?.[blueByte] ?? blueByte) * sourceAlpha + blue * alpha * (1 - sourceAlpha)) / nextAlpha : 0;
           alpha = nextAlpha;
         }
         this.composite[i] = red;

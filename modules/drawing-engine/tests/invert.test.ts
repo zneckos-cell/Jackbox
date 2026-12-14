@@ -1,0 +1,199 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DrawingDocument, DrawingOperation, LayerId } from "@jackbox/types/drawing";
+import { createPenDocument } from "../src/index.ts";
+import { encodePenJournal, restorePenJournal } from "../src/storage/journal.ts";
+
+const target = LayerId.parse(crypto.randomUUID());
+const origin = { x: 0, y: 0, pressure: 1 };
+const invert = { target, preset: "invert", intensity: 1 } as const;
+function fixture(locked = false) {
+  const initial = DrawingDocument.parse({
+    drawingId: crypto.randomUUID(),
+    formatVersion: 1,
+    engineVersion: "0.1.0",
+    revision: 0,
+    width: 2,
+    height: 1,
+    background: "#00000000",
+    committedFilters: [],
+    orderedLayers: [{ id: target, name: "1", locked, visible: true, opacity: 1, blendMode: "normal" }],
+  });
+  const engine = createPenDocument(initial);
+  const ops: DrawingOperation[] = [];
+  engine.onCommittedOperation((op) => ops.push(op));
+  function operation(kind: string, payload: unknown) {
+    return DrawingOperation.parse({
+      formatVersion: 1,
+      drawingId: initial.drawingId,
+      opId: crypto.randomUUID(),
+      baseRevision: engine.getDocumentMeta().revision,
+      kind,
+      payload,
+    });
+  }
+  function dot(color = "#12345680") {
+    assert.ok(engine.setTool({ tool: "pen", layerId: target, color, sizePx: 1 }).ok);
+    for (const kind of ["down", "up"] as const)
+      assert.ok(engine.input({ kind, pointerId: 1, point: origin }).ok);
+  }
+  return { engine, ops, initial, dot, operation };
+}
+
+test("D05 preview derives from raw RGBA, preserves transparency and never enters history", () => {
+  const { engine, ops, dot } = fixture();
+  dot();
+  const before = engine.getDocumentMeta();
+  for (const [intensity, expected] of [
+    [1, "#edcba980"],
+    [1, "#edcba980"],
+    [0.5, "#80808080"],
+    [0, "#12345680"],
+    [0.25, "#495a6b80"],
+  ] as const) {
+    assert.ok(engine.previewFilter({ ...invert, intensity }).ok);
+    assert.equal(engine.sampleColor(origin), expected);
+    assert.equal(engine.sampleColor({ x: 1, y: 0 }), "#00000000");
+  }
+  engine.cancelFilterPreview();
+  assert.equal(engine.sampleColor(origin), "#12345680");
+  assert.equal(engine.commitFilter().ok, false);
+  assert.deepEqual(engine.getDocumentMeta(), before);
+  assert.equal(ops.length, 1);
+  assert.ok(engine.undo().ok);
+  assert.equal(engine.sampleColor(origin), "#00000000");
+});
+
+test("D05 filter is one journaled operation across undo, redo, replay and recovery", async () => {
+  const { engine, ops, initial, dot } = fixture();
+  dot();
+  assert.ok(engine.previewFilter(invert).ok);
+  assert.ok(engine.commitFilter().ok);
+  assert.equal(engine.commitFilter().ok, false);
+  assert.equal(ops.length, 2);
+  assert.equal(ops[1]?.kind, "filterApply");
+  assert.equal(engine.sampleColor(origin), "#edcba980");
+  assert.ok(engine.undo().ok);
+  assert.deepEqual(engine.getDocumentMeta().committedFilters, []);
+  assert.equal(engine.sampleColor(origin), "#12345680");
+  assert.ok(engine.redo().ok);
+  const viewer = createPenDocument(initial);
+  for (const op of ops)
+    assert.ok(viewer.replay({ operation: op, resultingRevision: op.baseRevision + 1 }).ok);
+  const restored = await restorePenJournal(await encodePenJournal(initial, ops), initial.drawingId);
+  for (const copy of [engine, viewer, restored.engine]) {
+    assert.deepEqual(copy.getDocumentMeta().committedFilters, [invert]);
+    assert.equal(copy.sampleColor(origin), "#edcba980");
+    assert.ok(copy.previewFilter(invert).ok);
+    assert.equal(copy.sampleColor(origin), "#12345680");
+    copy.cancelFilterPreview();
+    assert.ok(copy.undo().ok);
+    assert.equal(copy.sampleColor(origin), "#12345680");
+  }
+});
+
+test("D05 applies only to the chosen layer before opacity and rejects stale preview", () => {
+  const { engine, dot, operation } = fixture();
+  dot("#ff0000ff");
+  const id = LayerId.parse(crypto.randomUUID());
+  assert.ok(engine.applyOperation(operation("layerCreate", { id, name: "top" })).ok);
+  assert.ok(
+    engine.applyOperation(operation("fill", { layerId: id, at: origin, tolerance: 0, color: "#0000ffff" }))
+      .ok,
+  );
+  assert.ok(engine.applyOperation(operation("layerOpacity", { layerId: id, opacity: 0.5 })).ok);
+  assert.ok(engine.previewFilter(invert).ok);
+  assert.equal(engine.sampleColor(origin), "#0080ffff");
+  assert.ok(engine.applyOperation(operation("layerVisibility", { layerId: id, visible: false })).ok);
+  assert.equal(engine.commitFilter().ok, false);
+  assert.deepEqual(engine.getDocumentMeta().committedFilters, []);
+  assert.equal(engine.sampleColor(origin), "#ff0000ff");
+});
+
+test("D05 rejects unsupported targets and presets, invalid intensity and locked writes", () => {
+  const { engine, operation } = fixture();
+  for (const payload of [
+    { ...invert, target: "composite" as const },
+    { ...invert, target: LayerId.parse(crypto.randomUUID()) },
+    { ...invert, preset: "sepia" as const },
+  ]) {
+    assert.equal(engine.previewFilter(payload).ok, false);
+    assert.equal(engine.applyOperation(operation("filterApply", payload)).ok, false);
+  }
+  for (const intensity of [NaN, -0.01, 1.01, Infinity])
+    assert.equal(engine.previewFilter({ ...invert, intensity }).ok, false);
+  assert.equal(engine.getDocumentMeta().revision, 0);
+  const locked = fixture(true);
+  const op = locked.operation("filterApply", invert);
+  assert.deepEqual(locked.engine.previewFilter(invert), { ok: false, code: "locked" });
+  assert.deepEqual(locked.engine.applyOperation(op), { ok: false, code: "locked" });
+  assert.ok(locked.engine.replay({ operation: op, resultingRevision: 1 }).ok);
+  assert.deepEqual(locked.engine.getDocumentMeta().committedFilters, [invert]);
+});
+
+test("D05 rejects the 65th filter without changing revision", () => {
+  const { engine, operation } = fixture();
+  for (let i = 0; i < 64; i++) assert.ok(engine.applyOperation(operation("filterApply", invert)).ok);
+  assert.deepEqual(engine.previewFilter(invert), { ok: false, code: "quota" });
+  assert.deepEqual(engine.applyOperation(operation("filterApply", invert)), { ok: false, code: "quota" });
+  assert.equal(engine.getDocumentMeta().revision, 64);
+});
+
+test("D05 top layer preview reuses holes and falls back on mixed alpha without changing bytes", async () => {
+  const { engine, operation, initial, ops } = fixture();
+  const top = LayerId.parse(crypto.randomUUID());
+  const right = { ...origin, x: 1 };
+  const pixels = (source: typeof engine) => [source.sampleColor(origin), source.sampleColor(right)];
+  function mark(layerId: LayerId, color: string, point: typeof origin) {
+    assert.ok(engine.setTool({ tool: "pen", layerId, color, sizePx: 1 }).ok);
+    for (const kind of ["down", "up"] as const) assert.ok(engine.input({ kind, pointerId: 1, point }).ok);
+  }
+  mark(target, "#112233ff", right);
+  assert.ok(engine.applyOperation(operation("layerCreate", { id: top, name: "top" })).ok);
+  mark(top, "#012345ff", origin);
+  for (const intensity of [0.25, 1, 0, 1]) {
+    assert.ok(engine.previewFilter({ ...invert, target: top, intensity }).ok);
+    assert.equal(pixels(engine)[1], "#112233ff");
+  }
+  assert.deepEqual(pixels(engine), ["#fedcbaff", "#112233ff"]);
+  engine.cancelFilterPreview();
+  assert.deepEqual(pixels(engine), ["#012345ff", "#112233ff"]);
+  // A lower-layer edit invalidates cached holes even when the target id stays the same.
+  mark(target, "#445566ff", right);
+  assert.ok(engine.previewFilter({ ...invert, target: top }).ok);
+  assert.deepEqual(pixels(engine), ["#fedcbaff", "#445566ff"]);
+  engine.cancelFilterPreview();
+  mark(top, "#ab34cd80", right);
+  for (const intensity of [0.25, 0.5, 1]) {
+    assert.ok(engine.previewFilter({ ...invert, target: top, intensity }).ok);
+    const preview = pixels(engine);
+    assert.ok(engine.commitFilter().ok);
+    assert.deepEqual(pixels(engine), preview);
+    const restored = await restorePenJournal(await encodePenJournal(initial, ops), initial.drawingId);
+    assert.deepEqual(pixels(restored.engine), preview);
+    assert.ok(engine.undo().ok);
+    assert.ok(engine.redo().ok);
+    assert.deepEqual(pixels(engine), preview);
+  }
+});
+
+test("D05 opacity and visibility edits invalidate a rendered top preview", () => {
+  const { engine, operation, dot } = fixture();
+  dot("#112233ff");
+  assert.ok(engine.previewFilter(invert).ok);
+  assert.equal(engine.sampleColor(origin), "#eeddccff");
+  assert.ok(engine.applyOperation(operation("layerOpacity", { layerId: target, opacity: 0.5 })).ok);
+  assert.equal(engine.commitFilter().ok, false);
+  assert.equal(engine.sampleColor(origin), "#11223380");
+  assert.ok(engine.previewFilter(invert).ok);
+  assert.equal(engine.sampleColor(origin), "#eeddcc80");
+  engine.cancelFilterPreview();
+  assert.equal(engine.sampleColor(origin), "#11223380");
+  assert.ok(engine.previewFilter(invert).ok);
+  assert.equal(engine.sampleColor(origin), "#eeddcc80");
+  assert.ok(engine.applyOperation(operation("layerVisibility", { layerId: target, visible: false })).ok);
+  assert.equal(engine.commitFilter().ok, false);
+  assert.equal(engine.sampleColor(origin), "#00000000");
+  assert.ok(engine.undo().ok);
+  assert.equal(engine.sampleColor(origin), "#11223380");
+});

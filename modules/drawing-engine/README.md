@@ -55,3 +55,33 @@ Flerlagersdokument begränsas tills vidare till normal blandning; blandlägen st
 En A/B-baslinje utan `ImageData`-återanvändning kördes med samma 100-provs-harness tre gånger i en separat Edge-process. Dess aktiva p95-ranges var 4,2–6,0 ms (1 lager), 7,6–10,2 ms (5 lager) och 5,5–8,2 ms (20 lager). Efter-versionens sex körningar överlappar baslinjen vid 1 och 5 lager; vid 20 lager ligger de lägre i detta korta prov. Variationen och provets begränsning gör att det inte styrker en generell latensvinst. Den verifierade effekten är att motorn slutar allokera en ny stor `ImageData` vid varje render.
 
 Serien omfattar input, commit och render för små penseldrag, inte kontinuerliga långa drag eller stora ändrade områden. I separata mus-/pekar-/storleksprov varierade bildruteintervallets p95 mellan 16,8 och 33,4 ms; en femlagers mussekvens gav 33,4 ms. Det provet använder statiska visningsöverlägg och är inte ett rent mått på redigerbara lager. Trots stabilare aktiva mätserier är 60 FPS inte verifierat för hela editorn eller på mobil. Renderingen kopierar och presenterar fortfarande hela pixelbufferten.
+
+### D05 · Invertera ett lager (ADR 0007)
+
+`previewFilter({target: layerId, preset: "invert", intensity})` ersätter förhandsvisningen. Intensiteten är 0–1. `cancelFilterPreview()` återgår till senast sparade filter och `commitFilter()` skapar en ångringsbar `filterApply`. Ett nytt drag eller en godkänd operation avbryter förhandsvisningen. Anropa Canvas-bindningens `refresh()` efter ändring så att flera ändringar samlas till en rendering per bildruta. Ett direkt anrop till `render` eller `sampleColor` beräknar den aktuella bilden synkront.
+
+Motorn kombinerar upp till 64 sparade filter i dokumentet i operationsordning. Varje synligt mållager får en uppslagstabell på 256 byte före opacitet och sammansättning. Alfa och råa lagerpixlar förblir oförändrade. Även framtida drag på lagret visas med filtret. Historik och journal v1 återställer listan från operationer med tom startlista. Lokal ändring på låst lager nekas. Betrodd återspelning förutsätter behörighetskontroll före motorn. Kompositmål, andra förval, borttagning av enskilda filter och produktgränssnitt återstår.
+
+**Mätning i Edge 159.0.4402.55** på Windows med Intel i7-11700F via `pnpm --filter @jackbox/drawing-engine run test:browser`. Första serien per lagerantal använder en 1920×1080 Canvas med fyllt översta lager och glesa pennmärken i övriga lager. Provet varierar intensiteten och mäter synkron förhandsvisning inklusive rendering efter fem uppvärmningar. Tjugo mätvärden per rad. Pixelavläsning efter förhandsvisning, avbrott och bekräftelse sker utanför mättiden.
+
+| Lager | p50 ms | p95 ms |
+| --- | ---: | ---: |
+| 1 | 48,9 | 61,8 |
+| 5 | 114,0 | 126,0 |
+| 20 | 298,8 | 318,6 |
+
+Full omkomposition överskrider tidsbudgeten 16,7 ms vid alla tre lagerantal. Undersök återanvändning av oförändrade lager vid intensitetsändringar och mät igen före en interaktiv panel. Mobilprestanda återstår att verifiera.
+
+#### Uppföljning av invertering på översta synliga lagret
+
+När översta synliga lagret har opacitet 1 kan täckande pixlar skrivas direkt från lagrets råa färgkanaler genom uppslagstabellen. Genomskinliga hål får återanvända föregående komposit endast vid ny intensitet för samma förhandsvisade lager och revision. Ett okänt hål eller en halvtransparent pixel utlöser full omkomposition av hela bilden, även om en del redan skrivits. Metoden kräver ingen extra bildbuffert.
+
+Samma Edge-prov, dator och bildstorlek som ovan. Första anropet mäts separat vid intensitet 0 efter övriga ritprov. Därefter redovisas samma 20 värden efter totalt fem uppvärmningsanrop. Jämförelsen gäller synkron förhandsvisning inklusive Canvas-rendering på ett fyllt ogenomskinligt översta lager.
+
+| Lager | Tidigare p95 ms | Första anrop ms | Ny p50 ms | Ny p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 61,8 | 11,4 | 10,7 | 13,4 |
+| 5 | 126,0 | 14,7 | 10,9 | 13,4 |
+| 20 | 318,6 | 12,9 | 9,8 | 13,0 |
+
+Detta fall klarade 16,7 ms i mätningen. Lägre lager, delvis transparenta pixlar, ändrad lageropacitet och uppdatering efter bekräftelse eller avbrott kan fortfarande kräva full omkomposition. Tidsbudgeten för dessa fall är inte verifierad. D05 är fortsatt öppet.
