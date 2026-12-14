@@ -3,7 +3,7 @@
 ## Lägesbild vid fortsättning · 2026-12-14
 
 * Klar/verifierat: D05 mellanlager-snabbväg är integrerad på `main` (`c67955f`); efterföljande profilresultat och roadmaptext är committade i `815c167`. Ritmotorns `pnpm check` passerade med 77/77 tester. Webbens Edge-svit passerade 13/13 efter omkörning med lokal Edge-processstart. `D05_PROFILE=middle` passerade i Edge 159; varm p95 blev 15,5/15,1 ms för fem/tjugo glesa lager, medan spridda/täta reservfall låg på 216,9/377,1 ms.
-* Läget: branch `main`, 125 commits före `origin/main`; inget har pushats. D05 är fortfarande öppet. Inga aktiva kodändringar väntar på main.
+* Läget: branch `main`, 126 commits före `origin/main`; inget har pushats. D05 är fortfarande öppet. Inga aktiva kodändringar väntar på main.
 * Nästa oavslutade steg: profilera tät/spridd mellanlager-preview och hitta en liten pixel-exakt förbättring; återbedöm första anrop och blandad alfa efteråt. Fysisk mobil och stabilitet över flera enheter saknas.
 
 **2026-12-13 · Robert godkände fas 0.** [Beslut och avgränsningar](PHASE_0.md). Grupp 1 utgår från bascommitten på main. Prioritera drawing-engine och dess första lokala prov före integration av övriga grenar.
