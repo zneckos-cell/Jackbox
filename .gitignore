@@ -4,6 +4,7 @@ build/
 coverage/
 .vite/
 .playwright/
+.worktrees/
 playwright-report/
 test-results/
 *.log
