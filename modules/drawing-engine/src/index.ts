@@ -7,6 +7,7 @@ import {
   type DrawingResult,
 } from "@jackbox/types/drawing";
 import { Raster, type Stroke, type Point } from "./raster.ts";
+import { renderText } from "./tools/text/render.ts";
 import { renderShape } from "./tools/shapes/render.ts";
 
 type PenDocument = Pick<
@@ -16,7 +17,7 @@ type PenDocument = Pick<
   input(event: Parameters<DrawingEngine["input"]>[0] & { shiftKey?: boolean }): DrawingResult;
   setTool(tool: Style | Parameters<DrawingEngine["setTool"]>[0]): DrawingResult;
 };
-type Mark = Extract<DrawingOperation, { kind: "shape" | "fill" }>;
+type Mark = Extract<DrawingOperation, { kind: "shape" | "fill" | "text" }>;
 type Shape = Extract<Mark, { kind: "shape" }>["payload"];
 type Fill = Extract<Mark, { kind: "fill" }>["payload"];
 type Group = { id: OperationId; stroke: Stroke } | { id: OperationId; mark: Mark };
@@ -93,6 +94,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   }
   function paintMark(mark: Mark) {
     if (mark.kind === "shape") renderShape(canvas, mark.payload, covered);
+    else if (mark.kind === "text") renderText(canvas, mark.payload, covered);
     else canvas.fill(mark.payload);
   }
   function unfinishedStroke() {
@@ -129,7 +131,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         done.push({ id: op.opId, stroke: structuredClone(s) });
         undone.length = 0;
       }
-    } else if (op.kind === "shape" || op.kind === "fill") {
+    } else if (op.kind === "shape" || op.kind === "fill" || op.kind === "text") {
       if (open || op.payload.layerId !== layer?.id) return invalid;
       paintMark(op);
       done.push({ id: op.opId, mark: op });
