@@ -18,6 +18,7 @@ const modules = new Map([
   ["/engine/tools/text/font.js", new URL("tools/text/font.js", engine)],
   ["/engine/raster.js", new URL("raster.js", engine)],
   ["/engine/filters/invert.js", new URL("filters/invert.js", engine)],
+  ["/engine/filters/uniform-blend.js", new URL("filters/uniform-blend.js", engine)],
   ["/types/drawing.js", new URL(types)],
   ["/types/primitives.js", new URL("primitives.js", types)],
 ]);
