@@ -341,3 +341,88 @@ test("D01 D03 D08 text placement and language switching survive history and relo
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   assert.deepEqual(errors, []);
 });
+
+test("D01 D03 D08 eyedropper and confirmed clearing survive history and reload", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => {
+    server.close();
+  });
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 }, hasTouch: true });
+  page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(new URL("/draw/sv", url).href);
+  const canvas = page.locator("canvas");
+  const tool = page.getByRole("combobox");
+  const color = page.locator("#color");
+  const saved = () => page.locator('#notice[data-state="saved"]').waitFor();
+  const white = [255, 255, 255],
+    red = [255, 0, 0];
+  async function pixel(x: number, y: number, expected: number[]) {
+    await page.waitForFunction(
+      ({ x, y, expected }) => {
+        const c = document.querySelector("canvas");
+        if (!c) return false;
+        const data = c
+          .getContext("2d")
+          ?.getImageData(Math.round(c.width * x), Math.round(c.height * y), 1, 1).data;
+        return expected.every((v, i) => v === data?.[i]);
+      },
+      { x, y, expected },
+    );
+  }
+  const clear = page.locator("#clear");
+  const undo = page.locator("#undo");
+  const redo = page.locator("#redo");
+  assert.ok(await clear.isDisabled());
+  await color.fill("#ff0000");
+  await tool.selectOption("pen");
+  await canvas.tap();
+  await saved();
+  await pixel(0.5, 0.5, red);
+  await color.fill("#0000ff");
+  await tool.selectOption("brush");
+  await tool.selectOption({ label: "Pipett" });
+  await canvas.tap();
+  assert.equal(await color.inputValue(), "#ff0000");
+  assert.equal(await tool.inputValue(), "brush");
+  await clear.click();
+  const dialog = page.getByRole("dialog");
+  assert.ok(await dialog.isVisible());
+  assert.ok(
+    await dialog.getByRole("button", { name: "Avbryt" }).evaluate((b) => b === document.activeElement),
+  );
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Escape");
+  assert.ok(!(await dialog.isVisible()));
+  await pixel(0.5, 0.5, red);
+  await page.locator("#language").click();
+  await clear.click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await pixel(0.5, 0.5, red);
+  await clear.click();
+  await dialog.getByRole("button", { name: "Clear layer" }).click();
+  await pixel(0.5, 0.5, white);
+  await saved();
+  await page.reload();
+  await page.locator('#notice[data-state="restored"]').waitFor();
+  await pixel(0.5, 0.5, white);
+  await undo.click();
+  await pixel(0.5, 0.5, red);
+  await tool.selectOption("picker");
+  await canvas.click({ position: { x: 10, y: 10 } });
+  assert.equal(await color.inputValue(), "#ffffff");
+  assert.ok(await redo.isEnabled());
+  await redo.click();
+  await pixel(0.5, 0.5, white);
+  await undo.click();
+  await undo.click();
+  await pixel(0.5, 0.5, white);
+  assert.ok(await undo.isDisabled());
+  assert.deepEqual(errors, []);
+});

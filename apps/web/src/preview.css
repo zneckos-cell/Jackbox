@@ -323,3 +323,32 @@ canvas {
   color: #ffb5b5;
   font-weight: bold;
 }
+#clearDialog {
+  background: #222238;
+  border: 1px solid #666582;
+  border-radius: 1rem;
+  color: inherit;
+  padding: 1.4rem;
+  text-align: center;
+}
+#clearDialog::backdrop {
+  background: #09091ccc;
+}
+#clearQuestion {
+  margin-top: 0;
+  font-size: 1.3rem;
+}
+#clearDialog .actions {
+  margin-top: 1rem;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+#clear,
+#confirmClear {
+  background: #ffb5b5;
+}
+#clear:disabled {
+  background: #39364d;
+}

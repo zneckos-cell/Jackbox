@@ -24,6 +24,12 @@ Provet använder `createPenDocument` och `bindPenCanvas` på ett 1920×1080-doku
 
 Webbläsarprovet kontrollerar även delmoment av D01–D03 och D08 med mus, emulerad touch, pixelavläsning, språkbyte, ångra/gör om och omskalning. Det här är ett avgränsat prov inför den gemensamma editorn.
 
+## Pipett och rensa
+
+Pipetten hämtar färgen från den synliga bilden, inklusive alfa, och återgår till föregående verktyg eller till penna efter suddgummi. Ett manuellt färgval blir helt täckande. Färgprov ändrar varken bilden eller historiken.
+
+Rensa gäller det aktiva lagret. Avbryt eller Escape stänger frågan utan ändring. En bekräftad rensning sparas som ett steg och kan ångras även efter omladdning.
+
 ## Text
 
 Välj Text, skriv en rad, välj färg och textstorlek och tryck på ritytan vid textens övre vänstra hörn. Språkbyte bevarar inmatningen. Bara placerad text sparas. Varje placering kan ångras separat.

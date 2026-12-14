@@ -65,6 +65,8 @@ function newDocument(): Draft {
 
 function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   const tool = element<HTMLSelectElement>("#tool");
+  const clear = element<HTMLButtonElement>("#clear");
+  const clearDialog = element<HTMLDialogElement>("#clearDialog");
   const notice = element("#notice");
   type Status = "notice" | "restored" | "saving" | "saved" | "saveError" | "loadError";
   let currentStatus: Status = "notice";
@@ -100,6 +102,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     reverted = 0;
   function track(op: DrawingOperation) {
     if (
+      op.kind === "clear" ||
       op.kind === "text" ||
       op.kind === "shape" ||
       op.kind === "fill" ||
@@ -122,6 +125,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   if (!layer) throw Error("missingLayer");
   const layerId = layer.id;
   undo.disabled = applied === 0;
+  clear.disabled = applied === 0;
   redo.disabled = reverted === 0;
   const view = bindPenCanvas(canvas, engine);
   element("#workspace").hidden = false;
@@ -142,6 +146,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     language.lang = locale === "sv" ? "en" : "sv";
     undo.textContent = t.undo;
     redo.textContent = t.redo;
+    for (const key of ["clear", "clearQuestion", "clearHint", "cancel", "confirmClear"] as const)
+      element(`#${key}`).textContent = t[key];
     element("#textLabel").textContent = t.textLabel;
     element("#textSizeLabel").textContent = t.textSize;
     textError.textContent = t.textError;
@@ -164,25 +170,30 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       selected === "ellipse" ||
       selected === "fill" ||
       selected === "line" ||
+      selected === "picker" ||
       selected === "text"
         ? t[`${selected}Hint`]
         : "";
     hint.hidden = !text;
     hint.textContent = text;
   }
+  let previousTool = "pen";
+  let alpha = "ff";
   function updateTool() {
     const selected = drawingTools.find((key) => key === tool.value) ?? "pen";
     const canFill = selected === "rectangle" || selected === "ellipse";
     element("#filledControl").hidden = !canFill;
     element("#toleranceControl").hidden = selected !== "fill";
-    element("#widthControl").hidden = selected === "fill" || selected === "text";
+    element("#widthControl").hidden = selected === "fill" || selected === "text" || selected === "picker";
     element("#textControl").hidden = selected !== "text";
     element("#textSizeControl").hidden = selected !== "text";
     color.disabled = selected === "eraser";
     output.value = size.value;
     toleranceOutput.value = `${tolerance.value}%`;
+    if (selected === "picker") return;
+    previousTool = selected === "eraser" ? "pen" : selected;
     if (selected === "text") return;
-    const common = { layerId, color: `${color.value}ff` };
+    const common = { layerId, color: `${color.value}${alpha}` };
     const sizePx = size.valueAsNumber;
     if (selected === "fill") {
       engine.setTool({ tool: selected, ...common, tolerance: tolerance.valueAsNumber / 100 });
@@ -199,14 +210,28 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     textError.hidden = true;
     caption.removeAttribute("aria-invalid");
   };
-  // Consume text taps before the canvas adapter starts a stroke with the previous tool.
+  // Consume text and eyedropper taps before the canvas adapter starts a stroke with the previous tool.
   canvas.addEventListener(
     "pointerdown",
     (event) => {
-      if (tool.value !== "text") return;
+      if (tool.value !== "text" && tool.value !== "picker") return;
       event.stopImmediatePropagation();
       if (!event.isPrimary || event.button !== 0) return;
       const box = canvas.getBoundingClientRect();
+      const at = {
+        x: Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)),
+        y: Math.max(0, Math.min(1, (event.clientY - box.top) / box.height)),
+        pressure: 1,
+      };
+      if (tool.value === "picker") {
+        const picked = engine.sampleColor(at);
+        color.value = picked.slice(0, 7);
+        alpha = picked.slice(7);
+        tool.value = previousTool;
+        updateTool();
+        updateHint();
+        return;
+      }
       const op = DrawingOperation.safeParse({
         formatVersion: 1,
         drawingId,
@@ -216,14 +241,10 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
         payload: {
           layerId,
           text: caption.value,
-          color: `${color.value}ff`,
+          color: `${color.value}${alpha}`,
           sizePx: textSize.valueAsNumber,
           font: "default",
-          at: {
-            x: (event.clientX - box.left) / box.width,
-            y: (event.clientY - box.top) / box.height,
-            pressure: 1,
-          },
+          at,
         },
       });
       if (!op.success) {
@@ -243,7 +264,11 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     updateTool();
     updateHint();
   };
-  for (const input of [color, size, tolerance, filled]) input.oninput = updateTool;
+  color.oninput = () => {
+    alpha = "ff";
+    updateTool();
+  };
+  for (const input of [size, tolerance, filled]) input.oninput = updateTool;
   updateTool();
   updateHint();
   // An active stroke locks the engine's tool. Retry any concurrent control change after release.
@@ -256,8 +281,15 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     track(op);
     queueSave();
     undo.disabled = applied === 0;
+    clear.disabled = applied === 0;
     redo.disabled = reverted === 0;
   });
+  clear.onclick = () => clearDialog.showModal();
+  element("#cancel").onclick = () => clearDialog.close();
+  element("#confirmClear").onclick = () => {
+    clearDialog.close();
+    if (engine.clear().ok) view.refresh();
+  };
   undo.onclick = () => {
     if (engine.undo().ok) view.refresh();
   };
@@ -266,6 +298,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   };
   window.addEventListener("keydown", (event) => {
     if (
+      clearDialog.open ||
       event.target instanceof HTMLInputElement ||
       event.target instanceof HTMLSelectElement ||
       event.altKey ||
