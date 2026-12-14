@@ -6,7 +6,7 @@
 * Canvas-vyn har lokal zoom och panorering som omvandlar pekarpositioner till dokumentkoordinater. Vyn skalar inte om eller ändrar dokumentets pixlar.
 * Den lokala lobbyn provar värdbyte, rumslås, borttagning och återställning av startbekräftelser när aktiva deltagare ändras. Det är fortfarande en testdubbel, inte serverauktorisation.
 * En separat medlemskapstestdubbel provar återanslutning med samma `PlayerId`, unik lokal nyckel skild från rumskoden, avvisning efter kick och åskådarroll vid anslutning mitt i match. Den simulerar inte nätverk eller serverautentisering.
-* Efter integration av varje steg passerade `pnpm check`; Edge-proven för ritytan och ritjournalen passerade. I en simulerad skrivbordsprofil låg synkron renderings p95 på 7,9 ms, medan bildruteintervallets p95 var 18,0–18,2 ms. Det senare överstiger 60-FPS-målet. Fysisk touch, flera redigerbara lager och synk mellan klienter återstår.
+* Efter integration av varje steg passerade `pnpm check`. Webbens Edge-svit passerade 7/7, inklusive pixelprov av text och pipett efter 200 % zoom och panorering. I en simulerad skrivbordsprofil låg synkron renderings p95 på 7,9 ms, medan bildruteintervallets p95 var 18,0–18,2 ms. Det senare överstiger 60-FPS-målet. Fysisk touch, flera redigerbara lager och synk mellan klienter återstår.
 
 ## Fas 1 · Text och lokala kontoprov
 
