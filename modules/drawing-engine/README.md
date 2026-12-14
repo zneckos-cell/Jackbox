@@ -127,3 +127,18 @@ Den tydligaste vinsten gäller det halvtransparenta målet i detta prov. Första
 Samordnaren körde samma Edge 159-prov i 1920×1080 efter integrationen. Med fem lager och alfa 128 tog första förhandsvisningen 65,9 ms. De 20 mätningarna efter uppvärmning gav p50 30,2 ms och p95 38,6 ms, jämfört med p95 22,7 ms i den tidigare utvecklingskörningen. För opaka mål blev p95 18,5 ms med ett lager, 19,0 ms med fem lager och 23,5 ms med tjugo lager.
 
 Körningarna redovisas separat eftersom tiderna varierar. Samtliga p95 i kontrollen översteg 16,7 ms. **D05 är fortsatt öppet.**
+
+#### Förhandsvisning mellan synliga lager
+
+När det finns synliga raster både under och över filtermålet kan motorn återanvända bilden av de undre lagren vid nya intensiteter. Samma krav på opak bakgrund, heltäckande färg eller hål i underlagren gäller som för översta lagret. Lagrets sparade färgtabell används innan färgen hamnar i underlaget. Den ordinarie blandningsberäkningen fortsätter från målet genom alla överliggande lager med samma operationsordning och slutavrundning. Ingen extra bildbuffert behövs. Nedersta lagret har inget att återanvända. Ett underlag med delvis genomskinliga bidrag kräver fortsatt full beräkning.
+
+Pixelprovet jämför lokala förhandsvisningar med återspelade dokument och bekräftade filter längst ned, i mitten och överst. Det omfattar hål, alfavärdena 0, 1, 127, 128, 254 och 255, ändrad opacitet, sparat filter, målbyte, avbrott, omordning och ångra/gör om.
+
+Edge 159.0.4402.55 vid 1920×1080 med fem lager. Det fyllda lagret med alfa 128 flyttades från toppen till plats tre nedifrån. Två lager med glesa pennmärken hamnade under målet och två över. En körning per version, fem uppvärmningar och 20 mätningar. Max avser serien efter uppvärmning. Alla tider gäller synkron förhandsvisning inklusive rendering i ms.
+
+| Mittenlager | Första anrop | p50 | p95 | Max |
+| --- | ---: | ---: | ---: | ---: |
+| Före | 115,3 | 87,5 | 94,1 | 94,1 |
+| Efter | 107,8 | 68,5 | 78,2 | 78,5 |
+
+Underlaget måste byggas vid första anropet. Varje intensitetsändring bearbetar fortfarande hela målet och lagren ovanför. Denna mätning visar en förbättring för mittenlagret men ligger långt över 16,7 ms. **D05 är fortsatt öppet.**

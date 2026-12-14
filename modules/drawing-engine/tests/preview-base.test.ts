@@ -164,3 +164,92 @@ test("D05 edits and history invalidate the base of a mixed top preview", () => {
   assert.ok(engine.redo().ok);
   assert.deepEqual(pixels(engine), preview);
 });
+
+test("D05 lower, middle and top previews match replay across opacity, holes and target switches", () => {
+  const bottom = LayerId.parse(crypto.randomUUID());
+  const middle = LayerId.parse(crypto.randomUUID());
+  const top = LayerId.parse(crypto.randomUUID());
+  const initial = DrawingDocument.parse({
+    drawingId: crypto.randomUUID(),
+    formatVersion: 1,
+    engineVersion: "0.1.0",
+    revision: 0,
+    width: 6,
+    height: 1,
+    background: "#ad6754ff",
+    committedFilters: [],
+    orderedLayers: [bottom, middle, top].map((id, i) => ({
+      id,
+      name: String(i),
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blendMode: "normal",
+    })),
+  });
+  const engine = createPenDocument(initial);
+  const ops: DrawingOperation[] = [];
+  engine.onCommittedOperation((op) => ops.push(op));
+  const points = [0, 1, 2, 3, 4, 5].map((x) => ({ x: x / 5, y: 0, pressure: 1 }));
+  function operation(kind: string, payload: unknown) {
+    return DrawingOperation.parse({
+      formatVersion: 1,
+      drawingId: initial.drawingId,
+      opId: crypto.randomUUID(),
+      baseRevision: ops.length,
+      kind,
+      payload,
+    });
+  }
+  for (const [index, point] of points.entries()) {
+    for (const [layerId, color] of [
+      [bottom, index % 2 ? "#213458ff" : "#21345800"],
+      [middle, `#fb56c2${["00", "01", "7f", "80", "fe", "ff"][index]}`],
+      [top, `#632dbe${["80", "00", "ff", "7f", "01", "fe"][index]}`],
+    ] as const) {
+      assert.ok(engine.setTool({ tool: "pen", layerId, color, sizePx: 1 }).ok);
+      for (const kind of ["down", "up"] as const) assert.ok(engine.input({ kind, pointerId: 1, point }).ok);
+    }
+  }
+  assert.ok(
+    engine.applyOperation(operation("filterApply", { target: bottom, preset: "invert", intensity: 0.23 })).ok,
+  );
+  const pixels = (copy: typeof engine) => points.map((p) => copy.sampleColor(p));
+  for (const [layerId, opacity] of [
+    [top, 1],
+    [top, 0.42],
+    [middle, 0.7],
+    [bottom, 0.49],
+    [bottom, 0],
+  ] as const) {
+    assert.ok(engine.applyOperation(operation("layerOpacity", { layerId, opacity })).ok);
+    comparePositions();
+  }
+  assert.ok(engine.applyOperation(operation("layerOpacity", { layerId: bottom, opacity: 1 })).ok);
+  assert.ok(engine.previewFilter({ target: middle, preset: "invert", intensity: 1 }).ok);
+  pixels(engine);
+  assert.ok(engine.applyOperation(operation("layerReorder", { layerId: bottom, index: 2 })).ok);
+  assert.equal(engine.commitFilter().ok, false);
+  comparePositions();
+  assert.ok(engine.undo().ok);
+  comparePositions();
+  assert.ok(engine.redo().ok);
+  comparePositions();
+
+  function comparePositions() {
+    const original = pixels(engine);
+    for (const target of [middle, bottom, middle, top, middle]) {
+      for (const intensity of [0, 0.5, 1, 0.31]) {
+        const reference = createPenDocument(initial);
+        for (const op of ops)
+          assert.ok(reference.replay({ operation: op, resultingRevision: op.baseRevision + 1 }).ok);
+        const payload = { target, preset: "invert" as const, intensity };
+        assert.ok(reference.applyOperation(operation("filterApply", payload)).ok);
+        assert.ok(engine.previewFilter(payload).ok);
+        assert.deepEqual(pixels(engine), pixels(reference));
+      }
+    }
+    engine.cancelFilterPreview();
+    assert.deepEqual(pixels(engine), original);
+  }
+});

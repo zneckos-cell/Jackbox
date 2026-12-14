@@ -365,15 +365,21 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       const preview = target && target !== "composite" ? rasters.get(target) : undefined;
       // Only a fully visible top layer can replace opaque pixels without blending.
       const direct = preview && top?.raster === preview && top.opacity === 1 ? top : undefined;
-      if (renderedFilterTarget !== direct?.raster) opaqueBase = undefined;
-      if (!direct?.table) compositeRaster.recompose(layers, dirty);
-      else if (!compositeRaster.previewTop(direct.raster, direct.table, renderedFilterTarget === preview)) {
+      if (renderedFilterTarget !== preview) opaqueBase = undefined;
+      if (!direct?.table) {
+        const index = preview ? layers.findIndex((entry) => entry.raster === preview) : -1;
+        if (index > 0 && index < layers.length - 1) {
+          opaqueBase ??= compositeRaster.cacheOpaqueBase(layers.slice(0, index));
+        }
+        if (opaqueBase) compositeRaster.recompose(layers.slice(index), undefined, true);
+        else compositeRaster.recompose(layers, dirty);
+      } else if (!compositeRaster.previewTop(direct.raster, direct.table, renderedFilterTarget === preview)) {
         opaqueBase ??= compositeRaster.cacheOpaqueBase(layers.slice(0, -1));
         // Replace the entire image, including any prefix written by previewTop.
         if (opaqueBase) compositeRaster.previewOverOpaque(direct.raster, direct.table);
         else compositeRaster.recompose(layers);
       }
-      renderedFilterTarget = direct?.raster;
+      renderedFilterTarget = preview;
     }
     compositeDirty = false;
     return compositeRaster;
