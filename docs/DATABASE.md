@@ -1,4 +1,6 @@
-# Databasplan (förslag, ingen migration körd)
+# Databasplan
+
+Fas 1 har en första migration för privata profiler och preferenser. `pnpm test:db` tillämpar den i en isolerad Postgres i minnet och provar RLS, kolumnrättigheter och kaskadradering med simulerade Auth-identiteter. Provet täcker SQL. Supabase Auth och PostgREST återstår att verifiera i en fullständig lokal miljö. [SQL-testmiljön](decisions/0006-local-sql-tests.md) · [Profilmigrationen](../supabase/README.md)
 
 Supabase Postgres, Auth, Storage, Realtime är föreslagna. Färdiga SQL-migrationer och RLS måste utvecklas och testas i fas 0–2 efter schema- och behörighetsbeslut. Tabellenamn nedan är utkast. Primärnycklar opaque UUID, foreign keys, constraints, indexes, timestamptz för händelser. Skriv auktoritativa transitions i transaktioner med revision/version.
 

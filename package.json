@@ -13,7 +13,8 @@
     "build": "tsc -p shared/types/tsconfig.build.json && tsc -p scripts/phase-zero/tsconfig.json && node shared/types/tests/exports.mjs",
     "test:performance": "node scripts/phase-zero/renderer-budget.ts",
     "test:canvas": "node scripts/phase-zero/run-canvas.ts",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:performance && pnpm -r --if-present run check:module"
+    "test:db": "biome lint --error-on-warnings supabase/tests && tsc -p supabase/tests && node --test supabase/tests/*.test.ts",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:performance && pnpm -r --if-present run check:module && pnpm test:db"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",
