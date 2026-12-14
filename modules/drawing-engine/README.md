@@ -536,12 +536,12 @@ Vid två färger gav profilen cirka 3–9 gånger snabbare preview. Edge-körnin
 
 ### D05_PROFILE=input – riktiga verktygsoperationer
 
-Kör i PowerShell med `$env:D05_PROFILE='input'; pnpm --filter @jackbox/drawing-engine run test:browser; Remove-Item Env:D05_PROFILE`. Provet använder tio lager i Edge 159.0.4402.55. Det mäter pensel-/penninmatning och fyllning separat från filterpreview. Tre uppvärmningspar följs av tolv växlande provpar med kandidattabell respektive tvingad exakt radväg. p95 nedan bygger på tolv mätningar per väg. Alla RGBA-byte i kandidatens och reservvägens preview jämförs vid tre provpunkter per scen. Fyllningsscenen kontrollerar även att ett inre pixelvärde ändras och att en yttre pixel förblir identisk.
+Kör i PowerShell med `$env:D05_PROFILE='input'; pnpm --filter @jackbox/drawing-engine run test:browser; Remove-Item Env:D05_PROFILE`. Edge 159.0.4402.55 mäter pennkurva, mjuk pensel och sluten fyllning vid 5, 10 och 20 lager. Tre uppvärmningspar följs av tolv växlande provpar med kandidatväg respektive tvingad exakt radväg. Tabellen visar render-p95 i två separata processer, min–max över processernas p95. Alla RGBA-byte i kandidatens och reservvägens preview jämförs vid tre parade provpunkter per scen och lagerantal. Fyllningsscenen kontrollerar även att ett inre pixelvärde ändras och att en yttre pixel förblir identisk.
 
-| Scen | Verktygstid | Setup p95 rad/tabell | Render p95 rad/tabell | Total preview p95 rad/tabell | Sökväg |
-| --- | ---: | ---: | ---: | ---: | --- |
-| Böjd pennkurva | 4,5–11,9 ms | 0,1–0,2/0,2 ms | 9,7–20,8/9,4–18,8 ms | 9,8–21,0/9,5–19,0 ms | Radväg; intervallet kvalificerade inte för tabellskanning |
-| Mjuk penselkurva | 9,8–36,6 ms | 0,2/0,2–6,4 ms | 14,0–23,8/13,2–30,9 ms | 14,1–23,9/13,4–31,0 ms | Radväg; varierande RGBA-värden, skanning gav högre p95 i en serie |
-| Sluten kontur + fyllning | 2,0–2,2 + 4,3–6,3 ms | 0,1–0,3/0,1 ms | 14,8–16,3/10,1–10,3 ms | 15,0–16,4/10,2–10,4 ms | 15 kandidatkartor, inga kandidat-radrenderingar; exakt reserv korrigerade 3 795 rader |
+| Scen | 5 lager, rad/kandidat | 10 lager, rad/kandidat | 20 lager, rad/kandidat | Sökväg |
+| --- | ---: | ---: | ---: | --- |
+| Böjd pennkurva | 10,6–14,6/10,6–13,6 ms | 11,9–16,8/11,9–18,5 ms | 18,3–28,5/20,0–20,9 ms | Radkorrigering; kandidatvägen väljer samma radväg |
+| Mjuk penselkurva | 11,6–13,8/13,7–31,4 ms | 14,0–22,5/17,0–18,8 ms | 18,4–28,7/18,2–25,7 ms | 5 025 korrigerade rader; guard hoppar över färgskanningen |
+| Sluten kontur + fyllning | 12,3–22,1/10,2–18,9 ms | 14,9–23,4/10,3–25,6 ms | 20,3–30,3/10,1–15,0 ms | Kandidaten bygger 15 färgkartor och korrigerar inga rader |
 
-Två Edge-processer före guard gav stor variation för penn- och penselkurvor; den gamla skanningen kunde också höja penselns p95 trots att den föll tillbaka. Fyllningen fick lägre p95 med kartorna i båda serierna. Efter guarden gav två separata processer render-p95-intervall på 9,2–13,4/9,3–13,5 ms för penna, 13,2–13,6/13,4–13,7 ms för pensel och 14,8–20,0/10,5–11,8 ms för fyllning (tvingad radväg/kandidat). Penselprovet korrigerade 5 025 rader på båda vägarna utan färgskanning; enhetstestet bekräftar att skanningen avbryts före färginspektion. Fyllningskartorna användes i båda processerna. Detta är syntetiska desktopprov på tio lager, inte fysisk mobil eller hela editorns bildfrekvens. Två processer med tolv sampel vardera räcker inte för ett stabilt målbeslut. Kör fler lagerantal och verifiera på äldre mobilhårdvara innan 60-FPS-målet bedöms.
+Två processer med tolv sampel vardera visar fortsatt stor variation, även efter brush-guarden. Kandidaten använde radväg för penna och pensel; fyllningskartorna kvalificerade i båda processerna. Vid 20 lager ligger penna och pensel över 16,7 ms p95, medan fyllningen låg under i båda serierna. Det här är syntetiska desktopprov, inte fysisk mobil eller hela editorns bildfrekvens. Kör fler processer och verifiera på äldre mobilhårdvara innan 60-FPS-målet bedöms.
