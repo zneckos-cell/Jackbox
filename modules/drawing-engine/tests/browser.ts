@@ -171,6 +171,10 @@ try {
   assert.equal((await info()).meta.revision, 3);
   console.log("Viewport checks passed");
   for (const count of [1, 5, 20]) {
+    const render = await page.evaluate((n) => window.probe.benchmarkLayers(n), count);
+    console.log("engine layers", count, "idle cached / active stroke+commit+render ms", render);
+  }
+  for (const count of [1, 5, 20]) {
     await page.evaluate((n) => {
       const surface = document.querySelector("canvas");
       if (!surface) throw Error("canvas");

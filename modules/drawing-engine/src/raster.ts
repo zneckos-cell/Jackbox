@@ -3,6 +3,7 @@ import { floodFill } from "./tools/fill/flood.ts";
 
 export type Stroke = Extract<DrawingOperation, { kind: "stroke" }>["payload"];
 export type Point = Stroke["points"][number];
+export type RasterBounds = { left: number; top: number; right: number; bottom: number };
 
 function rgba(color: string) {
   const packed = Number.parseInt(color.slice(1), 16);
@@ -13,10 +14,12 @@ export class Raster {
   readonly width: number;
   readonly height: number;
   readonly bytes: Uint8ClampedArray<ArrayBuffer>;
+  hasContent = false;
 
   private readonly background: ReturnType<typeof rgba>;
   private readonly composite: Uint8ClampedArray<ArrayBuffer>;
   private brushBase?: Uint8ClampedArray<ArrayBuffer>;
+  private dirty: RasterBounds | undefined;
 
   constructor(width: number, height: number, background: string) {
     this.width = width;
@@ -30,6 +33,8 @@ export class Raster {
 
   clear() {
     this.bytes.fill(0);
+    this.hasContent = false;
+    this.dirty = { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
     if (this.bytes === this.composite) return;
     this.composite.set(this.background);
     const words = new Uint32Array(this.composite.buffer);
@@ -58,11 +63,84 @@ export class Raster {
 
   copyFrom(source: Raster) {
     this.bytes.set(source.bytes);
+    this.hasContent = source.hasContent;
     if (this.bytes !== this.composite) this.composite.set(source.composite);
+    this.dirty = { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
+  }
+
+  consumeDirtyBounds(): RasterBounds | undefined {
+    const dirty = this.dirty;
+    this.dirty = undefined;
+    return dirty;
+  }
+
+  recompose(layers: readonly { raster: Raster; opacity: number }[], bounds?: RasterBounds) {
+    const area = bounds ?? { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
+    const left = Math.max(0, area.left), top = Math.max(0, area.top);
+    const right = Math.min(this.width - 1, area.right), bottom = Math.min(this.height - 1, area.bottom);
+    for (let y = top; y <= bottom; y++) {
+      for (let x = left; x <= right; x++) {
+        const i = (y * this.width + x) * 4;
+        const backgroundAlpha = this.background[3] / 255;
+        let alpha = backgroundAlpha;
+        let red = this.background[0], green = this.background[1], blue = this.background[2];
+        for (const { raster, opacity } of layers) {
+          if (!raster.hasContent || opacity === 0) continue;
+          const sourceAlpha = ((raster.bytes[i + 3] ?? 0) / 255) * opacity;
+          if (!sourceAlpha) continue;
+          const nextAlpha = sourceAlpha + alpha * (1 - sourceAlpha);
+          red = nextAlpha ? ((raster.bytes[i] ?? 0) * sourceAlpha + red * alpha * (1 - sourceAlpha)) / nextAlpha : 0;
+          green = nextAlpha ? ((raster.bytes[i + 1] ?? 0) * sourceAlpha + green * alpha * (1 - sourceAlpha)) / nextAlpha : 0;
+          blue = nextAlpha ? ((raster.bytes[i + 2] ?? 0) * sourceAlpha + blue * alpha * (1 - sourceAlpha)) / nextAlpha : 0;
+          alpha = nextAlpha;
+        }
+        this.composite[i] = red;
+        this.composite[i + 1] = green;
+        this.composite[i + 2] = blue;
+        this.composite[i + 3] = 255 * alpha;
+      }
+    }
+  }
+
+  private markDirty(bounds: RasterBounds) {
+    const left = Math.max(0, bounds.left), top = Math.max(0, bounds.top);
+    const right = Math.min(this.width - 1, bounds.right), bottom = Math.min(this.height - 1, bounds.bottom);
+    if (left > right || top > bottom) return;
+    if (!this.dirty) this.dirty = { left, top, right, bottom };
+    else {
+      this.dirty.left = Math.min(this.dirty.left, left);
+      this.dirty.top = Math.min(this.dirty.top, top);
+      this.dirty.right = Math.max(this.dirty.right, right);
+      this.dirty.bottom = Math.max(this.dirty.bottom, bottom);
+    }
+  }
+
+  compositeFrom(source: Raster, opacity = 1) {
+    if (source.width !== this.width || source.height !== this.height || !Number.isFinite(opacity) || opacity < 0 || opacity > 1)
+      throw new RangeError("invalidComposite");
+    if (opacity === 0 || !source.hasContent) return;
+    this.hasContent = true;
+    for (let i = 0; i < this.composite.length; i += 4) {
+      const sourceAlpha = ((source.bytes[i + 3] ?? 0) / 255) * opacity;
+      if (sourceAlpha === 0) continue;
+      const destinationAlpha = (this.composite[i + 3] ?? 0) / 255;
+      const alpha = sourceAlpha + destinationAlpha * (1 - sourceAlpha);
+      for (const channel of [0, 1, 2] as const) {
+        this.composite[i + channel] = alpha
+          ? ((source.bytes[i + channel] ?? 0) * sourceAlpha + (this.composite[i + channel] ?? 0) * destinationAlpha * (1 - sourceAlpha)) / alpha
+          : 0;
+      }
+      this.composite[i + 3] = 255 * alpha;
+    }
   }
 
   fill(payload: Extract<DrawingOperation, { kind: "fill" }>["payload"]) {
-    floodFill(this.bytes, this.width, this.height, payload, (offset) => this.updateComposite(offset));
+    floodFill(this.bytes, this.width, this.height, payload, (offset) => {
+      this.updateComposite(offset);
+      const pixel = offset / 4;
+      this.markDirty({ left: pixel % this.width, top: Math.floor(pixel / this.width), right: pixel % this.width, bottom: Math.floor(pixel / this.width) });
+    });
+    if (Number.parseInt(payload.color.slice(7, 9), 16) > 0) this.hasContent = true;
   }
 
   render(target: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
@@ -82,6 +160,13 @@ export class Raster {
     const ink = rgba(style.color);
     const erase = style.tool === "eraser";
     if (!erase && ink[3] === 0) return;
+    this.hasContent = true;
+    this.markDirty({
+      left: Math.floor(Math.min(x0, x0 + dx) - radius),
+      top: Math.floor(Math.min(y0, y0 + dy) - radius),
+      right: Math.ceil(Math.max(x0, x0 + dx) + radius),
+      bottom: Math.ceil(Math.max(y0, y0 + dy) + radius),
+    });
     const brush = style.tool === "brush";
     if (brush) this.brushBase ??= new Uint8ClampedArray(this.bytes.length);
     const start = Math.max(0, Math.ceil(y0 + Math.min(0, dy) - radius));

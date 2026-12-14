@@ -29,3 +29,23 @@ Windows, Edge 159.0.4402.55, 1920×1080 och DPR 2. Ett aktivt ritlager komplette
 `engine.sampleColor({ x, y })` läser den synliga kompositen inklusive eventuell förhandsvisning och returnerar `#rrggbbaa` utan att skapa historik. Koordinaterna 0 och 1 motsvarar första respektive sista pixeln längs varje axel. Motorn avrundar till närmaste pixel och kastar `RangeError` för värden utanför intervallet eller icke-ändliga tal.
 
 Gränssnittet ska be om bekräftelse före `engine.clear()`. Anropet rensar dokumentets enda lager till bakgrunden i ett ångrabart steg. Låst lager och pågående drag stoppar rensningen. Journal och återspelning stöder både lagrets id och `composite` som mål i denna enlagersversion.
+
+### Första lagersteget
+
+Motorn stöder nu dokument med ett eller flera rasterlager i normal blandning med opacitet 1. Nya lager får transparenta pixlar och allokeras först när de ritas på eller rensas. `layerCreate` lägger lagret överst, och `layerVisibility` visar eller döljer ett lager. Båda är committade ritoperationer och kan ångras, göras om, återspelas och sparas i samma journalformat v1. Kompositionen följer `orderedLayers` nerifrån och upp; dokumentbakgrunden visas när inga pixlar täcker den.
+
+`createPenDocument` returnerar även det lokala UI-tillståndet `getActiveLayer(): LayerId` och `selectLayer(layerId): DrawingResult`. Valet skapar ingen ritoperation. Motorn tillåter att ett dolt lager väljs och ändras; ett avancerat gränssnitt måste därför tydligt visa när det aktiva lagret är dolt. Ett nytt lager blir aktivt. Om ångra tar bort det aktiva lagret väljs ett synligt olåst lager i första hand, och ritverktyget följer det nya valet.
+
+I detta steg är ta bort, duplicera, byta namn, ändra ordning, lås, opacitet/blandläge, sammanfogning, transformering och filter ännu inte implementerade. Flerlagersdokument begränsas därför tills vidare till normal blandning och opacitet 1. `clear` riktad mot ett lager fungerar; `composite`-rensning avvisas när dokumentet har flera lager. Lager-/pixelfunktionen är endast verifierad lokalt, inte med livesynk, fysisk touch eller 20-lagers arbetsbelastning på mobil.
+
+#### Mätning av lagerkomposition
+
+Provet `pnpm --filter @jackbox/drawing-engine test:browser` kör i headless Edge 159 på Windows, 1920×1080. `engine layers` mäter först uppvärmd, cachad stillbild och därefter operation + rendering efter ett litet nytt penseldrag på varje provpunkt. De senare värdena är en kort synkron arbetsmätning, inte ett fullständigt frame-time- eller mobilprov.
+
+| Lager | Cachad stillbild p50/p95 | Nytt penseldrag + rendering p50/p95 |
+| ---: | ---: | ---: |
+| 1 | 4,6 / 6,9 ms | 3,8 / 6,8 ms |
+| 5 | 2,8 / 4,4 ms | 3,8 / 36,9 ms |
+| 20 | 7,9 / 19,5 ms | 5,0 / 38,5 ms |
+
+Aktiv serie inkluderar input, commit och render; p95 låg över målet 16,7 ms vid 5 och 20 lager, och behöver undersökas vidare. I det separata mus-/pekarprovet låg bildruteintervallet p95 på 16,8–16,9 ms för 1/5/20 statiska visningslager; det provet mäter inte 20 redigerbara ritlager. Dessa korta skrivbordsmätningar godkänner inte mobilprestanda.
