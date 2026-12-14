@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DrawingDocument, DrawingOperation, LayerId } from "@jackbox/types/drawing";
 import { createPenDocument } from "../src/index.ts";
+import { channelTable } from "../src/filters/invert.ts";
 import { Raster } from "../src/raster.ts";
 
 function rendered(raster: Raster) {
@@ -37,6 +38,29 @@ test("D05 cached base matches unrounded composition for all alpha and channel by
     output.previewOverOpaque(source, table);
     assert.deepEqual(rendered(output), rendered(reference));
   }
+});
+
+test("D05 cached stack preserves a filtered lower pixel through a hole and an opaque override", () => {
+  const bottom = new Raster(2, 1, "#00000000");
+  const middle = new Raster(2, 1, "#00000000");
+  const top = new Raster(2, 1, "#00000000");
+  bottom.hasContent = middle.hasContent = top.hasContent = true;
+  bottom.bytes.set([10, 20, 30, 255, 40, 50, 60, 255]);
+  middle.bytes.set([0, 0, 0, 0, 210, 170, 140, 255]);
+  top.bytes.set([50, 90, 130, 127, 60, 80, 120, 128]);
+  const target = LayerId.parse(crypto.randomUUID());
+  const table = channelTable(target, [{ target, preset: "invert", intensity: 1 }]);
+  assert.ok(table);
+  const lower = [
+    { raster: bottom, opacity: 1, table },
+    { raster: middle, opacity: 1 },
+  ];
+  const output = new Raster(2, 1, "#ffffffff");
+  const reference = new Raster(2, 1, "#ffffffff");
+  assert.ok(output.cacheOpaqueBase(lower));
+  output.previewOverOpaque(top, table);
+  reference.recompose([...lower, { raster: top, opacity: 1, table }]);
+  assert.deepEqual(rendered(output), rendered(reference));
 });
 
 test("D05 a translucent background, pixel or layer cannot enter the opaque cache", () => {
