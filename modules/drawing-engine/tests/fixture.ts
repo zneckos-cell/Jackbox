@@ -108,7 +108,7 @@ function measurePreview(engine: typeof pen, target: LayerId, ctx: CanvasRenderin
   }
 }
 export const probe = {
-  profileProduct() {
+  profileProduct(edited = false) {
     const surface = document.createElement("canvas");
     surface.width = 1920;
     surface.height = 1080;
@@ -133,9 +133,9 @@ export const probe = {
     const verify = Raster.prototype.verifySolidPixels;
     const reports = [];
     const history: DrawingOperationType[] = [];
-    const samples = 50;
+    const samples = edited ? 20 : 50;
     let reference = "";
-    for (const legacy of [true, false]) {
+    for (const legacy of edited ? [false] : [true, false]) {
       const engine = createPenDocument(initial);
       let scans = 0,
         preparations = 0;
@@ -150,7 +150,7 @@ export const probe = {
         });
         if (!engine.applyOperation(op).ok) throw Error(kind);
       };
-      if (legacy) {
+      if (legacy || edited) {
         engine.onCommittedOperation((op) => history.push(op));
         for (const [i, layerId] of ids.entries()) {
           const point = { x: i / 20, y: 0.5, pressure: 1 };
@@ -188,14 +188,51 @@ export const probe = {
           show(layerId, false);
         }
         for (const layerId of ids.slice(10)) show(layerId, true);
+        if (edited) {
+          const layerId = ids[11];
+          if (!layerId || !engine.setTool({ tool: "pen", layerId, color: "#fc1e4aff", sizePx: 5 }).ok)
+            throw Error("tool");
+          for (const kind of ["down", "up"] as const) {
+            const point = { x: kind === "down" ? 0.41 : 0.59, y: 0.5, pressure: 1 };
+            if (!engine.input({ kind, pointerId: 1, point }).ok) throw Error("stroke");
+          }
+        }
         scans = 0;
-        const { first, total, lutAndCompose } = measurePreview(engine, target, ctx, samples);
+        const compose = Raster.prototype.recompose;
+        let corrections = 0;
+        if (edited)
+          Raster.prototype.recompose = function (layers, bounds, base) {
+            if (
+              !bounds ||
+              !base ||
+              layers.length !== 10 ||
+              bounds.right - bounds.left > 360 ||
+              bounds.bottom - bounds.top > 8
+            )
+              throw Error("editBounds");
+            corrections++;
+            compose.call(this, layers, bounds, base);
+          };
+        let report: ReturnType<typeof measurePreview>;
+        try {
+          report = measurePreview(engine, target, ctx, samples);
+        } finally {
+          Raster.prototype.recompose = compose;
+        }
+        const { first, total, lutAndCompose } = report;
         const row = ctx.getImageData(0, 540, 1920, 1).data.join(",");
-        if (legacy) reference = row;
+        if (edited) {
+          if (corrections !== samples + 5) throw Error("editPath");
+          const preview = ctx.getImageData(0, 0, 1920, 1080).data;
+          if (!engine.commitFilter().ok) throw Error("commit");
+          engine.render(ctx);
+          const full = ctx.getImageData(0, 0, 1920, 1080).data;
+          if (!full.every((value, i) => value === preview[i])) throw Error("fullPixels");
+        } else if (legacy) reference = row;
         else if (row !== reference) throw Error("productPixels");
         if (preparations !== 10 || scans !== (legacy ? 10 * (samples + 5) : 0))
           throw Error(`productPath ${preparations}/${scans}`);
-        reports.push({ legacy, preparations, scans, first, total, lutAndCompose });
+        reports.push({ legacy, preparations, scans, corrections, first, total, lutAndCompose });
       } finally {
         Raster.prototype.prepareUniformBlend = prepare;
         Raster.prototype.verifySolidPixels = verify;
@@ -341,6 +378,7 @@ export const probe = {
         "cover",
         "translucent",
         "edited",
+        "wideEdit",
         "ordinary",
       ]) {
         const split = scene === "five" ? 2 : 10;
@@ -352,14 +390,21 @@ export const probe = {
           const point = { x: i / 19, y: scene === "spread" ? (i % 2 ? 0 : 1) : 0.5, pressure: 1 };
           entry.raster.draw({ tool: "pen", sizePx: 1, color: "#223344ff" }, point, point, coverage);
         }
-        const translucent = scene === "translucent" || scene === "edited";
+        const translucent = scene === "translucent" || scene === "edited" || scene === "wideEdit";
         if (scene === "dense" || translucent || scene === "ordinary") {
           const template = translucent ? above[0] : first;
           if (!template) throw Error("template");
           template.raster.clear();
           fill(template.raster, translucent ? "#22334480" : "#223344ff");
           for (const entry of scene === "ordinary" ? lower : above) entry.raster.copyFrom(template.raster);
-          if (scene === "edited") {
+          if (scene === "wideEdit") {
+            template.raster.draw(
+              { tool: "pen", color: "#751329ff", sizePx: 3 },
+              { x: 0, y: 0, pressure: 1 },
+              { x: 1, y: 1, pressure: 1 },
+              coverage,
+            );
+          } else if (scene === "edited") {
             const point = { x: 1, y: 0.5, pressure: 1 };
             template.raster.draw({ tool: "pen", color: "#751329ff", sizePx: 1 }, point, point, coverage);
           }
@@ -430,10 +475,14 @@ export const probe = {
         }
         result.recompose = original;
         const expectedBands =
-          scene === "spread" ? 50 : scene === "five" || scene === "twenty" || scene === "cover" ? 25 : 0;
+          scene === "spread"
+            ? 50
+            : scene === "five" || scene === "twenty" || scene === "cover" || scene === "edited"
+              ? 25
+              : 0;
         if (
           bounded !== expectedBands ||
-          full !== (scene === "edited" ? 25 : 0) ||
+          full !== (scene === "wideEdit" ? 25 : 0) ||
           maps !== (scene === "translucent" ? 25 : 0) ||
           ordinary !== (scene === "ordinary" ? 25 : 0)
         )

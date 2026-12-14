@@ -407,3 +407,29 @@ Sätt `D05_PROFILE=product` före `pnpm --filter @jackbox/drawing-engine run tes
 | Intern | 0 | 8,6 | 9,0/11,2 | 11,3 |
 
 Räknare verifierade tio förberedelser för topplager i båda fallen. Hela mittraden i Canvas var identisk vid sista intensiteten. Tabellen ovan avser den första versionen med intern läsning (`a64b8d3`). Vid en upprepning där enbart tal skickades till cachen gav A p50/p95 21,9/28,6 ms och B 8,9/9,5 ms. B:s första bild tog 8,6 ms och högsta varma tiden blev 11,0 ms. Antalet fulla kontroller var återigen 550 respektive 0. Provet gäller en körning på dator och isolerar ett flöde med enfärgade fyllningar. **D05 är fortsatt öppet** för långsammare reservfall och mobil verifiering.
+
+#### Förhandsvisning efter lokala drag på täta fyllningar
+
+För varje privat raster med helfyllning sparas efter första draget en rektangel med fyra heltalsgränser. Den omfattar alla drag sedan fyllningen, även när motorn redan har renderat de ändrade pixlarna. Det tidigare beviset om helfyllning tas bort direkt. Rektangeln visar endast var färgen kan avvika. Kopiering tar med en egen kopia av gränserna. Rensning, ändrande delfyllning och sammanslagning tar bort dem.
+
+När målet och samtliga överlager är privata och bara har sådana ändringar eller är helfyllda kan motorn använda en gemensam rektangel. Om den täcker högst en åttondel av bilden hämtas varje lagers aktuella färg från ett hörn utanför den. Motorn beräknar en ny tabell på 768 byte för bilden och räknar sedan om hela rektangeln från det råa opaka underlaget med alla lager i ursprunglig ordning. Inget avrundat mellanresultat läses tillbaka. Gränsen är en försiktig avvägning för att undvika dubbelt arbete över stora ytor. Större ändringar, okänd historik och exponerade råbuffertar använder de tidigare beräkningsvägarna. Ingen fullbildsbuffert har tillkommit i motorn.
+
+##### Dokumentprov
+
+Sätt `D05_PROFILE=edit` före `pnpm --filter @jackbox/drawing-engine run test:browser`. Provet använder samma 20 lager och tio toppförhandsvisningar som dokumentprovet ovan. Ett fem pixlar brett penndrag går från 41 till 59 procent av bildbredden mitt på lager 12. Förhandsvisningen av invertering på lager 11 går från intensitet 0 till 1. Edge 159.0.4402.55 körde 1920×1080 med fem uppvärmningar inklusive första bilden och 20 uppmätta bilder. Tiderna omfattar `previewFilter` och `render` i ms. Motorkoden från `43865e3` kördes först med det lokalt tillagda provet. Efter ändringen verifierade även en räknare att samtliga 25 bilder gjorde en begränsad korrigering. I båda körningarna jämfördes alla 8 294 400 kanaler i sista bilden med en efterföljande bekräftad filtrering utanför tidtagningen.
+
+| Version | Första | Varm p50/p95 | Max |
+| --- | ---: | ---: | ---: |
+| Före | 253,3 | 244,3/249,5 | 251,9 |
+| Efter | 9,9 | 9,1/9,3 | 9,4 |
+
+##### Parvis kontroll av liten och stor redigering
+
+`D05_PROFILE=middle` jämför full omkomposition A med motorns vägval B i samma raster. Första A kördes före första B, därefter fyra uppvärmningspar och 20 uppmätta par med växlande ordning. De nio överlagren har alfa 128. Det lilla märket är en pixel på första överlagret och det stora är ett tre pixlar brett diagonalt drag mellan motsatta hörn. Tider i ms inklusive Canvas-publicering.
+
+| Redigering | Första A/B | Varm A p50/p95 | Varm B p50/p95 | Max A/B |
+| --- | ---: | ---: | ---: | ---: |
+| En pixel | 266,9/7,3 | 267,2/269,6 | 7,1/7,3 | 270,6/7,4 |
+| Diagonal | 269,4/272,2 | 267,6/269,6 | 267,6/268,9 | 270,1/270,0 |
+
+Räknarna bekräftade 25 begränsade korrigeringar för den lilla ändringen och 25 fulla omkompositioner för diagonalen. **D05 är fortsatt öppet.** En stor rektangel kan även uppstå vid två små drag långt från varandra. Den vägen överskrider fortfarande 16,7 ms. Fysisk mobil och stabilitet mellan enheter återstår.

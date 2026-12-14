@@ -245,6 +245,8 @@ try {
     assert.ok(resize.render.n >= 30);
     console.log(count, "resize", resize);
   }
+  if (process.env.D05_PROFILE === "edit")
+    console.log("profile", browser.version(), JSON.stringify(await page.evaluate(() => window.probe.profileProduct(true))));
   if (process.env.D05_PROFILE === "product")
     console.log("profile", browser.version(), JSON.stringify(await page.evaluate(() => window.probe.profileProduct())));
   if (process.env.D05_PROFILE === "solid")
