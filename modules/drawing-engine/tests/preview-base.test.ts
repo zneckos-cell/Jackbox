@@ -362,6 +362,11 @@ test("D05 fractional and invisible top layers match full composition with and wi
         })),
       }),
     );
+    // The viewer receives only committed operations and always uses full composition.
+    const viewer = createPenDocument(engine.getDocumentMeta());
+    engine.onCommittedOperation((operation) => {
+      assert.ok(viewer.replay({ operation, resultingRevision: operation.baseRevision + 1 }).ok);
+    });
     function apply(kind: string, payload: unknown) {
       const { drawingId, revision } = engine.getDocumentMeta();
       assert.ok(
@@ -401,6 +406,10 @@ test("D05 fractional and invisible top layers match full composition with and wi
           if (opacity === 0) assert.deepEqual(preview, original);
           else assert.notDeepEqual(preview, original);
           assert.ok(engine.commitFilter().ok);
+          assert.deepEqual(
+            preview,
+            points.map((point) => viewer.sampleColor(point)),
+          );
           assert.deepEqual(pixels(), preview);
           assert.ok(engine.undo().ok);
           assert.deepEqual(pixels(), original);
