@@ -42,7 +42,7 @@ Detta är en lokal motorprototyp, inte ett prestandalöfte. D05 är fortsatt öp
 
 ## Pipett och rensa
 
-Pipetten hämtar färgen från den synliga bilden, inklusive alfa, och återgår till föregående verktyg eller till penna efter suddgummi. Ett manuellt färgval blir helt täckande. Färgprov ändrar varken bilden eller historiken.
+Pipetten hämtar färgen från den synliga bilden, inklusive alfa och en aktiv tillfällig filterförhandsvisning, och återgår till föregående verktyg eller till penna efter suddgummi. Välj **Original** före provtagning om du vill läsa den sparade bilden i stället. Ett manuellt färgval blir helt täckande. Färgprov ändrar varken bilden eller historiken.
 
 Rensa gäller det aktiva lagret. Avbryt eller Escape stänger frågan utan ändring. En bekräftad rensning sparas som ett steg och kan ångras även efter omladdning.
 

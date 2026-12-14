@@ -69,6 +69,15 @@ test("D05 invert preview, original, commit and history survive journal reload", 
   assert.equal(await revision(), afterStroke);
   assert.ok(await cancel.isEnabled());
   assert.ok(await apply.isEnabled());
+
+  // The picker samples what the user sees, including an active temporary preview.
+  await page.locator("#tool").selectOption("picker");
+  await tapAt(0.5, 0.5);
+  assert.equal(await page.locator("#color").inputValue(), "#00ffff");
+  assert.ok((await page.locator("#filterStatus").innerText()).includes("Förhandsvisar"));
+  assert.ok(await cancel.isEnabled());
+  await pixel(0.5, 0.5, [0, 255, 255, 255]);
+  await page.locator("#tool").selectOption("pen");
   await cancel.click();
   await pixel(0.5, 0.5, original);
   assert.ok(await preview.evaluate((node) => node === document.activeElement));
@@ -180,17 +189,41 @@ test("D05 preview follows the selected layer and cancels on edits, locks and hid
   await pixel(0.25, 0.25, layerTwoBlue);
   await pixel(0.75, 0.75, [255, 0, 0, 255]);
 
-  await commit(() => page.getByRole("button", { name: "Lås Lager 1" }).click());
+  const preview = page.getByRole("button", { name: "Förhandsvisa" });
+  const original = page.getByRole("button", { name: "Original" });
+  const apply = page.getByRole("button", { name: "Tillämpa filter" });
+  const intensity = page.getByRole("slider", { name: "Styrka" });
+
+  // Locking the current preview target commits one layer operation and clears the preview.
+  await preview.click();
+  await pixel(0.25, 0.25, [255, 255, 0, 255]);
+  const beforeLock = await revision();
   await commit(() => page.getByRole("button", { name: "Lås Lager 2" }).click());
-  assert.ok(await page.getByRole("slider", { name: "Styrka" }).isDisabled());
-  assert.ok((await page.locator("#filterStatus").innerText()).includes("Lås upp det aktiva lagret"));
+  assert.equal(await revision(), beforeLock + 1);
+  assert.ok(await original.isDisabled());
+  assert.ok(await apply.isDisabled());
+  assert.ok((await page.locator("#filterStatus").innerText()).includes("togs bort"));
+  assert.ok(await radios.nth(1).isChecked(), "locking the active layer selects the visible unlocked fallback");
+  assert.ok(await intensity.isEnabled());
+  await pixel(0.25, 0.25, layerTwoBlue);
+
+  // Return to layer 2, lock the other layer, then hide layer 2 during its active preview.
   await commit(() => page.getByRole("button", { name: "Lås upp Lager 2" }).click());
-  assert.ok(await page.getByRole("slider", { name: "Styrka" }).isEnabled());
+  await radios.nth(0).check();
+  await commit(() => page.getByRole("button", { name: "Lås Lager 1" }).click());
+  await preview.click();
+  await pixel(0.25, 0.25, [255, 255, 0, 255]);
+  const beforeHide = await revision();
   await commit(() => page.getByRole("checkbox", { name: "Dölj Lager 2" }).click());
-  assert.ok(await page.getByRole("slider", { name: "Styrka" }).isDisabled());
+  assert.equal(await revision(), beforeHide + 1);
+  assert.ok(await original.isDisabled());
+  assert.ok(await apply.isDisabled());
+  assert.ok(await intensity.isDisabled());
   assert.ok((await page.locator("#filterStatus").innerText()).includes("Visa det aktiva lagret"));
+  await pixel(0.25, 0.25, layerTwoBlue);
   await commit(() => page.getByRole("checkbox", { name: "Visa Lager 2" }).click());
-  assert.ok(await page.getByRole("slider", { name: "Styrka" }).isEnabled());
+  assert.ok(await intensity.isEnabled());
+  assert.ok((await page.locator("#filterStatus").innerText()).includes("togs bort"));
   assert.deepEqual(errors, []);
 });
 
