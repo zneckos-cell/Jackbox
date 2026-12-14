@@ -271,7 +271,7 @@ test("D05 edits at the area threshold fall back after extension or aliased rende
     actual.composeMiddle(layers, cache);
     reference.recompose(layers);
     assert.deepEqual(bytes(actual), bytes(reference));
-    assert.equal(spy.mock.callCount(), bounded ? 10 : 1);
+    assert.equal(spy.mock.callCount(), bounded ? height : 1);
     if (bounded)
       for (const [y, call] of spy.mock.calls.entries())
         assert.deepEqual(call.arguments[1], { left: 0, top: y, right: 31, bottom: y });
@@ -287,7 +287,7 @@ test("D05 edits at the area threshold fall back after extension or aliased rende
     );
   };
   const halfRows = () => {
-    for (let y = 0; y < 10; y++) {
+    for (let y = 0; y < height; y++) {
       dot(0, y);
       dot(31, y);
     }
