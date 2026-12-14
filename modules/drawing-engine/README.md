@@ -71,3 +71,17 @@ Motorn kombinerar upp till 64 sparade filter i dokumentet i operationsordning. V
 | 20 | 298,8 | 318,6 |
 
 Full omkomposition överskrider tidsbudgeten 16,7 ms vid alla tre lagerantal. Undersök återanvändning av oförändrade lager vid intensitetsändringar och mät igen före en interaktiv panel. Mobilprestanda återstår att verifiera.
+
+#### Uppföljning av invertering på översta synliga lagret
+
+När översta synliga lagret har opacitet 1 kan täckande pixlar skrivas direkt från lagrets råa färgkanaler genom uppslagstabellen. Genomskinliga hål får återanvända föregående komposit endast vid ny intensitet för samma förhandsvisade lager och revision. Ett okänt hål eller en halvtransparent pixel utlöser full omkomposition av hela bilden, även om en del redan skrivits. Metoden kräver ingen extra bildbuffert.
+
+Samma Edge-prov, dator och bildstorlek som ovan. Första anropet mäts separat vid intensitet 0 efter övriga ritprov. Därefter redovisas samma 20 värden efter totalt fem uppvärmningsanrop. Jämförelsen gäller synkron förhandsvisning inklusive Canvas-rendering på ett fyllt ogenomskinligt översta lager.
+
+| Lager | Tidigare p95 ms | Första anrop ms | Ny p50 ms | Ny p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 61,8 | 11,4 | 10,7 | 13,4 |
+| 5 | 126,0 | 14,7 | 10,9 | 13,4 |
+| 20 | 318,6 | 12,9 | 9,8 | 13,0 |
+
+Detta fall klarade 16,7 ms i mätningen. Lägre lager, delvis transparenta pixlar, ändrad lageropacitet och uppdatering efter bekräftelse eller avbrott kan fortfarande kräva full omkomposition. Tidsbudgeten för dessa fall är inte verifierad. D05 är fortsatt öppet.

@@ -88,9 +88,11 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   let previewRaster: Raster | undefined;
   let previewCoverage: Uint8Array | undefined;
   let filterPreview: FilterOperation | undefined;
+  let renderedFilterTarget: Raster | undefined;
   function cancelFilterPreview() {
     if (!filterPreview) return;
     filterPreview = undefined;
+    renderedFilterTarget = undefined;
     compositeDirty = true;
   }
   let compositeDirty = true;
@@ -355,7 +357,18 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
           : bounds;
       }
     } else for (const raster of rasters.values()) raster.consumeDirtyBounds();
-    if (compositeDirty || dirty) compositeRaster.recompose(layers, dirty);
+    if (compositeDirty || dirty) {
+      const top = layers.at(-1);
+      const target = filterPreview?.payload.target;
+      const preview = target && target !== "composite" ? rasters.get(target) : undefined;
+      // Only a fully visible top layer can replace opaque pixels without blending.
+      const direct = preview && top?.raster === preview && top.opacity === 1 ? top : undefined;
+      if (!direct?.table || !compositeRaster.previewTop(direct.raster, direct.table, renderedFilterTarget === preview)) {
+        // The direct path may have written a prefix before encountering mixed alpha.
+        compositeRaster.recompose(layers, direct ? undefined : dirty);
+      }
+      renderedFilterTarget = direct?.raster;
+    }
     compositeDirty = false;
     return compositeRaster;
   }

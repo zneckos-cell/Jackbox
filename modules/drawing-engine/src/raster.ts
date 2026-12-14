@@ -75,6 +75,25 @@ export class Raster {
     return dirty;
   }
 
+  // A repeated intensity change cannot affect holes in the same layer. Mixed
+  // alpha or uncached holes require the exact unrounded compositor instead.
+  previewTop(source: Raster, table: Uint8Array, reuseHoles: boolean): boolean {
+    const bytes = source.bytes;
+    const out = this.composite;
+    for (let i = 0; i < bytes.length; i += 4) {
+      const alpha = bytes[i + 3];
+      if (alpha !== 255) {
+        if (reuseHoles && alpha === 0) continue;
+        return false;
+      }
+      out[i] = table[bytes[i] ?? 0] ?? 0;
+      out[i + 1] = table[bytes[i + 1] ?? 0] ?? 0;
+      out[i + 2] = table[bytes[i + 2] ?? 0] ?? 0;
+      out[i + 3] = 255;
+    }
+    return true;
+  }
+
   recompose(layers: readonly { raster: Raster; opacity: number; table?: Uint8Array | undefined }[], bounds?: RasterBounds) {
     const area = bounds ?? { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
     const left = Math.max(0, area.left), top = Math.max(0, area.top);

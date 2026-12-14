@@ -176,6 +176,7 @@ export const probe = {
       if (index >= warmupSamples) activeStrokeTimes.push(performance.now() - start);
     }
     const previewTimes: number[] = [];
+    let firstPreviewMs: number | undefined;
     if (measureFilter) {
       // Cover the target layer and exercise the full image, including lookup and composition.
       const at = { x: 0, y: 0, pressure: 1 };
@@ -190,7 +191,9 @@ export const probe = {
         const start = performance.now();
         if (!engine.previewFilter({target:lastLayer,preset:"invert",intensity:i/24}).ok) throw Error("filter");
         engine.render(context);
-        if (i >= 5) previewTimes.push(performance.now()-start);
+        const elapsed = performance.now() - start;
+        if (i === 0) firstPreviewMs = elapsed;
+        if (i >= 5) previewTimes.push(elapsed);
       }
       if (rgb() !== "237,203,169,255") throw Error("previewPixel");
       engine.cancelFilterPreview();
@@ -200,7 +203,7 @@ export const probe = {
       engine.render(context);
       if (rgb() !== "237,203,169,255") throw Error("committedPixel");
     }
-    return { preview: stats(previewTimes), idle: stats(times), activeStrokeAndRender: stats(activeStrokeTimes), sampleCount: activeStrokeTimes.length, warmupSamples };
+    return { firstPreviewMs, preview: stats(previewTimes), idle: stats(times), activeStrokeAndRender: stats(activeStrokeTimes), sampleCount: activeStrokeTimes.length, warmupSamples };
   },
   start() {
     inputs.length = renders.length = frames.length = 0;
