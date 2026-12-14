@@ -159,3 +159,14 @@ Samma Edge 159.0.4402.55 och 1920×1080 med fem lager och fyllning med alfa 128 
 | Överst | 16,3 / 34,2 / 37,2 | 16,8 / 17,9 / 18,9 | 40,4 / 62,9 |
 
 Mittenlagret använder den ändrade beräkningen. Översta lagret använder en separat oförändrad väg och visar också stor variation i p95. En körning per version visar ingen stabil prestandavinst. Båda p95 efter ändringen överskrider 16,7 ms. **D05 är fortsatt öppet.**
+
+#### Oberoende kontroll efter integration i `c323bfe`
+
+Samordnaren upprepade provet i en separat Edge-körning med fem lager och alfa 128 vid 1920×1080. Varje serie omfattade 20 mätningar efter uppvärmning. Alla tider anges i ms.
+
+| Filtermål | Första anrop | p50 | p95 |
+| --- | ---: | ---: | ---: |
+| Mitten | 82,6 | 61,9 | 68,4 |
+| Överst | 53,1 | 17,6 | 19,2 |
+
+Båda p95 översteg målet på 16,7 ms. Variationen mellan körningarna gör att en stabil prestandavinst fortfarande inte är verifierad. **D05 är fortsatt öppet.**
