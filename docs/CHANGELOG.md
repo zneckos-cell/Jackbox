@@ -3,6 +3,7 @@
 ## 2026-12-15 | Ritmotor · realistiska previewprofiler
 
 * `D05_PROFILE=input` mäter pennkurva, mjuk penselkurva och sluten kontur med fyllning genom ritmotorns inputväg, och skiljer operation, preview-setup och render från varandra. Kandidatens och den exakta radreservens pixlar matchade i tre parade kontrollpunkter per scen. Två Edge-processer med tolv mätningar per väg gav render-p95-intervall på 9,7–20,8/9,4–18,8 ms för penna, 14,0–23,8/13,2–30,9 ms för pensel och 14,8–16,3/10,1–10,3 ms för fyllning (radväg/tabell tillåten). Skanningen höjde penselns p95 i en serie; fyllningsscenen använde tabeller i båda serierna. Fyllningsprovet bekräftar ändrat inre och oförändrad utsida. `pnpm --filter @jackbox/drawing-engine run check:module` passerade (93/93) och Edge-provet passerade. Mätningen är syntetisk desktopdata; fysisk mobil och stabil 60 FPS återstår.
+* Commit `1b1b97b` lägger till ett privat, konservativt brush-hint som hoppar över den valfria färgskanningen efter penseldrag i ett spårat raster. Exakt radkorrigering används fortsatt och komplett fyllning återställer hintens baslinje. 94/94 modultester passerade efter integration. Edge-provet efter guard verifierade byteparitet och mätte p95 13,2 ms för tvingad radväg mot 13,4 ms med guard för mjuk pensel; sluten fyllning gav 14,8/10,5 ms och använder fortsatt färgtabellerna. En enstaka desktopprocess visar ännu inte stabil 60 FPS eller mobilbeteende.
 
 ## 2026-12-14 | Fas 2 · Ritverktyg, vy och lokal lobby
 
