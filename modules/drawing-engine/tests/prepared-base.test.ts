@@ -203,3 +203,51 @@ test("D05 prepared sparse filtered base matches ordinary full replay including h
   assert.deepEqual(renderReference(), filtered);
   assert.equal(full.mock.calls.at(-1)?.arguments[0].length, 2);
 });
+
+test("D05 sparse scan bounds survive dirty consumption, copies, erasure, clear, fill and merge", () => {
+  const width = 7,
+    height = 5;
+  const layer = () => new Raster(width, height, "#00000000");
+  const source = layer();
+  const copy = layer();
+  const actual = new Raster(width, height, "#abcdefFF");
+  const reference = new Raster(width, height, "#abcdefFF");
+  const verify = (raster: Raster) => {
+    raster.consumeDirtyBounds();
+    const stack = [{ raster, opacity: 1 }];
+    assert.ok(actual.cacheOpaqueBase(stack));
+    actual.recompose([], undefined, true);
+    reference.recompose(stack);
+    for (let i = 0; i < width * height; i++) {
+      const point = { x: (i % width) / (width - 1), y: Math.floor(i / width) / (height - 1) };
+      assert.equal(actual.sampleColor(point), reference.sampleColor(point));
+    }
+  };
+  const dot = (raster: Raster, x: number, y: number, tool: "pen" | "eraser" = "pen") => {
+    const point = { x, y, pressure: 1 };
+    raster.draw({ tool, sizePx: 1, color: "#342190ff" }, point, point, new Uint8Array(width * height));
+    verify(raster);
+  };
+  dot(source, 0.5, 0.5);
+  copy.copyFrom(source);
+  dot(copy, 0, 0.5);
+  verify(source);
+  dot(source, 1, 1);
+  dot(source, 0, 0);
+  copy.copyFrom(source);
+  source.clear();
+  verify(copy);
+  dot(copy, 0, 0, "eraser");
+  dot(source, 0.5, 0.5);
+  source.compositeFrom(copy);
+  verify(source);
+  copy.clear();
+  dot(copy, 1, 0);
+  copy.fill({
+    layerId: LayerId.parse(crypto.randomUUID()),
+    at: { x: 0, y: 0, pressure: 1 },
+    color: "#ffcc00ff",
+    tolerance: 0,
+  });
+  verify(copy);
+});

@@ -108,6 +108,58 @@ function measurePreview(engine: typeof pen, target: LayerId, ctx: CanvasRenderin
   }
 }
 export const probe = {
+  profileFullRender() {
+    const width = 1920, height = 1080;
+    const surface = document.createElement("canvas");
+    surface.width = width;
+    surface.height = height;
+    const ctx = surface.getContext("2d");
+    if (!ctx) throw Error("context");
+    const result = new Raster(width, height, "#ffffffff");
+    const lower = Array.from({ length: 19 }, () => ({ raster: new Raster(width, height, "#00000000"), opacity: 1 }));
+    const top = [{ raster: new Raster(width, height, "#00000000"), opacity: 0.5 }];
+    const fill = (raster: Raster, color: string) => raster.fill({
+      layerId: LayerId.parse(crypto.randomUUID()), color, at: {x: 0,y: 0,pressure: 1}, tolerance: 0,
+    });
+    const target = top[0];
+    const first = lower[0];
+    if (!target || !first) throw Error("layers");
+    fill(target.raster, "#12345680");
+    const coverage = new Uint8Array(width * height);
+    const reports = [];
+    for (const scene of ["empty", "one", "sparse", "dense"]) {
+      if (scene === "dense") {
+        first.raster.clear();
+        fill(first.raster, "#223344ff");
+        for (const entry of lower.slice(1)) entry.raster.copyFrom(first.raster);
+      } else {
+        for (const [i, entry] of lower.entries()) {
+          if (!(scene === "one" && i === 0) && !(scene === "sparse" && i > 0)) continue;
+          const point = {x:i/19,y:0.5,pressure:1};
+          entry.raster.draw({tool:"pen",sizePx:1,color:"#223344ff"},point,point,coverage);
+        }
+      }
+      const prefix: number[] = [], blend: number[] = [], publish: number[] = [], total: number[] = [];
+      for (let n = -3; n < 20; n++) {
+        const start = performance.now();
+        if (!result.cacheOpaqueBase(lower,true)) throw Error("prefix");
+        const cached = performance.now();
+        result.recompose(top, undefined, true);
+        const composed = performance.now();
+        result.render(ctx);
+        const end = performance.now();
+        if (n < 0) continue;
+        prefix.push(cached-start);
+        blend.push(composed-cached);
+        publish.push(end-composed);
+        total.push(end-start);
+      }
+      const pixel = ctx.getImageData(0,540,1,1).data.join(",");
+      if (pixel !== (scene === "empty" ? "196,204,213,255" : "30,51,73,255")) throw Error(scene+pixel);
+      reports.push({scene,prefix:stats(prefix),blend:stats(blend),publish:stats(publish),total:stats(total)});
+    }
+    return reports;
+  },
   checkRenderBuffers() {
     const Native = globalThis.ImageData;
     const run = (mode: "native" | "copy" | "throw") => {

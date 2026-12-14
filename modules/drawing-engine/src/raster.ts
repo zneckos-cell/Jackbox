@@ -18,8 +18,12 @@ export class Raster {
   readonly bytes: Uint8ClampedArray<ArrayBuffer>;
   hasContent = false;
 
-  // Conservative hint only. The prefix pass still validates every source byte.
+  // Conservative hint only. The prefix pass still checks every candidate pixel.
   private mayHaveMixedAlpha = false;
+  // Conservative byte range for layer writes, independent of consumed dirty
+  // rectangles. Erasing never shrinks the range. Unknown ranges scan in full.
+  private firstWrite = 0;
+  private endWrite = 0;
   private readonly background: ReturnType<typeof rgba>;
   private readonly composite: Uint8ClampedArray<ArrayBuffer>;
   private brushBase?: Uint8ClampedArray<ArrayBuffer>;
@@ -39,6 +43,8 @@ export class Raster {
   clear() {
     this.bytes.fill(0);
     this.hasContent = false;
+    this.firstWrite = this.bytes.length;
+    this.endWrite = 0;
     this.mayHaveMixedAlpha = false;
     this.dirty = { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
     if (this.bytes === this.composite) return;
@@ -48,6 +54,8 @@ export class Raster {
   }
 
   private updateComposite(i: number) {
+    if (i < this.firstWrite) this.firstWrite = i;
+    if (i + 4 > this.endWrite) this.endWrite = i + 4;
     const byte = this.bytes[i + 3] ?? 0;
     if (byte !== 0 && byte !== 255) this.mayHaveMixedAlpha = true;
     if (this.bytes === this.composite) return;
@@ -72,6 +80,8 @@ export class Raster {
   copyFrom(source: Raster) {
     this.bytes.set(source.bytes);
     this.hasContent = source.hasContent;
+    this.firstWrite = source.firstWrite;
+    this.endWrite = source.endWrite;
     this.mayHaveMixedAlpha = source.mayHaveMixedAlpha;
     if (this.bytes !== this.composite) this.composite.set(source.composite);
     this.dirty = { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
@@ -118,13 +128,28 @@ export class Raster {
       if (!raster.hasContent || opacity === 0) continue;
       if (opacity !== 1) return false;
       const bytes = raster.bytes;
-      for (let i = 0; i < bytes.length; i += 4) {
+      const sparse = raster.endWrite > 0 && raster.endWrite - raster.firstWrite <= bytes.length / 2;
+      const start = sparse ? raster.firstWrite : 0;
+      const end = sparse ? raster.endWrite : bytes.length;
+      // Copy RGBA together only when the source alpha equals the opaque
+      // destination alpha. Both views use the same native byte order.
+      if (!table) {
+        const source = new Uint32Array(bytes.buffer);
+        for (let p = start / 4; p < end / 4; p++) {
+          const alpha = bytes[p * 4 + 3];
+          if (!alpha) continue;
+          if (alpha !== 255) return false;
+          words[p] = source[p] ?? 0;
+        }
+        continue;
+      }
+      for (let i = start; i < end; i += 4) {
         const alpha = bytes[i + 3];
         if (!alpha) continue;
         if (alpha !== 255) return false;
         for (let c = i; c < i + 3; c++) {
           const value = bytes[c] ?? 0;
-          base[c] = table?.[value] ?? value;
+          base[c] = table[value] ?? value;
         }
       }
     }
@@ -225,6 +250,8 @@ export class Raster {
     if (opacity === 0 || !source.hasContent) return;
     this.hasContent = true;
     this.mayHaveMixedAlpha = true;
+    this.firstWrite = 0;
+    this.endWrite = this.bytes.length;
     for (let i = 0; i < this.composite.length; i += 4) {
       const sourceAlpha = ((source.bytes[i + 3] ?? 0) / 255) * opacity;
       if (sourceAlpha === 0) continue;

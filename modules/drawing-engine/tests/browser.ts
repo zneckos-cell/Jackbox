@@ -245,6 +245,8 @@ try {
     assert.ok(resize.render.n >= 30);
     console.log(count, "resize", resize);
   }
+  if (process.env.D05_PROFILE === "1")
+    console.log("profile", browser.version(), JSON.stringify(await page.evaluate(() => window.probe.profileFullRender())));
   await page.evaluate(() => window.probe.dispose());
   assert.deepEqual(errors, []);
 } finally {
