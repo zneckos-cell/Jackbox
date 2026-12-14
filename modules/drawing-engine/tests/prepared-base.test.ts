@@ -52,7 +52,7 @@ function fixture(background = "#f3a342ff", lowerColor = "#3443adff", lowerOpacit
   apply("fill", { layerId: top, color: "#12568980", tolerance: 0, at: points[0] });
   apply("layerOpacity", { layerId: bottom, opacity: lowerOpacity });
   apply("layerOpacity", { layerId: top, opacity: 0.5 });
-  return { engine, apply, pixels, preview, bottom, top, points };
+  return { engine, apply, pixels, preview, bottom, top, points, initial, ops };
 }
 
 test("D05 full render prepares the top base once, dirty rectangles and revisions invalidate it", (t) => {
@@ -169,4 +169,37 @@ test("D05 100 small strokes keep bounded renders after an ordinary full composit
     const bounds = entry.arguments[1];
     assert.ok(bounds && bounds.right - bounds.left <= 2 && bounds.bottom - bounds.top <= 2);
   }
+});
+
+test("D05 prepared sparse filtered base matches ordinary full replay including holes", (t) => {
+  const { engine, apply, pixels, preview, bottom, points, initial, ops } = fixture();
+  apply("clear", { target: bottom });
+  assert.ok(engine.setTool({ tool: "pen", layerId: bottom, sizePx: 1, color: "#345678ff" }).ok);
+  for (const point of [points[0], points[2]]) {
+    assert.ok(point);
+    for (const kind of ["down", "up"] as const) assert.ok(engine.input({ kind, pointerId: 1, point }).ok);
+  }
+  apply("filterApply", { target: bottom, preset: "invert", intensity: 0.73 });
+  const cache = t.mock.method(Raster.prototype, "cacheOpaqueBase");
+  const original = pixels();
+  assert.equal(cache.mock.callCount(), 1);
+  assert.equal(cache.mock.calls[0]?.result, true);
+  assert.ok(cache.mock.calls[0]?.arguments[0][0]?.table);
+  assert.notEqual(original[0], original[1]);
+  assert.equal(original[1], original[3]);
+  const filtered = preview();
+  assert.equal(cache.mock.callCount(), 1);
+  assert.notDeepEqual(filtered, original);
+  assert.ok(engine.commitFilter().ok);
+
+  cache.mock.mockImplementation(() => false);
+  const viewer = createPenDocument(initial);
+  const renderReference = () => points.map((p) => viewer.sampleColor(p));
+  const full = t.mock.method(Raster.prototype, "recompose");
+  for (const op of ops) {
+    if (op === ops.at(-1)) assert.deepEqual(renderReference(), original);
+    assert.ok(viewer.replay({ operation: op, resultingRevision: op.baseRevision + 1 }).ok);
+  }
+  assert.deepEqual(renderReference(), filtered);
+  assert.equal(full.mock.calls.at(-1)?.arguments[0].length, 2);
 });

@@ -264,6 +264,8 @@ Varje godkänd operation, återställning eller delrendering gör det förberedd
 
 Sätt `D05_BLEND_AB=prefix` före `pnpm --filter @jackbox/drawing-engine run test:browser`. Se `blendReport`. Edge 159.0.4402.55 körde 1920×1080 med enhetlig alfa 128 och lageropacitet 0,5 överst samt glesa, opaka märken under. Tabellen visar intervall över tre serier i ms per version och lagerantal. Varje serie började med en ordinarie helrendering efter opacitetsändring eller avbruten förhandsvisning. Första förhandsvisningen mättes därefter separat och ingår i fem uppvärmningar före 100 mätningar. Aktivt drag avser ett separat prov med 20 uppvärmningar och 100 små penndrag inklusive bekräftelse och rendering per serie.
 
+Före avser motorkoden i `302bb4d` med samma mätprov som efter i `10a033d`. Baslinjen kördes först och den ändrade versionen därefter. Körordningen växlades aldrig, så belastnings- och ordningseffekter kan påverka jämförelsen. Enlagersfallet är en kontroll eftersom förberedelsen kräver minst två synliga lager.
+
 | Lager | Version | Ordinarie helrendering | Första förhandsvisning | Varm p50 | Varm p95 | Aktivt drag p95 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 | Före | 45,0–56,0 | 15,2–17,4 | 13,8–16,2 | 16,3–26,7 | 1,9–7,0 |
