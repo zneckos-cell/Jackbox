@@ -59,8 +59,12 @@ function validate(initial: unknown, raw: unknown, expected: DrawingId) {
         undone.length = 0;
         open = undefined;
       }
-    } else if (!open && (op.kind === "shape" || op.kind === "fill" || op.kind === "text")) {
-      if (op.payload.layerId !== layer.id) throw Error("invalidJournal");
+    } else if (
+      !open &&
+      (op.kind === "shape" || op.kind === "fill" || op.kind === "text" || op.kind === "clear")
+    ) {
+      const target = op.kind === "clear" ? op.payload.target : op.payload.layerId;
+      if (target !== "composite" && target !== layer.id) throw Error("invalidJournal");
       done.push(op.opId);
       undone.length = 0;
     } else if (!open && (op.kind === "undo" || op.kind === "redo")) {
