@@ -2,6 +2,8 @@
 
 2026-12-13 · Robert godkände [fas 0](PHASE_0.md), ADR 0001–0005, kontrakt 0.1.0 och lokal bascommit. D01–D12 står kvar. Mätmål ska verifieras i fas 1 och senare. Drift och publicering kräver separat beslut.
 
+2026-12-14 · Första filterprototypen avgränsas i [ADR 0007](decisions/0007-local-invert-filter.md): invert på ett enskilt olåst lager med tillfällig preview och journalförd commit. Det är ett tekniskt förslag för motorprovet och uppfyller inte D05.
+
 ## Beslutade funktioner från samtalet
 | ID | Beslut |
 | --- | --- |
