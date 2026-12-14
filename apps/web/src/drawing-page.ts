@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import type { Locale } from "@jackbox/types";
-import { drawingMessages } from "../../../modules/localization/index.ts";
+import { drawingMessages, drawingTools } from "../../../modules/localization/index.ts";
 
 const engine = import.meta.resolve("@jackbox/drawing-engine");
 const types = import.meta.resolve("@jackbox/types/drawing");
@@ -12,6 +12,9 @@ const modules = new Map([
   ["/engine/index.js", new URL(engine)],
   ["/engine/storage/journal.js", new URL(import.meta.resolve("@jackbox/drawing-engine/journal"))],
   ["/engine/input/canvas.js", new URL("input/canvas.js", engine)],
+  ["/engine/tools/shapes/render.js", new URL("tools/shapes/render.js", engine)],
+  ["/engine/tools/fill/flood.js", new URL("tools/fill/flood.js", engine)],
+  ["/engine/tools/geometry.js", new URL("tools/geometry.js", engine)],
   ["/engine/raster.js", new URL("raster.js", engine)],
   ["/types/drawing.js", new URL(types)],
   ["/types/primitives.js", new URL("primitives.js", types)],
@@ -41,16 +44,17 @@ export function drawingPage(locale: Locale, styles: string, nonce: string) {
  <div class="paper"><canvas aria-label="${t.surface}" width="1920" height="1080"></canvas></div>
  <div class="tools">
 <label><span id="toolLabel">${t.tool}</span>
-<select id="tool">
-<option id="pen" value="pen">${t.pen}</option>
-<option id="brush" value="brush">${t.brush}</option>
-<option id="eraser" value="eraser">${t.eraser}</option>
+<select id="tool" aria-describedby="toolHint">
+${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</option>`).join("")}
 </select></label>
  <label><span id="colorLabel">${t.color}</span> <input type="color" id="color" value="#30204b"></label>
- <label><span id="sizeLabel">${t.width}</span> <input id="size" type="range" min="1" max="100" value="16"><output for="size">16</output></label>
+ <label class="adjustment" id="widthControl"><span id="sizeLabel">${t.width}</span> <input id="size" type="range" min="1" max="100" value="16"><output for="size">16</output></label>
+ <label class="adjustment" id="toleranceControl" hidden><span id="toleranceLabel">${t.tolerance}</span> <input id="tolerance" type="range" min="0" max="100" value="0"><output for="tolerance">0%</output></label>
+ <label id="filledControl" hidden><input type="checkbox" id="filled"><span id="filledLabel">${t.filled}</span></label>
  <button id="undo" disabled>${t.undo}</button>
  <button id="redo" disabled>${t.redo}</button>
  </div>
+ <p id="toolHint" aria-live="polite" hidden></p>
  <p id="notice" role="status">${t.notice}</p>
  </section></main>
  </body></html>`;

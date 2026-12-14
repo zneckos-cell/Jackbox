@@ -18,7 +18,7 @@ Sidan är ett isolerat, serverrenderat prov. Varje vy byggs om från testdata. F
 
 ## Lokalt ritprov
 
-Välj **Prova att rita** eller öppna [svensk](http://127.0.0.1:4173/draw/sv) eller [engelsk rityta](http://127.0.0.1:4173/draw/en). Välj penna, pensel eller suddgummi. Ändra färg och bredd. Ångra med Ctrl+Z och gör om med Ctrl+Y eller Ctrl+Shift+Z. Även Cmd stöds. Genvägarna gäller utanför inmatningsfälten. Språkbyte och storleksändring bevarar bilden. Det lokala ritprovet delar ett dokument mellan språk i samma webbläsarprofil och ursprung. Det är fristående från rum, medlemmar och deras identifierare. Teckningen kan ses av nästa person som använder samma profil.
+Välj **Prova att rita** eller öppna [svensk](http://127.0.0.1:4173/draw/sv) eller [engelsk rityta](http://127.0.0.1:4173/draw/en). Välj penna, pensel, suddgummi, rak linje, rektangel, ellips eller fyllning. Ändra färg och bredd. Rita rektanglar och ellipser med eller utan fylld yta. Håll ned Shift för att låsa vinkeln eller få en kvadrat eller cirkel. Fyllning använder färg och tolerans i procent för det sammanhängande området där du trycker. Ångra med Ctrl+Z och gör om med Ctrl+Y eller Ctrl+Shift+Z. Även Cmd stöds. Genvägarna gäller utanför inmatningsfälten. Språkbyte och storleksändring bevarar bilden. Det lokala ritprovet delar ett dokument mellan språk i samma webbläsarprofil och ursprung. Det är fristående från rum, medlemmar och deras identifierare. Teckningen kan ses av nästa person som använder samma profil.
 
 Provet använder `createPenDocument` och `bindPenCanvas` på ett 1920×1080-dokument. `mount` tar emot en återställd motor, startdokument och operationer eller ett nytt tomt dokument. Förhandsvisningen kör byggd JavaScript och serverar utvalda modulvägar via en lokal importkarta. Efter ändringar byggs webben om av `preview` och `test:browser`. Bygg först om motorn när dess källkod ändrats.
 
@@ -26,6 +26,6 @@ Webbläsarprovet kontrollerar även delmoment av D01–D03 och D08 med mus, emul
 
 ## Lokalt sparande
 
-Efter avslutat drag, ångra eller gör om köas en asynkron sparning med motorns journal i IndexedDB. Vänta tills sparningen bekräftats innan sidan laddas om. Återställningen använder motorns validerade återspelning. Vid skrivfel finns bilden kvar i minnet och nästa ändring ger ett nytt sparförsök. Ett läsfel startar en tom rityta med sparande avstängt för att skydda tidigare data.
+Efter avslutat drag, form, fyllning, ångra eller gör om köas en asynkron sparning med motorns journal i IndexedDB. Vänta tills sparningen bekräftats innan sidan laddas om. Återställningen använder motorns validerade återspelning. Vid skrivfel finns bilden kvar i minnet och nästa ändring ger ett nytt sparförsök. Ett läsfel startar en tom rityta med sparande avstängt för att skydda tidigare data.
 
 Samtidiga flikar kan ge konflikt. Motorn nekar överskrivning av en avvikande historik. Ingen automatisk sammanslagning görs. Lagringskvot och nekad läsning testas med simulerade fel. Verklig kvotbrist, flikkrasch och prestanda med långa historiker återstår.

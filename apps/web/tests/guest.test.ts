@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { roomFixture } from "@jackbox/types/testing";
-import { guestMessages } from "../../../modules/localization/index.ts";
+import { drawingMessages, drawingTools, guestMessages } from "../../../modules/localization/index.ts";
 import { joinPreview } from "../src/guest.ts";
 import { startPreview } from "../src/preview.ts";
 
@@ -10,6 +10,25 @@ test("L01 guest dictionaries match and contain no empty messages", () => {
   for (const entries of Object.values(guestMessages))
     assert.ok(Object.values(entries).every((message) => message.trim().length));
 });
+test("L01 D01 both drawing pages provide a localized label for every tool", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => {
+    server.close();
+  });
+  assert.deepEqual(Object.keys(drawingMessages.en).sort(), Object.keys(drawingMessages.sv).sort());
+  assert.equal(new Set(drawingTools).size, drawingTools.length);
+  for (const locale of ["sv", "en"] as const) {
+    const labels = drawingMessages[locale];
+    assert.ok(Object.values(labels).every((message) => message.trim().length));
+    const page = await fetch(new URL(`/draw/${locale}`, url));
+    assert.equal(page.status, 200);
+    const markup = await page.text();
+    for (const key of drawingTools) assert.ok(markup.includes(`value="${key}">${labels[key]}</option>`));
+  }
+  for (const path of ["/engine/tools/unknown.js", "/types/platform.js", "/engine/package.json"])
+    assert.equal((await fetch(new URL(path, url))).status, 404);
+});
+
 test("R01 guest preview joins with normalized code and display name", () => {
   const original = roomFixture();
   const result = joinPreview(original.code.toLowerCase(), "  Åsa ");

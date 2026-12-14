@@ -2,7 +2,7 @@ import { createPenDocument, bindPenCanvas } from "@jackbox/drawing-engine";
 import { loadPenJournal, savePenJournal } from "@jackbox/drawing-engine/journal";
 import { DrawingId, LayerId, type DrawingOperation, type DrawingDocument } from "@jackbox/types/drawing";
 import type { Locale } from "@jackbox/types";
-import { drawingMessages } from "../../../modules/localization/index.ts";
+import { drawingMessages, drawingTools } from "../../../modules/localization/index.ts";
 
 function element<T extends HTMLElement>(selector: string) {
   const node = document.querySelector<T>(selector);
@@ -14,7 +14,11 @@ let locale: Locale = document.documentElement.lang === "en" ? "en" : "sv";
 const canvas = element<HTMLCanvasElement>("canvas");
 const color = element<HTMLInputElement>("#color");
 const size = element<HTMLInputElement>("#size");
-const output = element<HTMLOutputElement>("output");
+const output = element<HTMLOutputElement>('output[for="size"]');
+const filled = element<HTMLInputElement>("#filled");
+const tolerance = element<HTMLInputElement>("#tolerance");
+const toleranceOutput = element<HTMLOutputElement>('output[for="tolerance"]');
+const hint = element("#toolHint");
 const undo = element<HTMLButtonElement>("#undo");
 const redo = element<HTMLButtonElement>("#redo");
 const language = element<HTMLButtonElement>("#language");
@@ -86,7 +90,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   let applied = 0,
     reverted = 0;
   function track(op: DrawingOperation) {
-    if (op.kind === "stroke" && op.payload.last) {
+    if (op.kind === "shape" || op.kind === "fill" || (op.kind === "stroke" && op.payload.last)) {
       applied++;
       reverted = 0;
     }
@@ -127,24 +131,53 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     element("#colorLabel").textContent = t.color;
     element("#sizeLabel").textContent = t.width;
     element("#toolLabel").textContent = t.tool;
-    for (const key of ["pen", "brush", "eraser"] as const) element(`#${key}`).textContent = t[key];
+    element("#filledLabel").textContent = t.filled;
+    element("#toleranceLabel").textContent = t.tolerance;
+    updateHint();
+    for (const key of drawingTools) element(`#${key}`).textContent = t[key];
     notice.textContent = t[currentStatus];
     canvas.setAttribute("aria-label", t.surface);
   };
 
-  function updatePen() {
-    output.value = size.value;
-    const selected = tool.value === "brush" || tool.value === "eraser" ? tool.value : "pen";
-    color.disabled = selected === "eraser";
-    engine.setTool({ tool: selected, layerId, color: `${color.value}ff`, sizePx: size.valueAsNumber });
+  function updateHint() {
+    const t = drawingMessages[locale];
+    const selected = tool.value;
+    const text =
+      selected === "rectangle" || selected === "ellipse" || selected === "fill" || selected === "line"
+        ? t[`${selected}Hint`]
+        : "";
+    hint.hidden = !text;
+    hint.textContent = text;
   }
-  tool.onchange = updatePen;
-  color.oninput = updatePen;
-  size.oninput = updatePen;
-  updatePen();
+  function updateTool() {
+    const selected = drawingTools.find((key) => key === tool.value) ?? "pen";
+    const canFill = selected === "rectangle" || selected === "ellipse";
+    element("#filledControl").hidden = !canFill;
+    element("#toleranceControl").hidden = selected !== "fill";
+    element("#widthControl").hidden = selected === "fill";
+    color.disabled = selected === "eraser";
+    output.value = size.value;
+    toleranceOutput.value = `${tolerance.value}%`;
+    const common = { layerId, color: `${color.value}ff` };
+    const sizePx = size.valueAsNumber;
+    if (selected === "fill") {
+      engine.setTool({ tool: selected, ...common, tolerance: tolerance.valueAsNumber / 100 });
+    } else if (selected === "line" || canFill) {
+      engine.setTool({ tool: selected, ...common, sizePx, filled: canFill && filled.checked });
+    } else {
+      engine.setTool({ tool: selected, ...common, sizePx });
+    }
+  }
+  tool.onchange = () => {
+    updateTool();
+    updateHint();
+  };
+  for (const input of [color, size, tolerance, filled]) input.oninput = updateTool;
+  updateTool();
+  updateHint();
   // An active stroke locks the engine's tool. Retry any concurrent control change after release.
   for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
-    canvas.addEventListener(event, updatePen);
+    canvas.addEventListener(event, updateTool);
 
   engine.onCommittedOperation((op) => {
     operations.push(op);

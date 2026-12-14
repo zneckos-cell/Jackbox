@@ -1,5 +1,5 @@
 # Språk för gästingången och ritprovet
 
-`index.ts` är den publika ingången för `guestMessages`, `GuestKey`, `drawingMessages` och `DrawingKey`. Svenska och engelska nycklar måste matcha. Webbprovet kontrollerar även språkparet mot `Dictionary` från det gemensamma kontraktet och testar att värdena har innehåll.
+`index.ts` är den publika ingången för `guestMessages`, `GuestKey`, `drawingMessages` och `DrawingKey`. Svenska och engelska nycklar måste matcha. `drawingTools` anger vilka verktygsnamn väljaren använder på båda språken. Webbprovet kontrollerar även språkparet mot `Dictionary` från det gemensamma kontraktet och testar att värdena har innehåll.
 
 Kör `pnpm --filter @jackbox/web check:module` från roten efter `pnpm build` och `pnpm --filter @jackbox/drawing-engine build`. Kod och namn ska visas som data och aldrig infogas som HTML. Språkbyte i provet ändrar bara gränssnittet. Beständiga språkval, format för datum, tal och plural samt andra vyer återstår.

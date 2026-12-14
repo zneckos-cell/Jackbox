@@ -78,7 +78,7 @@ test("D01 D03 L01 drawing, undo/redo and language switch preserve pen and canvas
   await pixel(white);
   await page.locator("#color").fill("#ff0000");
   await page.getByRole("slider").press("End");
-  assert.equal(await page.locator("output").innerText(), "100");
+  assert.equal(await page.locator('output[for="size"]').innerText(), "100");
   const box = await canvas.boundingBox();
   assert.ok(box);
   const y = box.y + box.height / 2;
@@ -187,5 +187,100 @@ test("D08 D03 restore multiple tools and history, preserve canvas when storage f
   await canvas.click();
   assert.ok((await image()) !== blank);
   await state("loadError");
+  assert.deepEqual(errors, []);
+});
+
+test("D01 D03 D08 line, closed shapes and contiguous fill survive history and reload", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => {
+    server.close();
+  });
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 }, hasTouch: true });
+  page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(new URL("/draw/sv", url).href);
+  const canvas = page.locator("canvas");
+  const tool = page.getByRole("combobox");
+  const color = page.locator("#color");
+  const filled = page.getByRole("checkbox");
+  const saved = () => page.locator('#notice[data-state="saved"]').waitFor();
+  const white = [255, 255, 255],
+    red = [255, 0, 0],
+    blue = [0, 0, 255];
+  async function pixel(x: number, y: number, expected: number[]) {
+    await page.waitForFunction(
+      ({ x, y, expected }) => {
+        const c = document.querySelector("canvas");
+        if (!c) return false;
+        const data = c
+          .getContext("2d")
+          ?.getImageData(Math.round(c.width * x), Math.round(c.height * y), 1, 1).data;
+        return expected.every((v, i) => v === data?.[i]);
+      },
+      { x, y, expected },
+    );
+  }
+  async function drag(x: number, y: number, endX: number, endY: number) {
+    const box = await canvas.boundingBox();
+    assert.ok(box);
+    await page.mouse.move(box.x + x * box.width, box.y + y * box.height);
+    await page.mouse.down();
+    await page.mouse.move(box.x + endX * box.width, box.y + endY * box.height);
+    await page.mouse.up();
+    await saved();
+  }
+  await tool.selectOption({ label: "Rektangel" });
+  assert.ok(!(await filled.isChecked()));
+  await color.fill("#ff0000");
+  await drag(0.25, 0.25, 0.75, 0.75);
+  await pixel(0.25, 0.5, red);
+  await pixel(0.5, 0.5, white);
+  await tool.selectOption({ label: "Fyllning" });
+  assert.equal(await filled.count(), 0);
+  await page.getByRole("slider", { name: /Tolerans/ }).press("ArrowRight");
+  assert.equal(await page.locator('output[for="tolerance"]').innerText(), "1%");
+  await color.fill("#0000ff");
+  await canvas.tap();
+  await saved();
+  await pixel(0.5, 0.5, blue);
+  await pixel(0.1, 0.1, white);
+  await page.locator("#undo").click();
+  await pixel(0.5, 0.5, white);
+  await page.locator("#redo").click();
+  await pixel(0.5, 0.5, blue);
+  await tool.selectOption({ label: "Ellips" });
+  await filled.check();
+  await page.locator("#language").click();
+  assert.ok(await page.getByRole("checkbox", { name: "Filled shape" }).isChecked());
+  assert.ok((await page.locator("#toolHint").innerText()).includes("circle"));
+  await color.fill("#ff0000");
+  await drag(0.35, 0.35, 0.65, 0.65);
+  await pixel(0.5, 0.5, red);
+  await pixel(0.36, 0.36, blue);
+  await tool.selectOption({ label: "Straight line" });
+  assert.equal(await filled.count(), 0);
+  await page.keyboard.down("Shift");
+  await drag(0.1, 0.12, 0.9, 0.16);
+  await page.keyboard.up("Shift");
+  await pixel(0.5, 0.12, red);
+  await page.reload();
+  await page.locator('#notice[data-state="restored"]').waitFor();
+  await pixel(0.5, 0.12, red);
+  await pixel(0.5, 0.5, red);
+  await pixel(0.36, 0.36, blue);
+  for (let i = 0; i < 4; i++) await page.locator("#undo").click();
+  await pixel(0.5, 0.5, white);
+  assert.ok(await page.locator("#undo").isDisabled());
+  await page.setViewportSize({ width: 320, height: 680 });
+  for (const name of ["line", "rectangle", "ellipse", "fill"]) {
+    await tool.selectOption(name);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  }
   assert.deepEqual(errors, []);
 });

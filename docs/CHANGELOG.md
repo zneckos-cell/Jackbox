@@ -1,5 +1,11 @@
 # Ändringshistorik
 
+## Fas 1 · Former och fyllning
+
+* Ritprovet har linje, rektangel, ellips och sammanhängande fyllning med tolerans. Former förhandsvisas under draget, och Shift begränsar vinklar och proportioner.
+* Pixelprov täcker former, sammanhängande RGBA-fyllning, avbrutna drag och återställning av historiken. Edge-provet täcker ritning, fyllning, ångra, gör om och omladdning.
+* Fyllningen körs synkront. Ett helt område på 1920×1080 kan ta mer än en bildruta att fylla. Fysisk pekinmatning och prestanda på mobil återstår.
+
 ## Fas 1 · Pensel, suddgummi och lokal ritjournal
 
 * Ritmotorn ritar mjuk pensel och suddar i ritlagret. Historiken kan spela upp alla tre verktyg och återställa samma pixeldata.
