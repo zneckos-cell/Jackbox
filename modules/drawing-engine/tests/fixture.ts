@@ -130,7 +130,7 @@ export const probe = {
     const cache = new UniformBlend();
     const invert = Uint8Array.from({ length: 256 }, (_, value) => 255 - value);
     if (middle) {
-      for (const scene of ["five", "twenty", "spread", "dense", "ordinary"]) {
+      for (const scene of ["five", "twenty", "spread", "dense", "cover", "translucent", "ordinary"]) {
         const split = scene === "five" ? 2 : 10;
         const under = lower.slice(0, split);
         const above = lower.slice(split, scene === "five" ? 4 : 19);
@@ -140,13 +140,23 @@ export const probe = {
           const point = { x: i / 19, y: scene === "spread" ? (i % 2 ? 0 : 1) : 0.5, pressure: 1 };
           entry.raster.draw({ tool: "pen", sizePx: 1, color: "#223344ff" }, point, point, coverage);
         }
-        if (scene === "dense" || scene === "ordinary") {
-          first.raster.clear();
-          fill(first.raster, "#223344ff");
-          for (const entry of scene === "dense" ? above : lower) entry.raster.copyFrom(first.raster);
+        if (scene === "dense" || scene === "translucent" || scene === "ordinary") {
+          const template = scene === "translucent" ? above[0] : first;
+          if (!template) throw Error("template");
+          template.raster.clear();
+          fill(template.raster, scene === "translucent" ? "#22334480" : "#223344ff");
+          for (const entry of scene === "ordinary" ? lower : above) entry.raster.copyFrom(template.raster);
+        }
+        const cover = scene === "cover" ? above.at(-2) : undefined;
+        if (cover) {
+          cover.raster.clear();
+          fill(cover.raster, "#93ac18ff");
         }
         const active = { raster: target.raster, opacity: 1, table: invert };
-        const stack = [active, ...above];
+        const stack = [
+          active,
+          ...above.map((layer) => (layer === cover ? { ...layer, table: invert } : layer)),
+        ];
         const half = Uint8Array.from({ length: 256 }, () => 128);
         const a: number[] = [],
           b: number[] = [];
@@ -158,6 +168,8 @@ export const probe = {
         let measuring = false;
         result.recompose = function (layers, bounds, base) {
           if (measuring) {
+            if (cover && (layers.length !== 2 || layers[0]?.raster !== cover.raster))
+              throw Error("coverPath");
             if (bounds) bounded++;
             else full++;
           }
@@ -179,7 +191,8 @@ export const probe = {
           return performance.now() - start;
         };
         const firstA = run(false, true);
-        const sample = () => ctx.getImageData(0, 540, width, 1).data.join(",");
+        const sample = () =>
+          [0, 540, 1079].map((y) => ctx.getImageData(0, y, width, 1).data.join(",")).join("/");
         const pixel = sample();
         const firstB = run(true, true);
         if (pixel !== sample()) throw Error("middlePixels");
@@ -193,8 +206,12 @@ export const probe = {
           b.push(directFirst ? two : one);
         }
         result.recompose = original;
+        const expectedBands =
+          scene === "spread" ? 50 : scene === "five" || scene === "twenty" || scene === "cover" ? 25 : 0;
         if (
-          (scene === "ordinary" ? ordinary : scene === "five" || scene === "twenty" ? bounded : full) !== 25
+          bounded !== expectedBands ||
+          full !== (scene === "translucent" ? 25 : 0) ||
+          ordinary !== (scene === "ordinary" ? 25 : 0)
         )
           throw Error("middlePath");
         reports.push({ scene, firstA, firstB, bounded, full, ordinary, a: stats(a), b: stats(b) });

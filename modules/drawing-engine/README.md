@@ -335,3 +335,25 @@ Första A körs före första B och inkluderar uppbyggnad av underlaget för bå
 | 20 ordinarie helrendering | 124,0/105,9 | 116,9/131,2 | 115,9/127,9 | 133,8/128,2 |
 
 Räknare bekräftade avgränsad omkomposition i samtliga 25 glesa B-körningar per lagerantal och full omkomposition i varje utspritt och tätt fall. Median och p95 ökade inte i de täta kontrollerna, men högsta värdet för täta överlager steg 4,1 ms. En serie per fall räcker inte för att fastställa små skillnader eller jämföra belastningen mellan fem och tjugo lager. **D05 är fortsatt öppet.** Bara varm förhandsvisning med 20 glesa lager klarade p95 på 16,7 ms i denna serie.
+
+#### Separata radintervall och heltäckande lager över filtermålet
+
+Från basen `815c167` använder mellanlagrets förhandsvisning samma skrivgränser som tidigare men slår bara ihop överlappande eller angränsande intervall. Vid högst halva höjden sammanlagt beräknas de berörda raderna från det råa underlaget i ursprunglig lagerordning. Varje lager ger högst ett intervall. Två avlägsna märken på samma lager kan alltså fortfarande kräva full omkomposition.
+
+Om ett synligt lager strikt ovanför målet har en bevisad helfyllning med alfa 255 och opacitet 1 blir bidraget från varje lägre lager noll. Motorn börjar då vid det högsta sådana lagret och behåller dess RGB-filter och samtliga lager ovanför. Ett ofiltrerat heltäckande lager allra överst kopieras direkt. Suddning och andra redigeringar upphäver fyllningsbeviset. Inga nya bildbuffertar eller beständiga metadata behövs.
+
+Kör `D05_PROFILE=middle` som ovan. A är fortfarande full omkomposition av målet och alla överlager. I de glesa fallen var den tidigare motorn redan avgränsad, så dessa rader jämför med full omkomposition och visar inte ändringens egen vinst. I de utspridda och täta fallen valde tidigare motorn full omkomposition. I kontrollen för ordinarie helrendering använder A och B samma kod. Det filtrerade fallet har ett heltäckande inverterat lager näst överst med ett märke i lagret ovanför. Den halvtransparenta kontrollen har nio fyllda överlager med alfa 128.
+
+Edge 159.0.4402.55, 1920×1080, tider i ms. Första A kördes före första B, därefter fyra uppvärmningspar och 20 uppmätta par med växlande ordning. Både A och B inkluderar publicering till Canvas. Siffrorna avser den slutliga versionen.
+
+| Fall | Första A/B | Varm A p50/p95 | Varm B p50/p95 | Max A/B |
+| --- | ---: | ---: | ---: | ---: |
+| 5 glesa | 73,2/14,4 | 63,2/73,6 | 10,8/11,1 | 75,9/11,3 |
+| 20 glesa | 149,3/11,3 | 150,5/153,8 | 10,8/14,9 | 159,2/19,0 |
+| 20 utspridda | 149,3/11,5 | 149,4/152,4 | 10,9/11,1 | 153,1/11,7 |
+| 20 täta opaka | 260,8/8,6 | 256,5/264,2 | 1,2/1,5 | 278,1/1,5 |
+| 20 med filtrerad täckning | 178,6/16,3 | 173,3/176,3 | 15,8/16,0 | 177,2/16,5 |
+| 20 täta halvtransparenta | 266,8/267,2 | 262,6/271,6 | 264,2/266,3 | 287,0/273,8 |
+| 20 ordinarie helrendering | 94,0/96,5 | 93,8/96,4 | 93,7/94,4 | 96,5/94,9 |
+
+I första försöket, innan stöd för filtrerad täckning under ytterligare lager, var B:s p95 för utspridda märken 11,2 ms, opak täckning 1,3 ms och täta halvtransparenta lager 258,5 ms. Tiderna varierar. I slutprovet ökade medianen i den halvtransparenta kontrollen med 1,6 ms medan p95 sjönk 5,3 ms. Det fallet använde full omkomposition alla 25 gånger. **D05 är fortsatt öppet** eftersom halvtransparenta lager och ordinarie helrendering överskrider 16,7 ms. Fysisk mobil har inte mätts här.

@@ -167,22 +167,53 @@ export class Raster {
   // Only for a preview over an exact cached prefix. Outside these rows the
   // target is the last contributor. Inside, start again at the raw prefix so
   // the top-only pass cannot introduce intermediate rounding.
-  composeMiddle(layers: readonly Layer[], cache: UniformBlend) {
+  composeMiddle(stack: readonly Layer[], cache: UniformBlend) {
+    // At effective alpha 1 the previous color is multiplied by zero. Start
+    // again at the highest proven cover, preserving its filter and all layers
+    // above. RGB tables never change alpha. Leave the raw prefix untouched.
+    let layers = stack;
+    for (let i = stack.length - 1; i > 0; i--) {
+      const cover = stack[i];
+      if (cover?.opacity !== 1 || cover.raster.filledAlpha !== 255) continue;
+      if (i === stack.length - 1 && !cover.table) {
+        this.composite.set(cover.raster.bytes);
+        return;
+      }
+      layers = stack.slice(i);
+      break;
+    }
     const target = layers[0];
     if (!target?.raster.hasContent || target.opacity === 0) return this.recompose(layers, undefined, true);
-    let top = this.height, bottom = -1;
+    const bands: { top: number; bottom: number }[] = [];
     const stride = this.width * 4;
     for (let i = 1; i < layers.length; i++) {
       const layer = layers[i];
       if (!layer?.raster.hasContent || layer.opacity === 0) continue;
       const { firstWrite, endWrite } = layer.raster;
       if (!endWrite) return this.recompose(layers, undefined, true);
-      top = Math.min(top, Math.floor(firstWrite / stride));
-      bottom = Math.max(bottom, Math.floor((endWrite - 1) / stride));
+      const top = Math.floor(firstWrite / stride);
+      const bottom = Math.floor((endWrite - 1) / stride);
       if (bottom - top + 1 > this.height / 2) return this.recompose(layers, undefined, true);
+      bands.push({ top, bottom });
     }
+    // Merge overlapping or adjacent ranges without reordering the layers.
+    bands.sort((a, b) => a.top - b.top);
+    let count = 0,
+      rows = 0;
+    for (const band of bands) {
+      const previous = bands[count - 1];
+      if (previous && band.top <= previous.bottom + 1) {
+        rows += Math.max(0, band.bottom - previous.bottom);
+        previous.bottom = Math.max(previous.bottom, band.bottom);
+      } else {
+        bands[count++] = band;
+        rows += band.bottom - band.top + 1;
+      }
+    }
+    if (rows > this.height / 2) return this.recompose(layers, undefined, true);
     this.composeTop(target, cache);
-    if (bottom >= top) this.recompose(layers, { left: 0, right: this.width - 1, top, bottom }, true);
+    bands.length = count;
+    for (const band of bands) this.recompose(layers, { left: 0, right: this.width - 1, ...band }, true);
   }
 
   // Final visible layer only, after cacheOpaqueBase succeeded. Unknown
