@@ -2,7 +2,9 @@
 
 **2026-12-13 · Robert godkände fas 0.** [Beslut och avgränsningar](PHASE_0.md). Grupp 1 utgår från bascommitten på main. Prioritera drawing-engine och dess första lokala prov före integration av övriga grenar.
 
-**Fas 1 pågår** från `fc841b4`. Grupp 1 börjar med lokalt penndrag, historik och pixelkontroll i ritmotorn. Webb provar gästingång och språk, multiplayer provar lobbyregler och auth-profiles provar sessioner med testdubblar. Auth-profiles samordnar kommande databasschema med arkitekten. Servern tillhör game-engine i grupp 2. Ingen migration eller anslutning till externa tjänster ingår i första steget.
+**Fas 1:s lokala leverans är verifierad** på `5d92108`. Den tvåspråkiga basappen har en lokal gästingång och en rityta med penna, pensel, sudd, former, färg, fyllning, text och historik. Journalen återställs från IndexedDB. Den första profilmigrationen passerar i isolerad Postgres, och inloggning, återställning och ihågkomst provas med lokala testdubblar. Verifiering mot full lokal Supabase kvarstår för fas 2.
+
+**Fas 2 pågår.** Första steget kompletterar ritverktygen och utökar de lokala lobbyreglerna. Fler lager, filter, studio, två oberoende rumsklienter och e-postverifiering i en fullständig lokal testmiljö kvarstår innan fasen kan avslutas.
 
 Varje fas ska avslutas med fungerande, verifierbart resultat och git-commit; gå inte vidare genom att markera otestad funktion klar. Samordna kontrakt först. Profiler och åskådare ingår i första spelbara produktleveransen även om motorprototypen byggs innan backend. Alla 16 grundverktyg, båda editorlägena, lager, filter och spellägen ska finnas i produktmålet; etappindela föreslagna extra verktyg, aldrig tyst bortprioritera.
 
