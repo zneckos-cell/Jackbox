@@ -188,6 +188,7 @@ try {
         if (count === 5) {
           assert.equal(render.mixed?.total.n, 20);
           assert.equal(render.middle?.total.n, 20);
+          assert.equal(render.halfOpacity?.total.n, 20);
         }
       }
       console.log("engine layers", count, "run", run, "idle cached / active stroke+commit+render ms", render);

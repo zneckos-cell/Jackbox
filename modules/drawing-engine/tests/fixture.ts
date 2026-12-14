@@ -263,6 +263,7 @@ export const probe = {
     let opaque: ReturnType<typeof measurePreview> | undefined;
     let mixed: ReturnType<typeof measurePreview> | undefined;
     let middle: ReturnType<typeof measurePreview> | undefined;
+    let halfOpacity: ReturnType<typeof measurePreview> | undefined;
     if (measureFilter) {
       // Cover the target layer and exercise the full image, including lookup and composition.
       const at = { x: 0, y: 0, pressure: 1 };
@@ -297,9 +298,19 @@ export const probe = {
         if (!engine.applyOperation(reorder).ok) throw Error("reorder");
         middle = measurePreview(engine, lastLayer, context, 20);
         if (rgb() !== "246,229,212,255") throw Error("middlePixel");
+        engine.cancelFilterPreview();
+        if (!engine.undo().ok) throw Error("restoreOrder");
+        const opacity = DrawingOperation.parse({
+          formatVersion: 1, drawingId: meta.drawingId, opId: crypto.randomUUID(),
+          baseRevision: engine.getDocumentMeta().revision, kind: "layerOpacity",
+          payload: { layerId: lastLayer, opacity: 0.5 },
+        });
+        if (!engine.applyOperation(opacity).ok) throw Error("opacity");
+        halfOpacity = measurePreview(engine, lastLayer, context, 20);
+        if (rgb() !== "250,242,233,255") throw Error("halfOpacityPixel");
       }
     }
-    return { opaque, mixed, middle, idle: stats(times), activeStrokeAndRender: stats(activeStrokeTimes), sampleCount: activeStrokeTimes.length, warmupSamples };
+    return { opaque, mixed, middle, halfOpacity, idle: stats(times), activeStrokeAndRender: stats(activeStrokeTimes), sampleCount: activeStrokeTimes.length, warmupSamples };
   },
   start() {
     inputs.length = renders.length = frames.length = 0;
