@@ -153,23 +153,29 @@ export const probe = {
     }
     const times: number[] = [];
     const activeStrokeTimes: number[] = [];
-    for (let index = 0; index < 20; index++) {
+    const activeSamples = 120;
+    const warmupSamples = 20;
+    for (let index = 0; index < 30; index++) {
       const start = performance.now();
       engine.render(context);
-      if (index >= 5) times.push(performance.now() - start);
+      if (index >= 10) times.push(performance.now() - start);
     }
     const lastLayer = ids.at(-1);
     if (!lastLayer) throw Error("layerId");
     if (!engine.setTool({ tool: "pen", layerId: lastLayer, sizePx: 3, color: "#9933ccff" }).ok) throw Error("setTool");
-    for (let index = 0; index < 20; index++) {
-      const point = { x: (index + 20) / 40, y: 0.25 + (index % 5) / 10, pressure: 1 };
+    for (let index = 0; index < activeSamples; index++) {
+      const point = {
+        x: ((index % 80) + 10) / 100,
+        y: 0.15 + ((index * 7) % 70) / 100,
+        pressure: 1,
+      };
       const start = performance.now();
       if (!engine.input({ kind: "down", pointerId: 2, point }).ok || !engine.input({ kind: "up", pointerId: 2, point }).ok)
         throw Error("draw");
       engine.render(context);
-      if (index >= 5) activeStrokeTimes.push(performance.now() - start);
+      if (index >= warmupSamples) activeStrokeTimes.push(performance.now() - start);
     }
-    return { idle: stats(times), activeStrokeAndRender: stats(activeStrokeTimes) };
+    return { idle: stats(times), activeStrokeAndRender: stats(activeStrokeTimes), sampleCount: activeStrokeTimes.length, warmupSamples };
   },
   start() {
     inputs.length = renders.length = frames.length = 0;
