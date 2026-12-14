@@ -1,6 +1,7 @@
 import { createPenDocument, bindPenCanvas } from "../src/index.ts";
 import { DrawingDocument, DrawingOperation, LayerId, OperationId, type DrawingOperation as DrawingOperationType } from "@jackbox/types/drawing";
 
+import { UniformBlend, writeBlendTable } from "../src/filters/uniform-blend.ts";
 import { Raster } from "../src/raster.ts";
 
 const documentMeta = DrawingDocument.parse({
@@ -194,7 +195,7 @@ export const probe = {
       layers.push(layer);
     }
   },
-  benchmarkLayers(count: number, measureFilter = false) {
+  benchmarkLayers(count: number, measureFilter = false, compareBlend = false) {
     const ids = Array.from({ length: count }, () => LayerId.parse(crypto.randomUUID()));
     const meta = DrawingDocument.parse({
       drawingId: crypto.randomUUID(),
@@ -264,6 +265,7 @@ export const probe = {
     let mixed: ReturnType<typeof measurePreview> | undefined;
     let middle: ReturnType<typeof measurePreview> | undefined;
     let halfOpacity: ReturnType<typeof measurePreview> | undefined;
+    let blendReport: string | undefined;
     if (measureFilter) {
       // Cover the target layer and exercise the full image, including lookup and composition.
       const at = { x: 0, y: 0, pressure: 1 };
@@ -287,6 +289,39 @@ export const probe = {
         const translucent = DrawingOperation.parse({...fill, opId:crypto.randomUUID(),baseRevision:engine.getDocumentMeta().revision,
           payload:{...fill.payload,color:"#12345680"}});
         if (!engine.applyOperation(translucent).ok) throw Error("mixedFill");
+        if (compareBlend) {
+          const original = UniformBlend.prototype.prepare;
+          const comparisons = [];
+          const tmpTable = new Uint8ClampedArray(65536);
+          const builds = [];
+          for (let i = 1; i <= 100; i++) {
+            const start = performance.now();
+            writeBlendTable(tmpTable, i / 255);
+            builds.push(performance.now() - start);
+          }
+          // Force the existing arithmetic fallback in the same page and document.
+          for (const enable of [false, true, true, false, false, true]) {
+            engine.cancelFilterPreview();
+            let prep = 0;
+            UniformBlend.prototype.prepare = function (bytes) {
+              if (!enable) return undefined;
+              const start = performance.now();
+              const value = original.call(this, bytes);
+              prep += performance.now() - start;
+              if (!value) throw Error("missingLookup");
+              return value;
+            };
+            try {
+              const result = measurePreview(engine, lastLayer, context, 100);
+              if (rgb() !== "246,229,212,255") throw Error("blendPixel");
+              comparisons.push({ enable, prep, first: result.first, ...result.total });
+            } finally {
+              UniformBlend.prototype.prepare = original;
+            }
+          }
+          engine.cancelFilterPreview();
+          blendReport = JSON.stringify({ builds: stats(builds), comparisons });
+        }
         mixed = measurePreview(engine,lastLayer,context,20);
         if(rgb() !== "246,229,212,255") throw Error("mixedPixel");
         engine.cancelFilterPreview();
@@ -310,7 +345,7 @@ export const probe = {
         if (rgb() !== "250,242,233,255") throw Error("halfOpacityPixel");
       }
     }
-    return { opaque, mixed, middle, halfOpacity, idle: stats(times), activeStrokeAndRender: stats(activeStrokeTimes), sampleCount: activeStrokeTimes.length, warmupSamples };
+    return { opaque, mixed, middle, halfOpacity, blendReport, idle: stats(times), activeStrokeAndRender: stats(activeStrokeTimes), sampleCount: activeStrokeTimes.length, warmupSamples };
   },
   start() {
     inputs.length = renders.length = frames.length = 0;

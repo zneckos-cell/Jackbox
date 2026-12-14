@@ -27,7 +27,7 @@ try {
     .transpileModule(await readFile(new URL("fixture.ts", import.meta.url), "utf8"), {
       compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext },
     })
-    .outputText.replace("../src/index.ts", "/engine/index.js").replace("../src/raster.ts", "/engine/raster.js");
+    .outputText.replace("../src/index.ts", "/engine/index.js").replace("../src/raster.ts", "/engine/raster.js").replace("../src/filters/uniform-blend.ts", "/engine/filters/uniform-blend.js");
   const roots: Record<string, string> = {
     types: "../../../shared/types/dist/",
     zod: "../../../shared/types/node_modules/zod/",
@@ -182,7 +182,10 @@ try {
   console.log("Render buffer checks passed");
   for (const count of [1, 5, 20]) {
     for (let run = 1; run <= 3; run++) {
-      const render = await page.evaluate(([n, measure]) => window.probe.benchmarkLayers(n, measure), [count, run === 1] as const);
+      const render = await page.evaluate(
+        ([n, measure, compare]) => window.probe.benchmarkLayers(n, measure, compare),
+        [count, run === 1, process.env.D05_BLEND_AB === "1"] as const,
+      );
       if (run === 1) {
         assert.equal(render.opaque?.total.n, 200);
         if (count === 5) {

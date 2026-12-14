@@ -9,6 +9,7 @@ import {
 } from "@jackbox/types/drawing";
 import { Raster, type Stroke, type Point, type RasterBounds } from "./raster.ts";
 import { channelTable, type FilterOperation } from "./filters/invert.ts";
+import { UniformBlend } from "./filters/uniform-blend.ts";
 import { renderText } from "./tools/text/render.ts";
 import { renderShape } from "./tools/shapes/render.ts";
 
@@ -90,6 +91,8 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   let filterPreview: FilterOperation | undefined;
   let renderedFilterTarget: Raster | undefined;
   let opaqueBase: boolean | undefined;
+  const uniformBlend = new UniformBlend();
+  let blend: Uint8ClampedArray | undefined;
   function cancelFilterPreview() {
     if (!filterPreview) return;
     filterPreview = undefined;
@@ -374,9 +377,12 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         if (opaqueBase) compositeRaster.recompose(layers.slice(index), undefined, true);
         else compositeRaster.recompose(layers, dirty);
       } else if (!compositeRaster.previewTop(direct.raster, direct.table, renderedFilterTarget === preview)) {
-        opaqueBase ??= compositeRaster.cacheOpaqueBase(layers.slice(0, -1));
+        if (opaqueBase === undefined) {
+          opaqueBase = compositeRaster.cacheOpaqueBase(layers.slice(0, -1));
+          blend = opaqueBase ? uniformBlend.prepare(direct.raster.bytes) : undefined;
+        }
         // Replace the entire image, including any prefix written by previewTop.
-        if (opaqueBase) compositeRaster.previewOverOpaque(direct.raster, direct.table);
+        if (opaqueBase) compositeRaster.previewOverOpaque(direct.raster, direct.table, blend);
         else compositeRaster.recompose(layers);
       }
       renderedFilterTarget = preview;
