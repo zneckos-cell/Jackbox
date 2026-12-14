@@ -121,3 +121,9 @@ Före och efter med samma Edge 159.0.4402.55 och 1920×1080 som ovan. En körnin
 | 5 med alfa 128 | 92,6 / 147,6 / 173,0 | 20,8 / 22,7 / 35,8 | 99,3 / 52,7 |
 
 Den tydligaste vinsten gäller det halvtransparenta målet i detta prov. Första anropet behöver läsa underlagren. Variationen i den opaka serien ger inget stöd för en generell förbättring där. Samtliga p95 överstiger 16,7 ms. D05 är fortsatt öppet.
+
+#### Oberoende kontroll efter integration i `42c9469`
+
+Samordnaren körde samma Edge 159-prov i 1920×1080 efter integrationen. Med fem lager och alfa 128 tog första förhandsvisningen 65,9 ms. De 20 mätningarna efter uppvärmning gav p50 30,2 ms och p95 38,6 ms, jämfört med p95 22,7 ms i den tidigare utvecklingskörningen. För opaka mål blev p95 18,5 ms med ett lager, 19,0 ms med fem lager och 23,5 ms med tjugo lager.
+
+Körningarna redovisas separat eftersom tiderna varierar. Samtliga p95 i kontrollen översteg 16,7 ms. **D05 är fortsatt öppet.**
