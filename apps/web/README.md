@@ -24,6 +24,8 @@ Provet använder `createPenDocument` och `bindPenCanvas` på ett 1920×1080-doku
 
 Webbläsarprovet kontrollerar även delmoment av D01–D03 och D08 med mus, emulerad touch, pixelavläsning, språkbyte, ångra/gör om och omskalning. Det här är ett avgränsat prov inför den gemensamma editorn.
 
+Vyreglagen zoomar mellan 100 och 400 procent med zoompunkten centrerad. Fyra riktade knappar panorerar bilden i steg; **Återställ vy** går tillbaka till hela dokumentet. Zoom och panorering är endast visning och sparas inte i ritjournalen. Ritmotorns `clientToDocument()`-mappning används även för textplacering och pipett så att de träffar samma dokumentpunkt i alla vyer. Webbprovet kontrollerar pixelplacering efter zoom och panorering i Edge.
+
 ## Pipett och rensa
 
 Pipetten hämtar färgen från den synliga bilden, inklusive alfa, och återgår till föregående verktyg eller till penna efter suddgummi. Ett manuellt färgval blir helt täckande. Färgprov ändrar varken bilden eller historiken.

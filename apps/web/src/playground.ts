@@ -67,6 +67,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   const tool = element<HTMLSelectElement>("#tool");
   const clear = element<HTMLButtonElement>("#clear");
   const clearDialog = element<HTMLDialogElement>("#clearDialog");
+  const zoom = element<HTMLInputElement>("#zoom");
+  const zoomOutput = element<HTMLOutputElement>('output[for="zoom"]');
   const notice = element("#notice");
   type Status = "notice" | "restored" | "saving" | "saved" | "saveError" | "loadError";
   let currentStatus: Status = "notice";
@@ -160,7 +162,67 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     for (const key of drawingTools) element(`#${key}`).textContent = t[key];
     notice.textContent = t[currentStatus];
     canvas.setAttribute("aria-label", t.surface);
+    const controls = element<HTMLElement>("#viewControls");
+    controls.setAttribute("aria-label", t.viewControls);
+    element("#zoomLabel").textContent = t.zoom;
+    zoom.setAttribute("aria-label", t.zoom);
+    for (const key of ["zoomOut", "zoomIn", "panUp", "panLeft", "panRight", "panDown"] as const) {
+      const button = element<HTMLButtonElement>(`#${key}`);
+      button.setAttribute("aria-label", t[key]);
+      button.title = t[key];
+    }
+    element("#centerView").textContent = t.centerView;
   };
+
+  function updateViewControls() {
+    const viewport = view.getViewport();
+    zoom.value = String(Math.round(viewport.zoom * 100));
+    zoomOutput.value = `${zoom.value}%`;
+    element<HTMLButtonElement>("#zoomOut").disabled = viewport.zoom <= 1;
+    element<HTMLButtonElement>("#zoomIn").disabled = viewport.zoom >= 4;
+    const limit = 1 - 1 / viewport.zoom;
+    for (const [id, disabled] of [
+      ["panLeft", viewport.x <= 0],
+      ["panUp", viewport.y <= 0],
+      ["panRight", viewport.x >= limit],
+      ["panDown", viewport.y >= limit],
+    ] as const)
+      element<HTMLButtonElement>(`#${id}`).disabled = viewport.zoom <= 1 || disabled;
+    element<HTMLButtonElement>("#centerView").disabled = viewport.zoom === 1 && viewport.x === 0 && viewport.y === 0;
+  }
+  function setZoom(value: number) {
+    const current = view.getViewport();
+    const nextZoom = Math.min(4, Math.max(1, value));
+    const centerX = current.x + 0.5 / current.zoom;
+    const centerY = current.y + 0.5 / current.zoom;
+    view.setViewport({
+      zoom: nextZoom,
+      x: centerX - 0.5 / nextZoom,
+      y: centerY - 0.5 / nextZoom,
+    });
+    updateViewControls();
+  }
+  function pan(dx: number, dy: number) {
+    const current = view.getViewport();
+    view.setViewport({
+      ...current,
+      x: current.x + dx / current.zoom,
+      y: current.y + dy / current.zoom,
+    });
+    updateViewControls();
+  }
+  zoom.oninput = () => setZoom(zoom.valueAsNumber / 100);
+  element<HTMLButtonElement>("#zoomOut").onclick = () => setZoom(view.getViewport().zoom - 0.25);
+  element<HTMLButtonElement>("#zoomIn").onclick = () => setZoom(view.getViewport().zoom + 0.25);
+  element<HTMLButtonElement>("#panUp").onclick = () => pan(0, -0.1);
+  element<HTMLButtonElement>("#panLeft").onclick = () => pan(-0.1, 0);
+  element<HTMLButtonElement>("#panRight").onclick = () => pan(0.1, 0);
+  element<HTMLButtonElement>("#panDown").onclick = () => pan(0, 0.1);
+  element<HTMLButtonElement>("#centerView").onclick = () => {
+    view.setViewport({ zoom: 1, x: 0, y: 0 });
+    updateViewControls();
+  };
+  updateViewControls();
 
   function updateHint() {
     const t = drawingMessages[locale];
@@ -217,12 +279,9 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       if (tool.value !== "text" && tool.value !== "picker") return;
       event.stopImmediatePropagation();
       if (!event.isPrimary || event.button !== 0) return;
-      const box = canvas.getBoundingClientRect();
-      const at = {
-        x: Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)),
-        y: Math.max(0, Math.min(1, (event.clientY - box.top) / box.height)),
-        pressure: 1,
-      };
+      const point = view.clientToDocument(event.clientX, event.clientY);
+      if (!point) return;
+      const at = { ...point, pressure: 1 };
       if (tool.value === "picker") {
         const picked = engine.sampleColor(at);
         color.value = picked.slice(0, 7);

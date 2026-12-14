@@ -43,6 +43,16 @@ export function drawingPage(locale: Locale, styles: string, nonce: string) {
  <p id="unavailable" role="status">${t.unavailable}</p>
  <section id="workspace" hidden>
  <div class="paper"><canvas aria-label="${t.surface}" width="1920" height="1080"></canvas></div>
+ <nav id="viewControls" class="view-controls" aria-label="${t.viewControls}">
+ <button id="zoomOut" type="button" aria-label="${t.zoomOut}" title="${t.zoomOut}">−</button>
+ <label><span id="zoomLabel">${t.zoom}</span><input id="zoom" type="range" min="100" max="400" step="25" value="100" aria-label="${t.zoom}"><output for="zoom">100%</output></label>
+ <button id="zoomIn" type="button" aria-label="${t.zoomIn}" title="${t.zoomIn}">+</button>
+ <button id="panUp" type="button" aria-label="${t.panUp}" title="${t.panUp}">↑</button>
+ <button id="panLeft" type="button" aria-label="${t.panLeft}" title="${t.panLeft}">←</button>
+ <button id="centerView" type="button">${t.centerView}</button>
+ <button id="panRight" type="button" aria-label="${t.panRight}" title="${t.panRight}">→</button>
+ <button id="panDown" type="button" aria-label="${t.panDown}" title="${t.panDown}">↓</button>
+ </nav>
  <div class="tools">
 <label><span id="toolLabel">${t.tool}</span>
 <select id="tool" aria-describedby="toolHint">

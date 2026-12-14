@@ -229,6 +229,53 @@ canvas {
   height: 100%;
   cursor: crosshair;
 }
+.view-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-block: 0.7rem;
+  padding: 0.65rem;
+  border-radius: 0.9rem;
+  background: #222238;
+}
+.view-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+.view-controls input[type="range"] {
+  width: 9rem;
+  min-height: 2rem;
+  padding: 0;
+  accent-color: #b9a7ff;
+}
+.view-controls output {
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
+}
+.studio .view-controls button {
+  min-width: 48px;
+  min-height: 48px;
+  margin: 0;
+  padding: 0.4rem;
+  border: 1px solid #625980;
+  background: #343148;
+  color: #f8f6ff;
+  font-size: 1.15rem;
+}
+.studio .view-controls button:disabled {
+  opacity: 0.55;
+}
+.studio .view-controls button:hover:not(:disabled) {
+  background: #51466f;
+}
+.studio .view-controls #centerView {
+  width: auto;
+  font-size: 0.95rem;
+}
 .tools {
   margin-block: 1rem;
   background: #222238;
