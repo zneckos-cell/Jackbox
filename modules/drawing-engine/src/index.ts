@@ -371,8 +371,8 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       const top = layers.at(-1);
       const target = filterPreview?.payload.target;
       const preview = target && target !== "composite" ? rasters.get(target) : undefined;
-      // Only a fully visible top layer can replace opaque pixels without blending.
-      const direct = preview && top?.raster === preview && top.opacity === 1 ? top : undefined;
+      // Only the last visible layer can quantize its blend directly to output bytes.
+      const direct = preview && top?.raster === preview && top.opacity > 0 ? top : undefined;
       if (renderedFilterTarget !== preview) resetPreviewCache();
       if (!direct?.table) {
         const index = preview ? layers.findIndex((entry) => entry.raster === preview) : -1;
@@ -381,12 +381,13 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         }
         if (opaqueBase) compositeRaster.recompose(layers.slice(index), undefined, true);
         else compositeRaster.recompose(layers, dirty);
-      } else if (!compositeRaster.previewTop(direct.raster, direct.table, renderedFilterTarget === preview)) {
+      } else if (direct.opacity !== 1 || !compositeRaster.previewTop(direct.raster, direct.table, renderedFilterTarget === preview)) {
         opaqueBase ??= compositeRaster.cacheOpaqueBase(layers.slice(0, -1));
         // Replace the entire image, including any prefix written by previewTop.
         if (opaqueBase) {
-          if (blend === undefined) blend = uniformBlend.prepare(direct.raster.bytes) ?? null;
-          compositeRaster.previewOverOpaque(direct.raster, direct.table, blend ?? undefined);
+          if (blend === undefined) blend = uniformBlend.prepare(direct.raster.bytes, direct.opacity) ?? null;
+          if (!blend && direct.opacity !== 1) compositeRaster.recompose([direct], undefined, true);
+          else compositeRaster.previewOverOpaque(direct.raster, direct.table, blend ?? undefined);
         } else compositeRaster.recompose(layers);
       }
       renderedFilterTarget = preview;

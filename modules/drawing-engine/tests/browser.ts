@@ -184,10 +184,11 @@ try {
     for (let run = 1; run <= 3; run++) {
       const render = await page.evaluate(
         ([n, measure, compare]) => window.probe.benchmarkLayers(n, measure, compare),
-        [count, run === 1, process.env.D05_BLEND_AB === "1"] as const,
+        [count, run === 1, process.env.D05_BLEND_AB ?? ""] as const,
       );
       if (run === 1) {
         assert.equal(render.opaque?.total.n, 200);
+        if (process.env.D05_BLEND_AB === "half") assert.ok(render.blendReport);
         if (count === 5) {
           assert.equal(render.mixed?.total.n, 20);
           assert.equal(render.middle?.total.n, 20);

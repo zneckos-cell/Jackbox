@@ -187,7 +187,7 @@ Edge 159.0.4402.55 vid 1920×1080 med fem lager. Det översta lagret hade fyllni
 
 Båda eftermätningarna gav kortare tider än den enda baslinjekörningen. En stabil vinst mellan körningar är inte verifierad. Samtliga p95 översteg 16,7 ms. **D05 är fortsatt öppet.**
 
-#### Uppslag vid enhetlig alfa på översta lagret
+#### Uppslag vid enhetlig alfa på översta lagret med opacitet 1
 
 Den sista blandningen kan använda en tabell om hela översta rastret har **ett enda alfavärde mellan 1 och 254**, lageropaciteten är 1 och underlaget kan återanvändas exakt. Motorn kontrollerar alfakanalen när den förbereder underlaget. Ett avvikande värde ger direkt beräkning under resten av förhandsvisningen. Tabellen innehåller alla 256 × 256 kombinationer av filtrerad färgkanal och underlagets kanal. Varje dokument använder högst en sådan tabell på 64 KiB. Samma minne fylls på nytt när ett annat enhetligt alfavärde behövs. Mellanlager beräknas fortsatt med flyttal eftersom ett avrundat mellanresultat kan ge fel byte i sista lagret.
 
@@ -222,3 +222,22 @@ Samordnaren körde `D05_BLEND_AB=1` i Edge 159 på samma femlagersdokument vid 1
 | B uppslag | 3 | 26,4 | 1,2 | 12,1 | 14,6 | 15,9 |
 
 Alla tre uppslagsserier klarade p95-målet på 16,7 ms i denna körning. Första anropet tog längre tid i samtliga serier. Tidigare körningar visar variation och resultatet kan inte överföras till varierande alfa, andra lageropaciteter, lägre filtermål eller mobil. **D05 är fortsatt öppet.**
+
+#### Uppslag vid lageropacitet mellan 0 och 1
+
+Även vid lägre opacitet kan det översta synliga rastret använda samma 64 KiB-tabell om alla pixlar har samma alfa 1–255 och underlaget är exakt opakt. Motorn identifierar tabellen med både alfabyten och opaciteten utan avrundning. Den beräknar blandningskoefficienten som `(alphaByte / 255) * opacity`. Vid opacitet 0, olika alfavärden eller olämpligt underlag används fortsatt vanlig sammansättning. Mellanlager behåller flyttal fram till slutlig avrundning.
+
+Byteproven täcker alfa 1, 64, 128, 254 och 255 samt opaciteter på båda sidor om avrundningsgränser. Motorprovet jämför varje förhandsvisad pixel med en separat återspelning vid opacitet 0, 0,42, 0,5 och 1 för enhetlig alfa 128 och 255 samt blandad alfa. Det omfattar avbrott, bekräftelse, ångra, tomt och halvtransparent lager ovanför samt ändringar av opacitet.
+
+Sätt `D05_BLEND_AB=half` inför `pnpm --filter @jackbox/drawing-engine run test:browser`. Edge 159.0.4402.55 körde jämförelsen i 1920×1080 med enhetlig alfa 128 och lageropacitet 0,5 på översta lagret. Underlagren hade glesa, opaka pennmärken. A använder ordinarie blandning över det sparade opaka underlaget. B använder uppslag. Samma dokument per lagerantal användes i ordningen A, B, B, A, A, B. Provet kontrollerade beräkningsvägen för fem uppvärmningar och 100 mätningar per serie. Tabellen visar intervall över tre serier per variant i ms. Förberedelsen ingår i första anropet och omfattar alfakontroll samt eventuell fyllning av tabellen. Första anropet ingår i uppvärmningen.
+
+| Lager | Variant | Förberedelse | Första anrop | p50 | p95 | Max |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | A direkt | – | 48,3–61,9 | 50,1–50,8 | 55,4–80,0 | 62,2–105,0 |
+| 1 | B uppslag | 1,3–1,4 | 12,9–13,9 | 11,9–12,7 | 13,7–14,8 | 15,7–17,3 |
+| 5 | A direkt | – | 64,4–66,5 | 47,3–48,4 | 54,9–79,1 | 65,6–101,5 |
+| 5 | B uppslag | 1,3–5,2 | 27,3–32,0 | 11,7–12,0 | 13,2–15,0 | 13,7–16,3 |
+| 20 | A direkt | – | 108,7–128,6 | 47,6–53,2 | 54,8–83,8 | 57,8–103,3 |
+| 20 | B uppslag | 1,2–1,9 | 78,6–81,5 | 12,5–13,7 | 15,1–16,0 | 16,3–27,0 |
+
+I denna Edge-körning klarade alla nio uppslagsserier p95 på 16,7 ms efter uppvärmning. Första anropet med 20 lager tog 78,6–81,5 ms inklusive uppbyggnad av underlaget. Enskilda mätningar efter uppvärmning tog upp till 27,0 ms. Resultaten gäller enbart detta fall på dator. **D05 är fortsatt öppet.**

@@ -336,11 +336,13 @@ test("D05 fractional and invisible top layers match full composition with and wi
   const top = LayerId.parse(crypto.randomUUID());
   const blank = LayerId.parse(crypto.randomUUID());
   const points = [0, 0.5, 1].map((x) => ({ x, y: 0, pressure: 1 }));
-  for (const [background, lowerAlpha, lowerOpacity] of [
-    ["#345678ff", "ff", 1],
-    ["#345678ff", "fe", 1],
-    ["#345678ff", "ff", 0.51],
-    ["#34567880", "ff", 1],
+  for (const [background, lowerAlpha, lowerOpacity, topAlpha, hasHole] of [
+    ["#345678ff", "ff", 1, "80", false],
+    ["#345678ff", "ff", 1, "ff", false],
+    ["#345678ff", "ff", 1, "80", true],
+    ["#345678ff", "fe", 1, "80", true],
+    ["#345678ff", "ff", 0.51, "80", true],
+    ["#34567880", "ff", 1, "80", true],
   ] as const) {
     const engine = createPenDocument(
       DrawingDocument.parse({
@@ -385,22 +387,30 @@ test("D05 fractional and invisible top layers match full composition with and wi
     const pixels = () => points.map((p) => engine.sampleColor(p));
     for (const [layerId, color] of [
       [base, `#fedcba${lowerAlpha}`],
-      [top, "#12345680"],
+      [top, `#123456${topAlpha}`],
     ] as const) {
       assert.ok(engine.setTool({ tool: "pen", layerId, color, sizePx: 1 }).ok);
-      for (const point of points.slice(layerId === top ? 1 : 0, layerId === top ? 3 : 2)) {
+      const stroke = layerId === top ? points.slice(hasHole ? 1 : 0) : points.slice(0, 2);
+      for (const point of stroke) {
         for (const kind of ["down", "up"] as const) assert.ok(engine.input({ kind, pointerId: 1, point }).ok);
       }
     }
     apply("layerOpacity", { layerId: base, opacity: lowerOpacity });
-    for (const emptyAbove of [false, true]) {
-      if (emptyAbove) apply("layerCreate", { id: blank, name: "blank" });
+    for (const above of ["none", "empty", "partial"]) {
+      if (above === "empty") apply("layerCreate", { id: blank, name: "blank" });
+      if (above === "partial") {
+        apply("fill", { layerId: blank, at: points[0], color: "#8c924981", tolerance: 0 });
+      }
       for (const opacity of [0.42, 0.5, 0, 1]) {
         apply("layerOpacity", { layerId: top, opacity });
         const original = pixels();
         for (const intensity of [0.25, 1]) {
           assert.ok(engine.previewFilter({ target: top, preset: "invert", intensity: 0 }).ok);
           assert.deepEqual(pixels(), original);
+          engine.cancelFilterPreview();
+          assert.deepEqual(pixels(), original);
+          assert.ok(engine.previewFilter({ target: top, preset: "invert", intensity: 0.75 }).ok);
+          pixels();
           assert.ok(engine.previewFilter({ target: top, preset: "invert", intensity }).ok);
           const preview = pixels();
           if (opacity === 0) assert.deepEqual(preview, original);

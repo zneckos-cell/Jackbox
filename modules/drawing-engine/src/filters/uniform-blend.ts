@@ -11,18 +11,20 @@ export function writeBlendTable(table: Uint8ClampedArray, alpha: number) {
 
 export class UniformBlend {
   private alphaByte?: number;
+  private opacity?: number;
   private table?: Uint8ClampedArray;
 
   // Called once per eligible preview session. Reuse at most one 64 KiB table.
-  prepare(bytes: Uint8ClampedArray) {
+  prepare(bytes: Uint8ClampedArray, opacity = 1) {
     const alpha = bytes[3];
-    if (!alpha || alpha === 255) return undefined;
+    if (!alpha || !(opacity > 0 && opacity <= 1) || (alpha === 255 && opacity === 1)) return undefined;
     for (let i = 7; i < bytes.length; i += 4) {
       if (bytes[i] !== alpha) return undefined;
     }
-    if (alpha !== this.alphaByte) {
+    if (alpha !== this.alphaByte || opacity !== this.opacity) {
       this.table ??= new Uint8ClampedArray(65536);
-      writeBlendTable(this.table, alpha / 255);
+      writeBlendTable(this.table, (alpha / 255) * opacity);
+      this.opacity = opacity;
       this.alphaByte = alpha;
     }
     return this.table;
