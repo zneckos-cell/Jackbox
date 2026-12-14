@@ -281,6 +281,8 @@ Före avser motorkoden i `302bb4d` med samma mätprov som efter i `10a033d`. Bas
 
 Sätt `D05_PROFILE=1` före `pnpm --filter @jackbox/drawing-engine run test:browser`. Provet kör `cacheOpaqueBase`, `recompose` och `render` var för sig på 1920×1080 med vit bakgrund och ett heltäckande topplager med alfa 128 och lageropacitet 0,5. De 19 undre lagren är antingen tomma, märkta med en opak pixel per använt lager eller helt fyllda med opak färg. Inget underlager har filter. Publicering omfattar synkron tid genom `putImageData`. GPU-arbete efter anropet, inmatning, dokumentlogik, skapande av lager och kontrollavläsning ingår inte. Edge 159.0.4402.55 körde baslinjen `fe0e79e` först, sedan ändringen med samma prov. Varje fall har tre uppvärmningar och 20 mätningar. Alla tider är p50/p95 i ms. Separata percentiler kan inte summeras.
 
+Baslinjen kördes med oförändrad motorkod från `fe0e79e` och enbart de nya mätändringarna i `tests/browser.ts` och `tests/fixture.ts` lokalt tillagda. Samma prov kördes sedan oförändrat med den optimerade motorn och ingår i `4cf0a07`.
+
 | Underlager | Version | Underlag | Topplager | Publicering | Totalt |
 | --- | --- | ---: | ---: | ---: | ---: |
 | 19 tomma | Före | 0,4/0,5 | 43,8/48,7 | 0,9/1,1 | 44,7/49,9 |
