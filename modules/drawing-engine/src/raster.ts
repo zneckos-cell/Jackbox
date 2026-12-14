@@ -48,6 +48,14 @@ export class Raster {
     this.composite[i + 3] = 255 * out;
   }
 
+  sampleColor({ x, y }: Pick<Point, "x" | "y">): string {
+    if (![x, y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1)) throw new RangeError("invalidPoint");
+    const column = Math.round(x * (this.width - 1));
+    const row = Math.round(y * (this.height - 1));
+    const start = (row * this.width + column) * 4;
+    return `#${Array.from(this.composite.subarray(start, start + 4), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+  }
+
   copyFrom(source: Raster) {
     this.bytes.set(source.bytes);
     if (this.bytes !== this.composite) this.composite.set(source.composite);

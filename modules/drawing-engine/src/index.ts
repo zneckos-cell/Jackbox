@@ -14,10 +14,12 @@ type PenDocument = Pick<
   DrawingEngine,
   "getDocumentMeta" | "render" | "applyOperation" | "onCommittedOperation" | "replay" | "undo" | "redo"
 > & {
+  sampleColor(point: { x: number; y: number; pressure?: number }): string;
+  clear(): DrawingResult;
   input(event: Parameters<DrawingEngine["input"]>[0] & { shiftKey?: boolean }): DrawingResult;
   setTool(tool: Style | Parameters<DrawingEngine["setTool"]>[0]): DrawingResult;
 };
-type Mark = Extract<DrawingOperation, { kind: "shape" | "fill" | "text" }>;
+type Mark = Extract<DrawingOperation, { kind: "shape" | "fill" | "text" | "clear" }>;
 type Shape = Extract<Mark, { kind: "shape" }>["payload"];
 type Fill = Extract<Mark, { kind: "fill" }>["payload"];
 type Group = { id: OperationId; stroke: Stroke } | { id: OperationId; mark: Mark };
@@ -95,6 +97,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   function paintMark(mark: Mark) {
     if (mark.kind === "shape") renderShape(canvas, mark.payload, covered);
     else if (mark.kind === "text") renderText(canvas, mark.payload, covered);
+    else if (mark.kind === "clear") canvas.clear();
     else canvas.fill(mark.payload);
   }
   function unfinishedStroke() {
@@ -131,8 +134,9 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         done.push({ id: op.opId, stroke: structuredClone(s) });
         undone.length = 0;
       }
-    } else if (op.kind === "shape" || op.kind === "fill" || op.kind === "text") {
-      if (open || op.payload.layerId !== layer?.id) return invalid;
+    } else if (op.kind === "shape" || op.kind === "fill" || op.kind === "text" || op.kind === "clear") {
+      const target = op.kind === "clear" ? op.payload.target : op.payload.layerId;
+      if (open || (target !== "composite" && target !== layer?.id)) return invalid;
       paintMark(op);
       done.push({ id: op.opId, mark: op });
       undone.length = 0;
@@ -160,19 +164,19 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   function history(kind: "undo" | "redo", entry?: Group) {
     return entry ? apply({ ...envelope(), kind, payload: { targetOpId: entry.id } }, true) : invalid;
   }
+  function visibleRaster() {
+    if (!drag?.preview) return canvas;
+    previewRaster ??= new Raster(doc.width, doc.height, doc.background);
+    previewCoverage ??= new Uint8Array(doc.width * doc.height);
+    previewRaster.copyFrom(canvas);
+    renderShape(previewRaster, drag.preview, previewCoverage);
+    return previewRaster;
+  }
   return {
     getDocumentMeta: () => structuredClone(doc),
-    render(target) {
-      if (!drag?.preview) {
-        canvas.render(target);
-        return;
-      }
-      previewRaster ??= new Raster(doc.width, doc.height, doc.background);
-      previewCoverage ??= new Uint8Array(doc.width * doc.height);
-      previewRaster.copyFrom(canvas);
-      renderShape(previewRaster, drag.preview, previewCoverage);
-      previewRaster.render(target);
-    },
+    sampleColor: (point) => visibleRaster().sampleColor(point),
+    clear: () => apply({ ...envelope(), kind: "clear", payload: { target: layer.id } }, true),
+    render: (target) => visibleRaster().render(target),
     onCommittedOperation(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
