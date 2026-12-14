@@ -108,6 +108,114 @@ function measurePreview(engine: typeof pen, target: LayerId, ctx: CanvasRenderin
   }
 }
 export const probe = {
+  profileSolid() {
+    const width = 1920,
+      height = 1080;
+    const surface = document.createElement("canvas");
+    surface.width = width;
+    surface.height = height;
+    const ctx = surface.getContext("2d");
+    if (!ctx) throw Error("context");
+    const result = new Raster(width, height, "#ffffffff");
+    const layer = () => ({ raster: new Raster(width, height, "#00000000"), opacity: 1 });
+    const lower = Array.from({ length: 19 }, layer),
+      under = lower.slice(0, 10),
+      above = lower.slice(10);
+    const target = layer();
+    const template = above[0];
+    if (!template) throw Error("layers");
+    const layerId = LayerId.parse(crypto.randomUUID());
+    const fill = (raster: Raster, color: string) =>
+      raster.fill({ color, layerId, at: { x: 0, y: 0, pressure: 1 }, tolerance: 0 });
+    const coverage = new Uint8Array(width * height);
+    const mark = (raster: Raster, x: number) => {
+      const p = { x, y: 0.5, pressure: 1 };
+      raster.draw({ tool: "pen", color: "#751329ff", sizePx: 1 }, p, p, coverage);
+    };
+    fill(target.raster, "#12345680");
+    fill(template.raster, "#22334480");
+    for (const entry of above.slice(1)) entry.raster.copyFrom(template.raster);
+    for (const [i, entry] of under.entries()) mark(entry.raster, i / 10);
+    const reports = [];
+    for (const scene of ["middle", "editedMiddle", "ordinary", "editedOrdinary"]) {
+      const ordinary = scene === "ordinary" || scene === "editedOrdinary";
+      if (scene === "editedMiddle") mark(template.raster, 1);
+      if (scene === "ordinary") {
+        template.raster.clear();
+        fill(template.raster, "#223344ff");
+        for (const entry of lower) entry.raster.copyFrom(template.raster);
+      }
+      if (scene === "editedOrdinary") {
+        coverage.fill(0);
+        for (const [i, entry] of lower.entries()) mark(entry.raster, i / 19);
+      }
+      const cache = new UniformBlend();
+      const prepare = cache.forAlpha.bind(cache);
+      let lut = 0,
+        validation = 0;
+      for (const { raster } of [target, ...lower])
+        raster.isSolidFill = function () {
+          const start = performance.now();
+          const value = Raster.prototype.isSolidFill.call(this);
+          validation += performance.now() - start;
+          return value;
+        };
+      cache.forAlpha = (alpha, opacity) => {
+        const start = performance.now();
+        const table = prepare(alpha, opacity);
+        lut += performance.now() - start;
+        return table;
+      };
+      const build = Raster.prototype.solidMap;
+      let hits = 0;
+      result.solidMap = function (layers) {
+        const start = performance.now();
+        const value = build.call(this, layers);
+        if (value) hits++;
+        lut += performance.now() - start - validation;
+        return value;
+      };
+      const frames = [];
+      for (let i = 0; i < 25; i++) {
+        lut = 0;
+        validation = 0;
+        const start = performance.now();
+        if ((ordinary || !i) && !result.cacheOpaqueBase(ordinary ? lower : under, ordinary))
+          throw Error("base");
+        const cached = performance.now();
+        if (ordinary) result.composeTop({ ...target, opacity: 0.5 }, cache);
+        else {
+          const intensity = i / 24;
+          const table = Uint8Array.from({ length: 256 }, (_, c) => Math.round(c + intensity * (255 - 2 * c)));
+          lut = performance.now() - cached;
+          result.composeMiddle([{ ...target, table }, ...above], cache);
+        }
+        const composed = performance.now();
+        result.render(ctx);
+        const end = performance.now();
+        frames.push({
+          scan: cached - start + (ordinary ? 0 : validation),
+          lut,
+          compose: composed - cached - lut - (ordinary ? 0 : validation),
+          publish: end - composed,
+          total: end - start,
+        });
+      }
+      if (hits !== (scene === "middle" ? 25 : 0)) throw Error("solidPath");
+      const warm = frames.slice(5);
+      const metrics = (["scan", "lut", "compose", "publish", "total"] as const).map((key) => [
+        key,
+        stats(warm.map((f) => f[key])),
+      ]);
+      reports.push({
+        scene,
+        first: frames[0],
+        ...Object.fromEntries(metrics),
+        pixel: ctx.getImageData(0, 540, 1, 1).data.join(","),
+      });
+    }
+    return reports;
+  },
   profileFullRender(compare = false, middle = false) {
     const width = 1920, height = 1080;
     const surface = document.createElement("canvas");
@@ -130,7 +238,16 @@ export const probe = {
     const cache = new UniformBlend();
     const invert = Uint8Array.from({ length: 256 }, (_, value) => 255 - value);
     if (middle) {
-      for (const scene of ["five", "twenty", "spread", "dense", "cover", "translucent", "ordinary"]) {
+      for (const scene of [
+        "five",
+        "twenty",
+        "spread",
+        "dense",
+        "cover",
+        "translucent",
+        "edited",
+        "ordinary",
+      ]) {
         const split = scene === "five" ? 2 : 10;
         const under = lower.slice(0, split);
         const above = lower.slice(split, scene === "five" ? 4 : 19);
@@ -140,12 +257,17 @@ export const probe = {
           const point = { x: i / 19, y: scene === "spread" ? (i % 2 ? 0 : 1) : 0.5, pressure: 1 };
           entry.raster.draw({ tool: "pen", sizePx: 1, color: "#223344ff" }, point, point, coverage);
         }
-        if (scene === "dense" || scene === "translucent" || scene === "ordinary") {
-          const template = scene === "translucent" ? above[0] : first;
+        const translucent = scene === "translucent" || scene === "edited";
+        if (scene === "dense" || translucent || scene === "ordinary") {
+          const template = translucent ? above[0] : first;
           if (!template) throw Error("template");
           template.raster.clear();
-          fill(template.raster, scene === "translucent" ? "#22334480" : "#223344ff");
+          fill(template.raster, translucent ? "#22334480" : "#223344ff");
           for (const entry of scene === "ordinary" ? lower : above) entry.raster.copyFrom(template.raster);
+          if (scene === "edited") {
+            const point = { x: 1, y: 0.5, pressure: 1 };
+            template.raster.draw({ tool: "pen", color: "#751329ff", sizePx: 1 }, point, point, coverage);
+          }
         }
         const cover = scene === "cover" ? above.at(-2) : undefined;
         if (cover) {
@@ -166,6 +288,12 @@ export const probe = {
           ordinary = 0;
         const original = result.recompose;
         let measuring = false;
+        let maps = 0;
+        result.solidMap = function (layers) {
+          const value = Raster.prototype.solidMap.call(this, layers);
+          if (value) maps++;
+          return value;
+        };
         result.recompose = function (layers, bounds, base) {
           if (measuring) {
             if (cover && (layers.length !== 2 || layers[0]?.raster !== cover.raster))
@@ -179,7 +307,7 @@ export const probe = {
           measuring = fast;
           const start = performance.now();
           if (scene === "ordinary") {
-            if (!result.cacheOpaqueBase(lower, true)) throw Error("ordinary");
+            if (!result.cacheOpaqueBase(lower, fast)) throw Error("ordinary");
             result.composeTop(target, session);
             if (fast) ordinary++;
           } else {
@@ -210,11 +338,12 @@ export const probe = {
           scene === "spread" ? 50 : scene === "five" || scene === "twenty" || scene === "cover" ? 25 : 0;
         if (
           bounded !== expectedBands ||
-          full !== (scene === "translucent" ? 25 : 0) ||
+          full !== (scene === "edited" ? 25 : 0) ||
+          maps !== (scene === "translucent" ? 25 : 0) ||
           ordinary !== (scene === "ordinary" ? 25 : 0)
         )
           throw Error("middlePath");
-        reports.push({ scene, firstA, firstB, bounded, full, ordinary, a: stats(a), b: stats(b) });
+        reports.push({ scene, firstA, firstB, bounded, full, maps, ordinary, a: stats(a), b: stats(b) });
       }
       return reports;
     }

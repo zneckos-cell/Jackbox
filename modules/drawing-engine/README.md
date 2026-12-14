@@ -357,3 +357,40 @@ Edge 159.0.4402.55, 1920×1080, tider i ms. Första A kördes före första B, d
 | 20 ordinarie helrendering | 94,0/96,5 | 93,8/96,4 | 93,7/94,4 | 96,5/94,9 |
 
 I första försöket, innan stöd för filtrerad täckning under ytterligare lager, var B:s p95 för utspridda märken 11,2 ms, opak täckning 1,3 ms och täta halvtransparenta lager 258,5 ms. Tiderna varierar. I slutprovet ökade medianen i den halvtransparenta kontrollen med 1,6 ms medan p95 sjönk 5,3 ms. Det fallet använde full omkomposition alla 25 gånger. **D05 är fortsatt öppet** eftersom halvtransparenta lager och ordinarie helrendering överskrider 16,7 ms. Fysisk mobil har inte mätts här.
+
+#### Enfärgade, halvtransparenta lager och ordinarie helrendering
+
+Ett mellanlager med exakt opakt underlag och enfärgat mål samt enfärgade överlager kan beräknas för alla 256 möjliga underlagsvärden per färgkanal. `solidMap` tar 768 byte per sådan bild. Varje tabellvärde beräknas nerifrån och upp med samma operationer och filterordning som `recompose`. Först den sista tilldelningen till `Uint8ClampedArray` avrundar. Tabellen återanvänds aldrig mellan bilder. Vid ordinarie helrendering kan motorn kopiera det översta underlagret om det är en ofiltrerad opak helfyllning med lageropacitet 1.
+
+Endast en fyllning som ersatt alla pixlar kan bevisa enhetlig färg. Lagerbyte, filter eller ändrad opacitet kräver inga gamla tabellvärden. Penndrag, delfyllning, sammanslagning och rensning tar bort fyllningsbeviset. Den interna råbufferten är privat. Om någon läser `bytes` eller använder lagret som utdata med delad buffert krävs därefter kontroll av alla RGBA-ord innan motorn får anta enhetlig färg. Det gäller även efter ny fyllning och vid kopiering från en exponerad källa. En sparad referens kan ändra bufferten i efterhand. Inga extra fullbildsbuffertar behövs.
+
+##### Tidsfördelning
+
+Sätt `D05_PROFILE=solid` före `pnpm --filter @jackbox/drawing-engine run test:browser`. Edge 159.0.4402.55 körde 1920×1080 med 20 lager. Först kördes oförändrad motorkod från `2a85648` med det lokalt tillagda provet. Därefter kördes samma scener med ändrad kod och räknare för den nya tabellvägen. Mellanlagret har alfa 128, tio underlager med ett märke var och nio helfyllda överlager med alfa 128. Det redigerade fallet har ett extra penndrag i första överlagret. Ordinarie helrendering har 19 opaka helfyllningar och ett topplager med alfa 128 och lageropacitet 0,5. I den redigerade kontrollen har alla 19 underlager fått var sitt penndrag.
+
+Median per del i ms efter fem uppvärmningar och 20 mätningar. Genomgång omfattar underlagsbygge och eventuell RGBA-kontroll. Förhandsvisningen återanvänder underlaget efter första bilden. Tabelltid inkluderar filtertabell och eventuell blandningstabell. Publicering omfattar synkron tid genom `putImageData`. Noll kan bero på mätupplösningen. Separata medianer kan inte summeras.
+
+| Fall | Version | Genomgång | Tabell | Blandning | Publicering | Första totalt | Varm p50/p95 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mellanlager | Före | 0,0 | 0,0 | 331,7 | 0,6 | 375,9 | 332,5/428,0 |
+| Mellanlager | Efter | 0,0 | 0,1 | 8,2 | 0,7 | 9,3 | 9,0/9,3 |
+| Redigerat mellanlagerprov | Före | 0,0 | 0,0 | 259,7 | 0,6 | 307,5 | 260,3/262,3 |
+| Redigerat mellanlagerprov | Efter | 0,0 | 0,0 | 272,2 | 0,6 | 280,0 | 272,9/274,9 |
+| Helrendering | Före | 91,3 | 0,0 | 9,8 | 0,8 | 103,0 | 101,9/104,2 |
+| Helrendering | Efter | 0,5 | 0,0 | 9,9 | 0,7 | 14,7 | 11,2/11,2 |
+| Redigerad helrendering | Före | 91,2 | 0,0 | 9,9 | 0,8 | 102,2 | 101,9/103,6 |
+| Redigerad helrendering | Efter | 91,2 | 0,0 | 9,9 | 0,8 | 96,2 | 101,9/105,3 |
+
+I ett mellanprov som verifierade varje RGBA-ord även på helt interna buffertar tog förhandsvisningen 23,1/46,4 ms p50/p95. Själva kontrollen tog 13,3/36,8 ms. De separata körningarna ovan varierade även i reservfallen och räcker inte för att avgöra små prestandaskillnader.
+
+##### Parvis kontroll
+
+Med `D05_PROFILE=middle` på slutversionen körs första A före första B, därefter ytterligare fyra uppvärmningspar och 20 uppmätta par med växlande ordning. A använder full omkomposition för mellanlager. I kontrollen av ordinarie helrendering använder A nu `cacheOpaqueBase(lower, false)` för att tvinga genomgång av alla 19 underlagren medan B använder den ordinarie anropsvägen. Detta ersätter det tidigare provets två identiska beräkningsvägar för den raden. Kontrollavläsning av tre bildrader ingår inte i tiderna.
+
+| Fall | Första A/B | Varm A p50/p95 | Varm B p50/p95 | Max A/B |
+| --- | ---: | ---: | ---: | ---: |
+| 20 täta halvtransparenta | 260,6/14,4 | 261,2/263,8 | 9,0/9,2 | 264,4/10,8 |
+| Samma efter ett penndrag | 260,3/263,0 | 261,2/263,4 | 261,1/263,4 | 267,3/291,3 |
+| 20 ordinarie helrendering | 102,1/11,3 | 101,9/104,0 | 11,1/11,2 | 104,7/11,3 |
+
+Räknare bekräftade 25 tabellkörningar för de enfärgade lagren och 25 fulla omkompositioner för det redigerade fallet. Varm p95 för det redigerade fallet var lika i den parvisa mätningen medan maxtiden steg 24,0 ms. **D05 är fortsatt öppet.** Resultaten gäller de valda fyllningarna i Edge på dator. Ett enda penndrag kan återföra täta lager till reservvägen och fysisk mobil är inte verifierad.
