@@ -8,6 +8,7 @@ import {
   type DrawingResult,
 } from "@jackbox/types/drawing";
 import { Raster, type Stroke, type Point, type RasterBounds } from "./raster.ts";
+import { channelTable, type FilterOperation } from "./filters/invert.ts";
 import { renderText } from "./tools/text/render.ts";
 import { renderShape } from "./tools/shapes/render.ts";
 
@@ -15,6 +16,9 @@ type PenDocument = Pick<
   DrawingEngine,
   "getDocumentMeta" | "render" | "applyOperation" | "onCommittedOperation" | "replay" | "undo" | "redo"
 > & {
+  previewFilter(payload: FilterOperation["payload"]): DrawingResult;
+  cancelFilterPreview(): void;
+  commitFilter(): DrawingResult;
   getActiveLayer(): LayerId;
   selectLayer(layerId: LayerId): DrawingResult;
   sampleColor(point: { x: number; y: number; pressure?: number }): string;
@@ -29,7 +33,7 @@ type LayerOperation = Extract<
   DrawingOperation,
   { kind: "layerCreate" | "layerVisibility" | "layerLock" | "layerOpacity" | "layerReorder" | "layerRename" }
 >;
-type Group = { id: OperationId; stroke: Stroke } | { id: OperationId; mark: Mark } | { id: OperationId; operation: LayerOperation };
+type Group = { id: OperationId; stroke: Stroke } | { id: OperationId; mark: Mark } | { id: OperationId; operation: LayerOperation | FilterOperation };
 type StrokeStyle = Pick<Stroke, "tool" | "color" | "sizePx" | "layerId">;
 type ShapeStyle = Pick<Shape, "layerId" | "color" | "sizePx" | "filled"> & { tool: Shape["shape"] };
 type FillStyle = Pick<Fill, "layerId" | "color" | "tolerance"> & { tool: "fill" };
@@ -83,6 +87,12 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   const covered = new Uint8Array(doc.width * doc.height);
   let previewRaster: Raster | undefined;
   let previewCoverage: Uint8Array | undefined;
+  let filterPreview: FilterOperation | undefined;
+  function cancelFilterPreview() {
+    if (!filterPreview) return;
+    filterPreview = undefined;
+    compositeDirty = true;
+  }
   let compositeDirty = true;
   const done: Group[] = [],
     undone: Group[] = [];
@@ -113,6 +123,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   }
   function restore() {
     doc.orderedLayers.splice(0, doc.orderedLayers.length, ...structuredClone(initialLayers));
+    doc.committedFilters.length = 0;
     rasters.clear();
     if (initialLayers.length === 1) {
       const onlyLayer = initialLayers[0];
@@ -149,7 +160,10 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     else if ("mark" in entry) paintMark(entry.mark);
     else {
       const { operation } = entry;
-      if (operation.kind === "layerCreate") {
+      if (operation.kind === "filterApply") {
+        doc.committedFilters.push(operation.payload);
+        compositeDirty = true;
+      } else if (operation.kind === "layerCreate") {
         doc.orderedLayers.push({ id: operation.payload.id, name: operation.payload.name, locked: false, visible: true, opacity: 1, blendMode: "normal" });
       } else {
         const target = doc.orderedLayers.find((candidate) => candidate.id === operation.payload.layerId);
@@ -174,6 +188,14 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   function unfinishedStroke() {
     const tail = done.at(-1);
     return tail && "stroke" in tail && !tail.stroke.last ? tail : undefined;
+  }
+  function validateFilter(payload: FilterOperation["payload"], trustedReplay: boolean): DrawingResult {
+    if (payload.preset !== "invert" || unfinishedStroke() || drag) return invalid;
+    const target = doc.orderedLayers.find((entry) => entry.id === payload.target);
+    if (!target) return invalid;
+    if (target.locked && !trustedReplay) return { ok: false, code: "locked" };
+    if (doc.committedFilters.length >= 64) return { ok: false, code: "quota" };
+    return ok;
   }
   function apply(raw: DrawingOperation, emit: boolean, alreadyPainted = false, trustedReplay = false): DrawingResult {
     const result = DrawingOperation.safeParse(raw);
@@ -258,6 +280,13 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       }
       done.push({ id: op.opId, operation: op });
       undone.length = 0;
+    } else if (op.kind === "filterApply") {
+      const result = validateFilter(op.payload, trustedReplay);
+      if (!result.ok) return result;
+      const group = { id: op.opId, operation: op };
+      applyGroup(group);
+      done.push(group);
+      undone.length = 0;
     } else if (op.kind === "undo" || op.kind === "redo") {
       const [source, target] = op.kind === "undo" ? [done, undone] : [undone, done];
       const entry = source.at(-1);
@@ -266,6 +295,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       target.push(entry);
       restore();
     } else return invalid;
+    cancelFilterPreview();
     seen.add(op.opId);
     doc.revision++;
     if (emit) for (const listener of listeners) listener(structuredClone(op));
@@ -287,10 +317,10 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     const isSingleLayer = doc.orderedLayers.length === 1;
     const onlyLayer = doc.orderedLayers[0];
     const onlyRaster = onlyLayer ? rasters.get(onlyLayer.id) : undefined;
-    if (isSingleLayer && !previewLayerId && onlyLayer?.visible && onlyLayer.opacity === 1 && onlyRaster) return onlyRaster;
+    if (isSingleLayer && !filterPreview && !doc.committedFilters.length && !previewLayerId && onlyLayer?.visible && onlyLayer.opacity === 1 && onlyRaster) return onlyRaster;
     const layers = doc.orderedLayers.flatMap((meta) => {
       const raster = rasters.get(meta.id);
-      return meta.visible && raster ? [{ raster, opacity: meta.opacity }] : [];
+      return meta.visible && raster ? [{ raster, opacity: meta.opacity, table: channelTable(meta.id, doc.committedFilters, filterPreview?.payload) }] : [];
     });
     if (previewLayerId && drag?.preview) {
       previewRaster ??= new Raster(doc.width, doc.height, doc.background);
@@ -305,7 +335,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
           ? layers.map((entry) =>
           entry.raster === preview ? { ...entry, raster: previewLayer } : entry,
             )
-          : [...layers, { raster: previewLayer, opacity: meta.opacity }];
+          : [...layers, { raster: previewLayer, opacity: meta.opacity, table: channelTable(meta.id, doc.committedFilters) }];
         previewRaster.recompose(previewLayers);
       }
       return previewRaster;
@@ -330,6 +360,17 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     return compositeRaster;
   }
   return {
+    previewFilter(payload) {
+      const parsed = DrawingOperation.safeParse({ ...envelope(), kind: "filterApply", payload });
+      if (!parsed.success || parsed.data.kind !== "filterApply") return invalid;
+      const result = validateFilter(parsed.data.payload, false);
+      if (!result.ok) return result;
+      filterPreview = parsed.data;
+      compositeDirty = true;
+      return ok;
+    },
+    cancelFilterPreview,
+    commitFilter: () => filterPreview ? apply(filterPreview, true) : invalid,
     getDocumentMeta: () => structuredClone(doc),
     sampleColor: (point) => visibleRaster().sampleColor(point),
     clear: () => apply({ ...envelope(), kind: "clear", payload: { target: activeLayerId } }, true),
@@ -396,6 +437,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       const sample = { x: point.x, y: point.y, pressure: point.pressure };
       if (kind === "down") {
         if (drag || unfinishedStroke()) return invalid;
+        cancelFilterPreview();
         drag = { pointerId, start: sample, points: [] };
         covered.fill(0);
       }
