@@ -1,5 +1,5 @@
 import { createPenDocument, bindPenCanvas } from "../src/index.ts";
-import { DrawingDocument, type DrawingOperation } from "@jackbox/types/drawing";
+import { DrawingDocument, DrawingOperation, LayerId, OperationId, type DrawingOperation as DrawingOperationType } from "@jackbox/types/drawing";
 
 const documentMeta = DrawingDocument.parse({
   drawingId: crypto.randomUUID(),
@@ -17,7 +17,7 @@ const documentMeta = DrawingDocument.parse({
 const pen = createPenDocument(documentMeta);
 const canvas = document.querySelector("canvas");
 if (!canvas) throw Error("missingCanvas");
-const events: DrawingOperation[] = [];
+const events: DrawingOperationType[] = [];
 pen.onCommittedOperation((op) => events.push(op));
 const inputs: number[] = [],
   renders: number[] = [],
@@ -108,6 +108,68 @@ export const probe = {
       ctx.stroke();
       layers.push(layer);
     }
+  },
+  benchmarkLayers(count: number) {
+    const ids = Array.from({ length: count }, () => LayerId.parse(crypto.randomUUID()));
+    const meta = DrawingDocument.parse({
+      drawingId: crypto.randomUUID(),
+      formatVersion: 1,
+      engineVersion: "0.1.0",
+      revision: 0,
+      width: 1920,
+      height: 1080,
+      background: "#ffffffff",
+      committedFilters: [],
+      orderedLayers: [
+        { id: ids[0], name: "Layer 1", locked: false, visible: true, opacity: 1, blendMode: "normal" },
+      ],
+    });
+    const engine = createPenDocument(meta);
+    for (let index = 1; index < count; index++) {
+      const id = ids[index];
+      if (!id) throw Error("layerId");
+      const operation = DrawingOperation.parse({
+        formatVersion: 1,
+        drawingId: meta.drawingId,
+        opId: OperationId.parse(crypto.randomUUID()),
+        baseRevision: engine.getDocumentMeta().revision,
+        kind: "layerCreate",
+        payload: { id, name: `Layer ${index + 1}` },
+      });
+      if (!engine.applyOperation(operation).ok) throw Error("layerCreate");
+    }
+    const pixels = globalThis.document.createElement("canvas");
+    pixels.width = 1920;
+    pixels.height = 1080;
+    const context = pixels.getContext("2d");
+    if (!context) throw Error("context");
+    for (const [index, layerId] of ids.entries()) {
+      if (!layerId) throw Error("layerId");
+      if (!engine.setTool({ tool: "pen", layerId, sizePx: 1, color: `#${(index + 1).toString(16).padStart(2, "0")}3355ff` }).ok)
+        throw Error("setTool");
+      const point = { x: index / Math.max(1, count - 1), y: 0.5, pressure: 1 };
+      if (!engine.input({ kind: "down", pointerId: 1, point }).ok || !engine.input({ kind: "up", pointerId: 1, point }).ok)
+        throw Error("draw");
+    }
+    const times: number[] = [];
+    const activeStrokeTimes: number[] = [];
+    for (let index = 0; index < 20; index++) {
+      const start = performance.now();
+      engine.render(context);
+      if (index >= 5) times.push(performance.now() - start);
+    }
+    const lastLayer = ids.at(-1);
+    if (!lastLayer) throw Error("layerId");
+    if (!engine.setTool({ tool: "pen", layerId: lastLayer, sizePx: 3, color: "#9933ccff" }).ok) throw Error("setTool");
+    for (let index = 0; index < 20; index++) {
+      const point = { x: (index + 20) / 40, y: 0.25 + (index % 5) / 10, pressure: 1 };
+      const start = performance.now();
+      if (!engine.input({ kind: "down", pointerId: 2, point }).ok || !engine.input({ kind: "up", pointerId: 2, point }).ok)
+        throw Error("draw");
+      engine.render(context);
+      if (index >= 5) activeStrokeTimes.push(performance.now() - start);
+    }
+    return { idle: stats(times), activeStrokeAndRender: stats(activeStrokeTimes) };
   },
   start() {
     inputs.length = renders.length = frames.length = 0;

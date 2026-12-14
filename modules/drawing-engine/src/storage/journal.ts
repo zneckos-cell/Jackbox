@@ -1,4 +1,4 @@
-import { DrawingDocument, DrawingOperation, DrawingId, type OperationId } from "@jackbox/types/drawing";
+import { DrawingDocument, DrawingOperation, DrawingId } from "@jackbox/types/drawing";
 import { createPenDocument } from "../index.ts";
 
 const VERSION = 1;
@@ -9,71 +9,42 @@ const decoder = new TextDecoder("utf-8", { fatal: true });
 
 function validate(initial: unknown, raw: unknown, expected: DrawingId) {
   const doc = DrawingDocument.parse(initial);
-  const [layer] = doc.orderedLayers;
   if (
     doc.drawingId !== expected ||
     doc.revision !== 0 ||
-    !layer ||
-    doc.orderedLayers.length !== 1 ||
     doc.committedFilters.length ||
-    !layer.visible ||
-    layer.blendMode !== "normal" ||
-    layer.opacity !== 1 ||
+    doc.orderedLayers.some((layer) => layer.blendMode !== "normal" || layer.opacity !== 1) ||
     !Array.isArray(raw) ||
     raw.length > MAX_OPERATIONS
   )
     throw Error("invalidJournal");
   const operations: DrawingOperation[] = [];
-  const done: OperationId[] = [],
-    undone: OperationId[] = [];
-  const seen = new Set<OperationId>(),
-    strokes = new Set<OperationId>();
-  let open: Extract<DrawingOperation, { kind: "stroke" }> | undefined;
+  const engine = createPenDocument(doc);
+  const seen = new Set<string>();
+  let openStroke = false;
   let complete = 0;
   for (const entry of raw) {
     const op = DrawingOperation.parse(entry);
+    const continuesStroke = openStroke && op.kind === "stroke";
     if (
       op.drawingId !== expected ||
       op.baseRevision !== operations.length ||
       seen.has(op.opId) ||
-      layer.locked
+      (openStroke && op.kind !== "stroke")
     )
       throw Error("invalidJournal");
     seen.add(op.opId);
     if (op.kind === "stroke") {
-      const s = op.payload;
-      if (s.layerId !== layer.id) throw Error("invalidJournal");
-      if (!open) {
-        if (strokes.has(s.strokeId)) throw Error("duplicateStroke");
-        strokes.add(s.strokeId);
-        open = op;
-      } else if (
-        open.payload.strokeId !== s.strokeId ||
-        open.payload.tool !== s.tool ||
-        open.payload.color !== s.color ||
-        open.payload.sizePx !== s.sizePx
-      )
-        throw Error("invalidGroup");
-      if (s.last) {
-        done.push(open.opId);
-        undone.length = 0;
-        open = undefined;
-      }
-    } else if (
-      !open &&
-      (op.kind === "shape" || op.kind === "fill" || op.kind === "text" || op.kind === "clear")
-    ) {
-      const target = op.kind === "clear" ? op.payload.target : op.payload.layerId;
-      if (target !== "composite" && target !== layer.id) throw Error("invalidJournal");
-      done.push(op.opId);
-      undone.length = 0;
-    } else if (!open && (op.kind === "undo" || op.kind === "redo")) {
-      const [from, to] = op.kind === "undo" ? [done, undone] : [undone, done];
-      if (from.pop() !== op.payload.targetOpId) throw Error("invalidHistory");
-      to.push(op.payload.targetOpId);
-    } else throw Error("invalidJournal");
+      openStroke = !op.payload.last;
+    } else openStroke = false;
+    const result = engine.replay({ operation: op, resultingRevision: op.baseRevision + 1 });
+    if (!result.ok) {
+      if (continuesStroke) throw Error("invalidGroup");
+      if (op.kind === "undo" || op.kind === "redo") throw Error("invalidHistory");
+      throw Error("invalidJournal");
+    }
     operations.push(op);
-    if (!open) complete = operations.length;
+    if (!openStroke) complete = operations.length;
   }
   return { initial: doc, operations: operations.slice(0, complete), discarded: operations.length - complete };
 }
