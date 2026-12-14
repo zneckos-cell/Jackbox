@@ -394,7 +394,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         if (index > 0) {
           opaqueBase ??= compositeRaster.cacheOpaqueBase(layers.slice(0, index));
         }
-        if (opaqueBase) compositeRaster.recompose(layers.slice(index), undefined, true);
+        if (opaqueBase) compositeRaster.composeMiddle(layers.slice(index), uniformBlend);
         else compositeRaster.recompose(layers, dirty);
       } else if (direct.opacity !== 1 || !compositeRaster.previewTop(direct.raster, direct.table, renderedFilterTarget === preview)) {
         opaqueBase ??= compositeRaster.cacheOpaqueBase(layers.slice(0, -1));

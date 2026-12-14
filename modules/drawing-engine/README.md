@@ -317,3 +317,21 @@ Edge 159.0.4402.55 körde 1920×1080 med 19 märkta underlager och ett heltäcka
 | Tät opak kontroll | 150,4/129,2 | 0,0 | 154,3/166,7 | 122,9/155,4 | 0,0/0,0 |
 
 Räknare verifierade 25 tabellkörningar i varje berättigat fall och 25 aritmetiska körningar i varje reservfall. Nolltider kan bero på mätupplösningen. I den här serien sjönk p95 för samtliga fall. Blandad alfa och täta underlager överskrider fortfarande 16,7 ms. Första bilden vid glesa underlager tog 17,2 ms. En serie på dator räcker inte för att verifiera stabil prestanda eller mobil. **D05 är fortsatt öppet.**
+
+#### Förhandsvisning av mellanlager med glesa överlager
+
+När ett exakt opakt underlag redan finns använder motorn de överliggande lagrens första och sista skrivna position för att avgränsa ett sammanhängande radintervall. Om intervallet täcker högst halva höjden beräknas först målskiktet som om det låg överst. Sedan beräknas hela intervallet på nytt från det råa underlaget med målet och samtliga lager ovanför i ordinarie ordning. Avrundade mellanresultat läses aldrig tillbaka. Om gränserna är okända eller intervallet bredare används full omkomposition. Ingen extra bildbuffert behövs.
+
+Sätt `D05_PROFILE=middle` före `pnpm --filter @jackbox/drawing-engine run test:browser`. A kör tidigare `recompose` och B kör `composeMiddle`. Edge 159.0.4402.55 körde 1920×1080 med vitt underlag, fyllt mål med alfa 128 och lageropacitet 1. Fem lager har två lager under och två över målet. Tjugo lager har tio under och nio över. Glesa lager har ett opakt märke var på samma rad. Utspridda märken ligger på första och sista raden. I det täta provet är alla nio överlager och nedersta lagret fyllda. Kontrollraden för ordinarie helrendering använder samma oförändrade kod i båda fallen med 19 fyllda underlager och ett topplager med opacitet 0,5.
+
+Första A körs före första B och inkluderar uppbyggnad av underlaget för båda. Efter fyra ytterligare uppvärmningar mäts 20 par med växlande körordning och förberäknade filtertabeller för intensitet 0,5 och 1. Varma förhandsvisningar återanvänder underlaget. Kontrollraden för helrendering bygger om underlaget varje gång. Tiderna i ms inkluderar synkron publicering till Canvas. Dokumentlogik, kontrollavläsning och asynkront GPU-arbete ingår inte.
+
+| Fall | Första A/B | Varm A p50/p95 | Varm B p50/p95 | Max A/B |
+| --- | ---: | ---: | ---: | ---: |
+| 5 glesa | 114,9/18,6 | 114,5/138,2 | 17,7/26,1 | 164,0/27,5 |
+| 20 glesa | 335,1/27,4 | 196,0/210,0 | 13,3/15,0 | 219,7/15,3 |
+| 20 utspridda | 194,3/190,8 | 199,7/211,8 | 197,8/205,1 | 227,7/210,2 |
+| 20 täta | 333,2/317,5 | 324,9/342,6 | 318,1/334,0 | 343,3/347,4 |
+| 20 ordinarie helrendering | 124,0/105,9 | 116,9/131,2 | 115,9/127,9 | 133,8/128,2 |
+
+Räknare bekräftade avgränsad omkomposition i samtliga 25 glesa B-körningar per lagerantal och full omkomposition i varje utspritt och tätt fall. Median och p95 ökade inte i de täta kontrollerna, men högsta värdet för täta överlager steg 4,1 ms. En serie per fall räcker inte för att fastställa små skillnader eller jämföra belastningen mellan fem och tjugo lager. **D05 är fortsatt öppet.** Bara varm förhandsvisning med 20 glesa lager klarade p95 på 16,7 ms i denna serie.

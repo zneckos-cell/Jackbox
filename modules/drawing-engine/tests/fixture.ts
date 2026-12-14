@@ -108,7 +108,7 @@ function measurePreview(engine: typeof pen, target: LayerId, ctx: CanvasRenderin
   }
 }
 export const probe = {
-  profileFullRender(compare = false) {
+  profileFullRender(compare = false, middle = false) {
     const width = 1920, height = 1080;
     const surface = document.createElement("canvas");
     surface.width = width;
@@ -129,6 +129,78 @@ export const probe = {
     const reports = [];
     const cache = new UniformBlend();
     const invert = Uint8Array.from({ length: 256 }, (_, value) => 255 - value);
+    if (middle) {
+      for (const scene of ["five", "twenty", "spread", "dense", "ordinary"]) {
+        const split = scene === "five" ? 2 : 10;
+        const under = lower.slice(0, split);
+        const above = lower.slice(split, scene === "five" ? 4 : 19);
+        coverage.fill(0);
+        for (const [i, entry] of lower.entries()) {
+          entry.raster.clear();
+          const point = { x: i / 19, y: scene === "spread" ? (i % 2 ? 0 : 1) : 0.5, pressure: 1 };
+          entry.raster.draw({ tool: "pen", sizePx: 1, color: "#223344ff" }, point, point, coverage);
+        }
+        if (scene === "dense" || scene === "ordinary") {
+          first.raster.clear();
+          fill(first.raster, "#223344ff");
+          for (const entry of scene === "dense" ? above : lower) entry.raster.copyFrom(first.raster);
+        }
+        const active = { raster: target.raster, opacity: 1, table: invert };
+        const stack = [active, ...above];
+        const half = Uint8Array.from({ length: 256 }, () => 128);
+        const a: number[] = [],
+          b: number[] = [];
+        const session = new UniformBlend();
+        let bounded = 0,
+          full = 0,
+          ordinary = 0;
+        const original = result.recompose;
+        let measuring = false;
+        result.recompose = function (layers, bounds, base) {
+          if (measuring) {
+            if (bounds) bounded++;
+            else full++;
+          }
+          original.call(this, layers, bounds, base);
+        };
+        const run = (fast: boolean, cold: boolean) => {
+          measuring = fast;
+          const start = performance.now();
+          if (scene === "ordinary") {
+            if (!result.cacheOpaqueBase(lower, true)) throw Error("ordinary");
+            result.composeTop(target, session);
+            if (fast) ordinary++;
+          } else {
+            if (cold && !result.cacheOpaqueBase(under)) throw Error("prefix");
+            if (fast) result.composeMiddle(stack, session);
+            else result.recompose(stack, undefined, true);
+          }
+          result.render(ctx);
+          return performance.now() - start;
+        };
+        const firstA = run(false, true);
+        const sample = () => ctx.getImageData(0, 540, width, 1).data.join(",");
+        const pixel = sample();
+        const firstB = run(true, true);
+        if (pixel !== sample()) throw Error("middlePixels");
+        for (let i = 1; i <= 24; i++) {
+          active.table = i % 2 ? half : invert;
+          const directFirst = i % 4 < 2;
+          const one = run(!directFirst, false);
+          const two = run(directFirst, false);
+          if (i <= 4) continue;
+          a.push(directFirst ? one : two);
+          b.push(directFirst ? two : one);
+        }
+        result.recompose = original;
+        if (
+          (scene === "ordinary" ? ordinary : scene === "five" || scene === "twenty" ? bounded : full) !== 25
+        )
+          throw Error("middlePath");
+        reports.push({ scene, firstA, firstB, bounded, full, ordinary, a: stats(a), b: stats(b) });
+      }
+      return reports;
+    }
     const scenes = compare
       ? ["sparse", "filter", "opacity", "mixed", "late", "dense", "denseOpaque"]
       : ["empty", "one", "sparse", "dense"];
