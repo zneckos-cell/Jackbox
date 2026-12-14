@@ -593,7 +593,7 @@ test("D05 disjoint middle bands preserve layer order and opaque cover is invalid
   ]);
 });
 
-test("D05 filtered cover with a layer above matches full replay after opacity, history and erasing", (t) => {
+test("D05 filtered cover with a layer above matches full replay after opacity, history, pen and erasing", (t) => {
   const [base, target, cover, top] = Array.from({ length: 4 }, () => LayerId.parse(crypto.randomUUID()));
   assert.ok(base && target && cover && top);
   const initial = DrawingDocument.parse({
@@ -643,11 +643,15 @@ test("D05 filtered cover with a layer above matches full replay after opacity, h
   mark(top, "pen");
   const pixels = (copy: typeof engine) =>
     Array.from({ length: 18 }, (_, i) => copy.sampleColor({ x: (i % 3) / 2, y: Math.floor(i / 3) / 5 }));
-  const compare = (hidden: boolean) => {
+  const compare = (hidden: boolean, pruned = hidden) => {
     const before = pixels(engine);
     const payload = { target, preset: "invert" as const, intensity: 1 };
     assert.ok(engine.previewFilter(payload).ok);
+    const compose = t.mock.method(Raster.prototype, "recompose");
     const preview = pixels(engine);
+    compose.mock.restore();
+    // A valid opaque fill skips the target. An edit must restore all three layers.
+    assert.equal(compose.mock.calls[0]?.arguments[0].length, pruned ? 2 : 3);
     if (hidden) assert.deepEqual(preview, before);
     else assert.notDeepEqual(preview, before);
     engine.cancelFilterPreview();
@@ -671,6 +675,14 @@ test("D05 filtered cover with a layer above matches full replay after opacity, h
   compare(true);
   assert.ok(engine.redo().ok);
   compare(false);
+  assert.ok(engine.undo().ok);
+  // Pen over an opaque pixel leaves it opaque but invalidates the fill proof.
+  mark(cover, "pen");
+  compare(true, false);
+  assert.ok(engine.undo().ok);
+  compare(true);
+  assert.ok(engine.redo().ok);
+  compare(true, false);
   assert.ok(engine.undo().ok);
   mark(cover, "eraser");
   compare(false);
