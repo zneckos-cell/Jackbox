@@ -533,3 +533,15 @@ När minst 65 536 intervallpixlar ska korrigeras och exakt ett raster har ändri
 | 960 × 1 080 pixlar | 139,3–168,7 | 143,4–170,2 | Tredje färgen i sista raden utlöser fallback |
 
 Vid två färger gav profilen cirka 3–9 gånger snabbare preview. Edge-körningarna varierade även i kontrollvägen. Den sena tredje färgen ger ingen stabil uppskattning av scan-kostnaden. Profilen är syntetisk desktopmätning, inte hel editor eller fysisk mobil. D05 är fortsatt öppet; full fallback och byteorakel gäller även när skanningen avvisar tabellvägen.
+
+### D05_PROFILE=input – riktiga verktygsoperationer
+
+Kör i PowerShell med `$env:D05_PROFILE='input'; pnpm --filter @jackbox/drawing-engine run test:browser; Remove-Item Env:D05_PROFILE`. Provet använder tio lager i Edge 159.0.4402.55. Det mäter pensel-/penninmatning och fyllning separat från filterpreview. Tre uppvärmningspar följs av tolv växlande provpar med kandidattabell respektive tvingad exakt radväg. p95 nedan bygger på tolv mätningar per väg. Alla RGBA-byte i kandidatens och reservvägens preview jämförs vid tre provpunkter per scen. Fyllningsscenen kontrollerar även att ett inre pixelvärde ändras och att en yttre pixel förblir identisk.
+
+| Scen | Verktygstid | Setup p95 rad/tabell | Render p95 rad/tabell | Total preview p95 rad/tabell | Sökväg |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Böjd pennkurva | 4,5–11,9 ms | 0,1–0,2/0,2 ms | 9,7–20,8/9,4–18,8 ms | 9,8–21,0/9,5–19,0 ms | Radväg; intervallet kvalificerade inte för tabellskanning |
+| Mjuk penselkurva | 9,8–36,6 ms | 0,2/0,2–6,4 ms | 14,0–23,8/13,2–30,9 ms | 14,1–23,9/13,4–31,0 ms | Radväg; varierande RGBA-värden, skanning gav högre p95 i en serie |
+| Sluten kontur + fyllning | 2,0–2,2 + 4,3–6,3 ms | 0,1–0,3/0,1 ms | 14,8–16,3/10,1–10,3 ms | 15,0–16,4/10,2–10,4 ms | 15 kandidatkartor, inga kandidat-radrenderingar; exakt reserv korrigerade 3 795 rader |
+
+Två Edge-processer gav stor variation för penn- och penselkurvor; skanningen kunde också höja penselns p95 trots att den föll tillbaka. Fyllningen fick lägre p95 med kartorna i båda serierna. Detta är syntetiska desktopprov på tio lager, inte fysisk mobil eller hela editorns bildfrekvens. Tolv sampel per väg i två processer räcker inte för ett stabilt målbeslut. Kör fler lagerantal och verifiera på äldre mobilhårdvara innan 60-FPS-målet bedöms.

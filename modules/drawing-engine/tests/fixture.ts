@@ -313,6 +313,158 @@ export const probe = {
       colorHost.editColorOffsets = originalColorMethod;
     }
   },
+  profileInputPreview(scene: "penCurve" | "brushCurve" | "enclosedFill") {
+    const width = 1920, height = 1080;
+    const surface = document.createElement("canvas");
+    surface.width = width;
+    surface.height = height;
+    const ctx = surface.getContext("2d");
+    if (!ctx) throw Error("context");
+    const ids = Array.from({ length: 10 }, () => LayerId.parse(crypto.randomUUID()));
+    const target = ids[4];
+    if (!target) throw Error("target");
+    const initial = DrawingDocument.parse({
+      ...documentMeta,
+      drawingId: crypto.randomUUID(),
+      width,
+      height,
+      revision: 0,
+      background: "#ffffffff",
+      orderedLayers: ids.map((id, i) => ({
+        id, name: String(i), visible: true, locked: false, opacity: 1, blendMode: "normal",
+      })),
+    });
+    const engine = createPenDocument(initial);
+    const applyFill = (layerId: LayerId, color: string) => {
+      const operation = DrawingOperation.parse({
+        formatVersion: 1, drawingId: initial.drawingId, opId: crypto.randomUUID(),
+        baseRevision: engine.getDocumentMeta().revision, kind: "fill",
+        payload: { layerId, at: { x: 0, y: 0, pressure: 1 }, color, tolerance: 0 },
+      });
+      if (!engine.applyOperation(operation).ok) throw Error("layerFill");
+    };
+    for (const [i, id] of ids.entries()) {
+      if (!id) throw Error("layer");
+      const color = i < 4 ? ["#17324dff", "#28435eff", "#394f6fff", "#4a5b80ff"][i] : i === 4 ? "#172a43ff" : `#${(30 + i).toString(16).padStart(2, "0")}557322`;
+      if (!color) throw Error("layerColor");
+      applyFill(id, color);
+    }
+    if (!engine.selectLayer(target).ok) throw Error("selectLayer");
+    const point = (x: number, y: number) => ({ x: x / (width - 1), y: y / (height - 1), pressure: 1 });
+    const inputPath = (points: ReturnType<typeof point>[], tool: "pen" | "brush", color: string, sizePx: number) => {
+      if (!engine.setTool({ tool, layerId: target, color, sizePx }).ok) throw Error("setTool");
+      const start = performance.now();
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        if (!p) throw Error("point");
+        const kind: "down" | "move" | "up" = i === 0 ? "down" : i === points.length - 1 ? "up" : "move";
+        if (!engine.input({ kind, pointerId: 7, point: p }).ok) throw Error("input");
+      }
+      return performance.now() - start;
+    };
+    let strokeOperation = 0, fillOperation: number | undefined;
+    if (scene === "enclosedFill") {
+      const left = 640, top = 360, right = 960, bottom = 610;
+      const outline = [
+        ...Array.from({ length: 25 }, (_, i) => point(left + ((right - left) * i) / 24, top)),
+        ...Array.from({ length: 24 }, (_, i) => point(right, top + ((bottom - top) * (i + 1)) / 24)),
+        ...Array.from({ length: 24 }, (_, i) => point(right - ((right - left) * (i + 1)) / 24, bottom)),
+        ...Array.from({ length: 24 }, (_, i) => point(left, bottom - ((bottom - top) * (i + 1)) / 24)),
+      ];
+      strokeOperation = inputPath(outline, "pen", "#e34532ff", 3);
+      // The fill scenario measures its own pixel operation after the outline is committed.
+      engine.render(ctx);
+      const readPixel = (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data];
+      const insideBefore = readPixel((left + right) / 2, (top + bottom) / 2);
+      const outsideBefore = readPixel(400, 500);
+      if (!engine.setTool({ tool: "fill", layerId: target, color: "#39a95fff", tolerance: 0 }).ok) throw Error("fillTool");
+      const start = performance.now();
+      for (const kind of ["down", "up"] as const)
+        if (!engine.input({ kind, pointerId: 8, point: point((left + right) / 2, (top + bottom) / 2) }).ok) throw Error("fillInput");
+      fillOperation = performance.now() - start;
+      engine.render(ctx);
+      const insideAfter = readPixel((left + right) / 2, (top + bottom) / 2);
+      const outsideAfter = readPixel(400, 500);
+      if (insideAfter.every((value, i) => value === insideBefore[i])) throw Error("fillDidNotChangeInterior");
+      if (!outsideAfter.every((value, i) => value === outsideBefore[i])) throw Error("fillEscapedOutline");
+    } else {
+      const points = Array.from({ length: 65 }, (_, i) => {
+        const t = i / 64;
+        const x = 420 + 760 * t;
+        const y = 300 + 300 * t + 95 * Math.sin(t * Math.PI * 2);
+        return point(x, y);
+      });
+      strokeOperation = inputPath(points, scene === "penCurve" ? "pen" : "brush", "#ee5533d8", scene === "penCurve" ? 9 : 34);
+    }
+
+    type ColorMethod = (this: Raster) => { first: number; second: number } | undefined;
+    const colorHost = Raster.prototype as unknown as { editColorOffsets: ColorMethod };
+    const originalColorMethod = colorHost.editColorOffsets;
+    const originalRecompose = Raster.prototype.recompose;
+    let successfulMaps = 0, rowCorrections = 0;
+    colorHost.editColorOffsets = function () {
+      const result = originalColorMethod.call(this);
+      if (result) successfulMaps++;
+      return result;
+    };
+    const countedColorMethod = colorHost.editColorOffsets;
+    Raster.prototype.recompose = function (layers, bounds, base) {
+      if (bounds) rowCorrections++;
+      return originalRecompose.call(this, layers, bounds, base);
+    };
+    const fallback: number[] = [], candidate: number[] = [];
+    const fallbackSetup: number[] = [], candidateSetup: number[] = [];
+    const fallbackTotal: number[] = [], candidateTotal: number[] = [];
+    let candidateMaps = 0, candidateRows = 0, fallbackRows = 0;
+    const first = { fallback: 0, candidate: 0 };
+    try {
+      // Three warmup pairs and twelve alternating measured pairs. Pixel readback is outside timing.
+      for (let i = 0; i < 15; i++) {
+        const sample = i === 0 || i === 7 || i === 14;
+        let pairPixels: Uint8ClampedArray | undefined;
+        for (const useCandidate of (i % 2 === 0 ? [true, false] : [false, true])) {
+          colorHost.editColorOffsets = useCandidate ? countedColorMethod : () => undefined;
+          const beforeMaps = successfulMaps, beforeRows = rowCorrections;
+          const totalStart = performance.now();
+          if (!engine.previewFilter({ target, preset: "invert", intensity: 0.35 + (i % 3) * 0.1 }).ok) throw Error("previewFilter");
+          const prepared = performance.now();
+          engine.render(ctx);
+          const end = performance.now();
+          const elapsed = end - prepared;
+          const setupElapsed = prepared - totalStart, totalElapsed = end - totalStart;
+          if (i === 0) first[useCandidate ? "candidate" : "fallback"] = totalElapsed;
+          if (i >= 3) {
+            (useCandidate ? candidate : fallback).push(elapsed);
+            (useCandidate ? candidateSetup : fallbackSetup).push(setupElapsed);
+            (useCandidate ? candidateTotal : fallbackTotal).push(totalElapsed);
+          }
+          const maps = successfulMaps - beforeMaps, rows = rowCorrections - beforeRows;
+          if (useCandidate) { candidateMaps += maps; candidateRows += rows; }
+          else fallbackRows += rows;
+          if (sample) {
+            const pixels = new Uint8ClampedArray(ctx.getImageData(0, 0, width, height).data);
+            if (pairPixels && !pixels.every((value, j) => pairPixels?.[j] === value)) throw Error("inputPreviewParity");
+            pairPixels = pixels;
+          }
+        }
+      }
+      if (fallbackRows === 0) throw Error("inputPreviewFallbackPath");
+      if (candidateMaps > 0 ? candidateRows !== 0 : candidateRows === 0) throw Error("inputPreviewCandidatePath");
+      return {
+        scene, strokeOperation, fillOperation,
+        preview: {
+          first,
+          fallback: { setup: stats(fallbackSetup), render: stats(fallback), total: stats(fallbackTotal) },
+          candidate: { setup: stats(candidateSetup), render: stats(candidate), total: stats(candidateTotal) },
+        },
+        candidateMaps, candidateRows, fallbackRows,
+      };
+    } finally {
+      colorHost.editColorOffsets = originalColorMethod;
+      Raster.prototype.recompose = originalRecompose;
+      engine.cancelFilterPreview();
+    }
+  },
   profileFill(scene: "direct" | "fill" | "area" | "overArea" | "overHalf" | "rows" | "overRows") {
     type ColorMethod = (this: Raster) => { first: number; second: number } | undefined;
     const colorHost = Raster.prototype as unknown as { editColorOffsets: ColorMethod };
