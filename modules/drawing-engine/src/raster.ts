@@ -136,7 +136,7 @@ export class Raster {
     }
   }
 
-  recompose(layers: readonly Layer[], bounds?: RasterBounds) {
+  recompose(layers: readonly Layer[], bounds?: RasterBounds, overOpaqueBase = false) {
     const area = bounds ?? { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
     const left = Math.max(0, area.left), top = Math.max(0, area.top);
     const right = Math.min(this.width - 1, area.right), bottom = Math.min(this.height - 1, area.bottom);
@@ -146,6 +146,13 @@ export class Raster {
         const backgroundAlpha = this.background[3] / 255;
         let alpha = backgroundAlpha;
         let red = this.background[0], green = this.background[1], blue = this.background[2];
+        // cacheOpaqueBase only accepts opaque backgrounds and exact RGB bytes.
+        // Resume at the target, preserving every subsequent blend and rounding.
+        if (overOpaqueBase) {
+          red = this.bytes[i] ?? 0;
+          green = this.bytes[i + 1] ?? 0;
+          blue = this.bytes[i + 2] ?? 0;
+        }
         for (const { raster, opacity, table } of layers) {
           if (!raster.hasContent || opacity === 0) continue;
           const sourceAlpha = ((raster.bytes[i + 3] ?? 0) / 255) * opacity;
