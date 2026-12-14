@@ -186,3 +186,24 @@ Edge 159.0.4402.55 vid 1920×1080 med fem lager. Det översta lagret hade fyllni
 | Efter, samordnarens kontroll | 78,4 | 43,4 | 48,9 | 52,2 |
 
 Båda eftermätningarna gav kortare tider än den enda baslinjekörningen. En stabil vinst mellan körningar är inte verifierad. Samtliga p95 översteg 16,7 ms. **D05 är fortsatt öppet.**
+
+#### Uppslag vid enhetlig alfa på översta lagret
+
+Den sista blandningen kan använda en tabell om hela översta rastret har **ett enda alfavärde mellan 1 och 254**, lageropaciteten är 1 och underlaget kan återanvändas exakt. Motorn kontrollerar alfakanalen när den förbereder underlaget. Ett avvikande värde ger direkt beräkning under resten av förhandsvisningen. Tabellen innehåller alla 256 × 256 kombinationer av filtrerad färgkanal och underlagets kanal. Varje dokument använder högst en sådan tabell på 64 KiB. Samma minne fylls på nytt när ett annat enhetligt alfavärde behövs. Mellanlager beräknas fortsatt med flyttal eftersom ett avrundat mellanresultat kan ge fel byte i sista lagret.
+
+Mikroprovet i Node använde 1920×1080, tio uppvärmningar och 40 mätningar per variant i växlande ordning. Val av tabell per pixel ökade medianen från 15,44 till 18,66 ms på jämn fyllning. Med enhetlig alfa känd före loopen gav ett separat prov median 10,79 ms med uppslag och 16,65 ms med direkt beräkning. Regressionstesterna jämför samtliga bytepar vid 256 alfavärden och exakt 0,5, inklusive avrundning till jämnt byte. De provar också 2, 16, 17 och 256 olika alfavärden i samma lager och att tabellminnet återanvänds.
+
+För att upprepa Edge-jämförelsen, sätt miljövariabeln `D05_BLEND_AB=1` inför `pnpm --filter @jackbox/drawing-engine run test:browser`. Läs `blendReport` för fem lager. Det översta lagret är fyllt med alfa 128 vid 1920×1080. I varje separat Edge-process körs direkt beräkning och uppslag på samma dokument i ordningen A, B, B, A, A, B. Varje serie har fem uppvärmningar och 100 mätningar. Första anropet ingår i uppvärmningen. Tabellen visar intervall över tre serier för varje variant i ms.
+
+| Edge 159.0.4402.55 | Variant | Första anrop | p50 | p95 | Max |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | A direkt | 64,9–79,2 | 21,7–24,3 | 42,5–54,6 | 53,5–69,9 |
+| 1 | B uppslag | 36,6–69,7 | 11,8–17,0 | 22,3–36,9 | 41,6–65,4 |
+| 2 | A direkt | 37,0–58,2 | 23,6–26,1 | 32,1–34,8 | 38,3–40,5 |
+| 2 | B uppslag | 29,0–53,3 | 12,3–16,8 | 14,1–34,6 | 15,9–51,5 |
+
+Mätningen kontrollerar att varje serie anropar `prepare` exakt en gång och använder rätt väg i alla 105 bilder, även vid intensitet 0 som ger en identitetstabell för färgkanalerna. A tvingar fram direkt beräkning. B kräver att blandningstabellen används och att förberedelsen har uppmätts. Vid avbrott, målbyte eller ny revision måste nästa förhandsvisning kontrollera alfakanalen på nytt. Ett pixelprov jämför med separat återspelning när alfa växlar mellan 128 och 64, även efter omordning, ångra och gör om.
+
+Separat fyllning av tabellen vid 100 alfavärden tog p50 0,2 ms, p95 0,3–0,5 ms och maximalt 1,4 ms. Kontroll av hela alfakanalen inklusive första tabellen tog 4,9–5,3 ms. Förnyad kontroll när samma tabell kunde användas tog 1,3–1,7 ms. Första anropet omfattar även sammansättning av underlaget.
+
+I den första Edge-körningen pågick även andra modulkontroller under delar av körningen. Den andra körningen startades efter att dessa hade avslutats. Uppslag gav lägre median i båda körningarna men bara en av sex uppslagsserier klarade p95 16,7 ms. I den andra körningen var högsta enskilda tid med uppslag 51,5 ms mot 40,5 ms med direkt beräkning. Ingen stabil förbättring av de långsammaste bilderna är verifierad. Mätningen avser synkront arbete inklusive Canvas-rendering. **D05 är fortsatt öppet.**

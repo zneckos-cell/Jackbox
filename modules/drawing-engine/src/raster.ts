@@ -121,10 +121,19 @@ export class Raster {
     return true;
   }
 
-  previewOverOpaque(source: Raster, table: Uint8Array) {
+  previewOverOpaque(source: Raster, table: Uint8Array, blend?: Uint8ClampedArray) {
     const bytes = source.bytes;
     const out = this.composite;
     const base = this.bytes;
+    if (blend) {
+      for (let i = 0; i < bytes.length; i += 4) {
+        out[i] = blend[((table[bytes[i] ?? 0] ?? 0) << 8) | (base[i] ?? 0)] ?? 0;
+        out[i + 1] = blend[((table[bytes[i + 1] ?? 0] ?? 0) << 8) | (base[i + 1] ?? 0)] ?? 0;
+        out[i + 2] = blend[((table[bytes[i + 2] ?? 0] ?? 0) << 8) | (base[i + 2] ?? 0)] ?? 0;
+        out[i + 3] = 255;
+      }
+      return;
+    }
     for (let i = 0; i < bytes.length; i += 4) {
       // Base alpha and output alpha are both exactly 1 for every input byte.
       const alpha = (bytes[i + 3] ?? 0) / 255;
