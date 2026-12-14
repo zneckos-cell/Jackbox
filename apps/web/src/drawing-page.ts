@@ -56,7 +56,16 @@ ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</optio
  <label id="filledControl" hidden><input type="checkbox" id="filled"><span id="filledLabel">${t.filled}</span></label>
  <button id="undo" disabled>${t.undo}</button>
  <button id="redo" disabled>${t.redo}</button>
+ <button id="clear" disabled>${t.clear}</button>
  </div>
+ <dialog id="clearDialog" aria-labelledby="clearQuestion" aria-describedby="clearHint">
+ <h2 id="clearQuestion">${t.clearQuestion}</h2>
+ <p id="clearHint">${t.clearHint}</p>
+ <div class="actions">
+ <button id="cancel" autofocus>${t.cancel}</button>
+ <button id="confirmClear">${t.confirmClear}</button>
+ </div>
+ </dialog>
  <p id="textError" role="alert" hidden>${t.textError}</p>
  <p id="toolHint" aria-live="polite" hidden></p>
  <p id="notice" role="status">${t.notice}</p>
