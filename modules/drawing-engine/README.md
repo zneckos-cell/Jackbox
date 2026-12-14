@@ -177,11 +177,12 @@ Förhandsvisning på det översta synliga rastret återanvänder nu också ett e
 
 Pixelprovet jämför flera intensiteter med bekräftat filter och ångra vid opacitet 0, 0,42, 0,5 och 1. Det omfattar hål, målpixlar med alfa 128, ett tomt lager ovanför, en opak bas och fall där underlaget kräver full beräkning.
 
-Edge 159.0.4402.55 vid 1920×1080 med fem lager. Det översta lagret hade fyllning med alfa 128 och lageropacitet 0,5 ovanför fyra lager med glesa pennmärken. En körning per version, fem uppvärmningar och 20 mätningar per serie. Alla tider gäller synkron förhandsvisning inklusive rendering i ms. Max avser serien efter uppvärmning.
+Edge 159.0.4402.55 vid 1920×1080 med fem lager. Det översta lagret hade fyllning med alfa 128 och lageropacitet 0,5 ovanför fyra lager med glesa pennmärken. Samordnaren upprepade provet en gång efter integrationen i `5fe5c3b`. Varje serie omfattade fem uppvärmningar och 20 mätningar. Alla tider gäller synkron förhandsvisning inklusive rendering i ms. Max avser serien efter uppvärmning.
 
 | Topplager med opacitet 0,5 | Första anrop | p50 | p95 | Max |
 | --- | ---: | ---: | ---: | ---: |
 | Före | 103,9 | 93,4 | 109,5 | 113,7 |
-| Efter | 78,5 | 49,2 | 58,2 | 59,9 |
+| Efter, utvecklingskörning | 78,5 | 49,2 | 58,2 | 59,9 |
+| Efter, samordnarens kontroll | 78,4 | 43,4 | 48,9 | 52,2 |
 
-Denna körning visar kortare tid för det uppmätta fallet. En stabil vinst mellan körningar är inte verifierad. P95 ligger fortfarande över 16,7 ms. **D05 är fortsatt öppet.**
+Båda eftermätningarna gav kortare tider än den enda baslinjekörningen. En stabil vinst mellan körningar är inte verifierad. Samtliga p95 översteg 16,7 ms. **D05 är fortsatt öppet.**
