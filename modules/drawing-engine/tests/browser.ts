@@ -210,9 +210,14 @@ try {
     }
   }
   if (process.env.D05_PROFILE === "input") {
-    for (const scene of ["penCurve", "brushCurve", "enclosedFill"] as const) {
-      const report = await page.evaluate((kind) => window.probe.profileInputPreview(kind), scene);
-      console.log("profile", browser.version(), scene, JSON.stringify(report));
+    for (const layerCount of [5, 10, 20] as const) {
+      for (const scene of ["penCurve", "brushCurve", "enclosedFill"] as const) {
+        const report = await page.evaluate(
+          ([kind, count]) => window.probe.profileInputPreview(kind, count),
+          [scene, layerCount] as const,
+        );
+        console.log("profile", browser.version(), scene, layerCount, JSON.stringify(report));
+      }
     }
   }
   if (process.env.D05_PROFILE === "fill") {

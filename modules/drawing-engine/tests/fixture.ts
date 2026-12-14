@@ -313,15 +313,16 @@ export const probe = {
       colorHost.editColorOffsets = originalColorMethod;
     }
   },
-  profileInputPreview(scene: "penCurve" | "brushCurve" | "enclosedFill") {
+  profileInputPreview(scene: "penCurve" | "brushCurve" | "enclosedFill", layerCount: 5 | 10 | 20 = 10) {
     const width = 1920, height = 1080;
     const surface = document.createElement("canvas");
     surface.width = width;
     surface.height = height;
     const ctx = surface.getContext("2d");
     if (!ctx) throw Error("context");
-    const ids = Array.from({ length: 10 }, () => LayerId.parse(crypto.randomUUID()));
-    const target = ids[4];
+    const ids = Array.from({ length: layerCount }, () => LayerId.parse(crypto.randomUUID()));
+    const targetIndex = Math.floor((layerCount - 1) / 2);
+    const target = ids[targetIndex];
     if (!target) throw Error("target");
     const initial = DrawingDocument.parse({
       ...documentMeta,
@@ -345,7 +346,7 @@ export const probe = {
     };
     for (const [i, id] of ids.entries()) {
       if (!id) throw Error("layer");
-      const color = i < 4 ? ["#17324dff", "#28435eff", "#394f6fff", "#4a5b80ff"][i] : i === 4 ? "#172a43ff" : `#${(30 + i).toString(16).padStart(2, "0")}557322`;
+      const color = i < targetIndex ? ["#17324dff", "#28435eff", "#394f6fff", "#4a5b80ff"][i % 4] : i === targetIndex ? "#172a43ff" : `#${(30 + (i % 20)).toString(16).padStart(2, "0")}557322`;
       if (!color) throw Error("layerColor");
       applyFill(id, color);
     }
@@ -451,7 +452,7 @@ export const probe = {
       if (fallbackRows === 0) throw Error("inputPreviewFallbackPath");
       if (candidateMaps > 0 ? candidateRows !== 0 : candidateRows === 0) throw Error("inputPreviewCandidatePath");
       return {
-        scene, strokeOperation, fillOperation,
+        scene, layerCount, strokeOperation, fillOperation,
         preview: {
           first,
           fallback: { setup: stats(fallbackSetup), render: stats(fallback), total: stats(fallbackTotal) },
