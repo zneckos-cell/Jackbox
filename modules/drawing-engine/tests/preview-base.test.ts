@@ -226,6 +226,25 @@ test("D05 lower, middle and top previews match replay across opacity, holes and 
     comparePositions();
   }
   assert.ok(engine.applyOperation(operation("layerOpacity", { layerId: bottom, opacity: 1 })).ok);
+  const before = pixels(engine);
+  const filter = { target: middle, preset: "invert" as const, intensity: 0.73 };
+  assert.ok(engine.previewFilter(filter).ok);
+  const preview = pixels(engine);
+  assert.notDeepEqual(preview, before);
+  assert.ok(engine.commitFilter().ok);
+  assert.deepEqual(pixels(engine), preview);
+  const viewer = createPenDocument(initial);
+  for (const op of ops)
+    assert.ok(viewer.replay({ operation: op, resultingRevision: op.baseRevision + 1 }).ok);
+  assert.deepEqual(viewer.getDocumentMeta().committedFilters.at(-1), filter);
+  for (const copy of [engine, viewer]) {
+    assert.deepEqual(pixels(copy), preview);
+    assert.ok(copy.undo().ok);
+    assert.deepEqual(pixels(copy), before);
+    assert.ok(copy.redo().ok);
+    assert.deepEqual(pixels(copy), preview);
+  }
+
   assert.ok(engine.previewFilter({ target: middle, preset: "invert", intensity: 1 }).ok);
   pixels(engine);
   assert.ok(engine.applyOperation(operation("layerReorder", { layerId: bottom, index: 2 })).ok);
