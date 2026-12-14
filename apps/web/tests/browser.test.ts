@@ -4,6 +4,28 @@ import { chromium } from "playwright-core";
 import { roomFixture } from "@jackbox/types/testing";
 import { startPreview } from "../src/preview.ts";
 
+test("D05 drawing page loads the allowlisted uniform blend module", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const moduleResponse = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/engine/filters/uniform-blend.js",
+  );
+  await page.goto(new URL("/draw/sv", url).href);
+  const response = await moduleResponse;
+  assert.equal(response.status(), 200);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  assert.deepEqual(errors, []);
+});
+
 test("L01 L02 R01 guest preview keyboard flow, language change, narrow layout", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => {
