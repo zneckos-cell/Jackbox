@@ -191,7 +191,8 @@ export class Raster {
   // after a refill, so only a private full fill can skip alpha validation.
   prepareUniformBlend(cache: UniformBlend, opacity: number) {
     const alpha = this.#raw[3];
-    if (!alpha || !(opacity > 0 && opacity <= 1) || (alpha === 255 && opacity === 1)) return;
+    if (typeof opacity !== "number" || !Number.isFinite(opacity)) return;
+    if (!alpha || opacity <= 0 || opacity > 1 || (alpha === 255 && opacity === 1)) return;
     if (this.#untrusted || this.filledAlpha !== alpha) {
       for (let i = 7; i < this.#raw.length; i += 4) {
         if (this.#raw[i] !== alpha) return;

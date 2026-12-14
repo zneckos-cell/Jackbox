@@ -248,6 +248,10 @@ test("D05 an injected blend cache receives only validated scalar arguments", () 
     return new Uint8ClampedArray(65536);
   };
   fill(raster, "#25178880");
+  for (const invalid of ["0.5", true, false, NaN, Infinity, -Infinity, 0, -0.5, 1.01]) {
+    assert.equal(raster.prepareUniformBlend(injected, invalid as number), undefined);
+  }
+  assert.equal(calls.length, 0);
   assert.ok(raster.prepareUniformBlend(injected, 0.42));
   assert.deepEqual(calls, [[128, 0.42]]);
   const escaped = raster.bytes;
