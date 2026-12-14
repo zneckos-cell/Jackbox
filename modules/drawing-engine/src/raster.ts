@@ -287,7 +287,8 @@ export class Raster {
       if (!end) continue;
       pixels += end - left;
       spans++;
-      if (spans > 2048 || pixels > (this.width * this.height) / 8) return;
+      // Limit the extra full-image lookup to the largest area tested against full composition.
+      if (spans > 2048 || pixels > (this.width * this.height) / 2) return;
     }
     if (offset >= 0) return { rows, offset };
   }

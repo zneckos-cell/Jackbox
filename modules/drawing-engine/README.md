@@ -438,7 +438,7 @@ Räknarna bekräftade 25 begränsade korrigeringar för den lilla ändringen och
 
 På privata helfyllda lager sparar ritmotorn nu ett konservativt x-intervall per berörd rad från ritloopen för penna, pensel, sudd och former. Intervallen överlever tömning av smutsiga områden och kopieras separat vid kompatibel rasterkopiering. Rensning och sammanfogning släpper beviset. Delfyllning har sedan fått eget stöd enligt nedan. Ny helfyllning återställer det på privata raster. Exponerade buffertar förblir opålitliga. Historiken bygger om intervallen via återspelning.
 
-För ett mellanlager över ett exakt opakt underlag förenas intervallen radvis över mål och övre lager. En gemensam orörd pixel ger färgerna till kanaltabellen. Varje intervall beräknas sedan om från det råa underlaget med ordinarie flyttalsordning. Två drag på samma rad inkluderar även luckan mellan dem. Över 1/8 av bildytan eller 2 048 berörda rader används reservvägen. Vid bredd över 65 535 saknas intervallstöd. Två Uint16 per rad kräver vid 1 920 × 1 080 nominellt 4 320 byte per redigerat raster och 90 720 byte för 20 sådana raster inklusive en återanvänd union, exklusive objektkostnad och tillfälliga kopior.
+För ett mellanlager över ett exakt opakt underlag förenas intervallen radvis över mål och övre lager. En gemensam orörd pixel ger färgerna till kanaltabellen. Varje intervall beräknas sedan om från det råa underlaget med ordinarie flyttalsordning. Två drag på samma rad inkluderar även luckan mellan dem. Den ursprungliga gränsen var 1/8 av bildytan eller 2 048 berörda rader. Ytgränsen har därefter höjts till 1/2 enligt jämförelsen nedan. Vid bredd över 65 535 saknas intervallstöd. Två Uint16 per rad kräver vid 1 920 × 1 080 nominellt 4 320 byte per redigerat raster och 90 720 byte för 20 sådana raster inklusive en återanvänd union, exklusive objektkostnad och tillfälliga kopior.
 
 `D05_PROFILE=rows` i Edge 159.0.4402.55 körde först `0accec5` med samma lokala mätkod och anpassat vägkrav, sedan radvarianten. En serie per fall utan omvänd ordning. `createPenDocument` med 20 lager i 1 920 × 1 080, invert på lager 11 efter 5 px penna på lager 12. Första anropet ingår i fem uppvärmningar följda av 20 mätningar. Tider i ms för preview och synkron Canvas-rendering. Sista previewbildens alla kanaler jämfördes med bilden efter commit.
 
@@ -464,10 +464,34 @@ En delfyllning på ett privat, tidigare helfyllt lager med befintliga radinterva
 | En pixel bred, 2 048 rader | 9,5/9,5 | 9,5/9,6 |
 | En pixel bred, 2 049 rader | 242,8/229,8 | 246,2/234,7 |
 
-Ytprovet använder två lodräta streck på 1 920 × 1 080. Radprovet använder 960 × 2 160. Båda gränserna är oförändrade. Nästa mätning bör skilja många korta intervall från stora ytor. Redan vid exakt 1/8 bildyta överskrids 16,7 ms. **D05 är fortsatt öppet** för stora redigeringar, mobil och stabilitet över flera körningar.
+Ytprovet använder två lodräta streck på 1 920 × 1 080. Radprovet använder 960 × 2 160. Båda gränserna var oförändrade i delfyllningsprovet. Nästa mätning bör skilja många korta intervall från stora ytor. Redan vid exakt 1/8 bildyta överskrids 16,7 ms. **D05 är fortsatt öppet** för stora redigeringar, mobil och stabilitet över flera körningar.
 
 #### Direkt omfyllning utan tidigare drag
 
 På en privat, oförändrad helfyllning är alla pixlar sammanhängande och har samma RGBA som startpunkten. Oberoende av tolerans kan nästa fyllning därför bara ändra alla pixlar eller ingen. Inga radintervall behövs. Vid samma färg avslutas fyllningen efter validering och färgjämförelse, före allokering av besöks- och körbuffertar. På en exponerad buffert kan andra pixlar fortfarande matcha toleransen och byta färg även om startpixeln är oförändrad.
 
 Direktprovet i `D05_PROFILE=fill` körde först `be5edab` med nytt prov och sedan snabbreturen i Edge 159.0.4402.55, en serie vardera. Vid 1 920 × 1 080 växlade provet mellan två helfyllningsfärger med tolerans 0 och upprepade varje färg med tolerans 0,1 utan mellanliggande drag. Efter fem uppvärmningar gav 20 mätningar p95 på 35,5/0,1 ms för oförändrad färg och 64,8/67,1 ms för full färgändring. Efterföljande preview gav 9,5/9,3 ms utan radkorrigering eller full omkomposition. Den sista bilden var byteidentisk med referensen. Full färgändring är fortfarande dyr.
+
+### D05 – jämförelse av radkorrigering och full omkomposition
+
+Ytgränsen är nu halva bilden, den största jämförda ytan. Radgränsen på 2 048 och kraven på privata, betrodda underlag är oförändrade. Valet påverkar bara beräkningsvägen. Ingen ytterligare bildbuffert krävs i motorn.
+
+`D05_PROFILE=area` i Edge 159.0.4402.55 jämför samma raster på 1 920 × 1 080 med två eller tio halvtransparenta lager över en förberedd vit bas. En linje och delfyllning på andra lagret täcker angiven yta. Första lagrets invertering varierar från noll till full. Varje mätpar använder samma intensitet, med växlande ordning och fem uppvärmningspar följda av 20 mätpar. Tiden inkluderar komposition och synkron Canvas-rendering. Förberedelse av underlaget, inmatning, fyllning, ändring av filtertabellen och kontroll av bildens samtliga byte vid intensitet 0, 0,5 och 1 ligger utanför mätningen. Första paret delar Canvas, så den andra vägen får redan initierad Canvas.
+
+Värden i ms, full omkomposition/radkorrigering. Första serien inleddes med radkorrigering. Andra och tredje serien inleddes med full omkomposition. Första paret redovisas separat för sista serien. Mätpunkten 3/16 tillkom i sista serien.
+
+| Lager | Yta | Rader | p95 serie 1 | p95 serie 2 | Första serie 3 | p95 serie 3 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 1/8 | 1 080 | 223,1/44,2 | 247,9/40,9 | 247,0/44,9 | 231,7/37,9 |
+| 10 | 3/16 | 1 080 | – | – | 220,6/51,6 | 391,7/91,2 |
+| 10 | 1/4 | 1 080 | 229,8/67,1 | 239,7/69,9 | 489,0/147,6 | 502,4/145,5 |
+| 10 | 1/2 | 1 080 | 243,2/133,2 | 243,1/131,2 | 405,4/160,0 | 544,8/275,3 |
+| 10 | 1/2 | 540 | 232,7/124,9 | 236,9/125,0 | 266,2/185,7 | 517,1/267,9 |
+| 2 | 1/2 | 1 080 | 55,8/39,1 | 58,5/41,4 | 107,4/86,8 | 125,6/83,6 |
+| 2 | 1/2 | 540 | 55,9/36,6 | 58,5/37,2 | 257,2/75,6 | 167,4/99,8 |
+
+Serie 3 varierade mer än de tidigare serierna. Vid 3/16 blev exempelvis p50 219,1/50,4 ms. Båda vägarna påverkades. Orsaken är inte fastställd.
+
+Separat `D05_PROFILE=fill` bekräftade den valda vägen med kontroll av sista bildens alla kanaler. Första anrop/p95 i ms var 44,5/37,2 för 240 kolumner och 36,0/37,9 för 241. Vid 961 kolumner blev det 25 fulla omkompositioner och 231,5/265,5 ms. Modultestet kontrollerar även exakt en pixel över halva ytan. För en pixel breda intervall på 960 × 2 160 blev det 13,6/10,0 ms vid 2 048 rader och 304,9/535,0 ms vid 2 049. Den senare reservvägen varierade kraftigt mellan körningar.
+
+**D05 är fortsatt öppet.** Även radkorrigeringen missar 16,7 ms i de parvisa ytproven. Större ytor och andra enheter har inte jämförts parvis.
