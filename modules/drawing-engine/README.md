@@ -197,11 +197,13 @@ För att upprepa Edge-jämförelsen, sätt miljövariabeln `D05_BLEND_AB=1` inf�
 
 | Edge 159.0.4402.55 | Variant | Första anrop | p50 | p95 | Max |
 | --- | --- | ---: | ---: | ---: | ---: |
-| 1 | A direkt | 35,3–58,2 | 17,6–18,0 | 19,8–21,0 | 23,1–32,4 |
-| 1 | B uppslag | 26,4–31,3 | 12,0–12,3 | 14,3–14,7 | 15,9–18,1 |
-| 2 | A direkt | 35,1–47,3 | 19,6–20,6 | 22,1–24,0 | 23,9–30,7 |
-| 2 | B uppslag | 29,8–34,1 | 13,4–13,6 | 15,5–16,1 | 16,1–18,4 |
+| 1 | A direkt | 64,9–79,2 | 21,7–24,3 | 42,5–54,6 | 53,5–69,9 |
+| 1 | B uppslag | 36,6–69,7 | 11,8–17,0 | 22,3–36,9 | 41,6–65,4 |
+| 2 | A direkt | 37,0–58,2 | 23,6–26,1 | 32,1–34,8 | 38,3–40,5 |
+| 2 | B uppslag | 29,0–53,3 | 12,3–16,8 | 14,1–34,6 | 15,9–51,5 |
 
-Separat fyllning av tabellen vid 100 alfavärden tog p50 0,1 ms, p95 0,3 ms och maximalt 1,2 ms över körningarna. Kontroll av hela alfakanalen inklusive första tabellen tog 2,8–3,0 ms. Förnyad kontroll när samma tabell kunde användas tog 1,4–1,7 ms. Första anropet omfattar även sammansättning av underlaget.
+Mätningen kontrollerar att varje serie anropar `prepare` exakt en gång och använder rätt väg i alla 105 bilder, även vid intensitet 0 som ger en identitetstabell för färgkanalerna. A tvingar fram direkt beräkning. B kräver att blandningstabellen används och att förberedelsen har uppmätts. Vid avbrott, målbyte eller ny revision måste nästa förhandsvisning kontrollera alfakanalen på nytt. Ett pixelprov jämför med separat återspelning när alfa växlar mellan 128 och 64, även efter omordning, ångra och gör om.
 
-Samtliga sex uppslagsserier klarade p95 16,7 ms för just detta fall. Första anrop och enskilda mätningar överskred tidsbudgeten. Mätningen avser synkront arbete inklusive Canvas-rendering. Varierande alfa, lägre mål och andra opaciteter får ingen motsvarande vinst. **D05 är fortsatt öppet.**
+Separat fyllning av tabellen vid 100 alfavärden tog p50 0,2 ms, p95 0,3–0,5 ms och maximalt 1,4 ms. Kontroll av hela alfakanalen inklusive första tabellen tog 4,9–5,3 ms. Förnyad kontroll när samma tabell kunde användas tog 1,3–1,7 ms. Första anropet omfattar även sammansättning av underlaget.
+
+I den första Edge-körningen pågick även andra modulkontroller under delar av körningen. Den andra körningen startades efter att dessa hade avslutats. Uppslag gav lägre median i båda körningarna men bara en av sex uppslagsserier klarade p95 16,7 ms. I den andra körningen var högsta enskilda tid med uppslag 51,5 ms mot 40,5 ms med direkt beräkning. Ingen stabil förbättring av de långsammaste bilderna är verifierad. Mätningen avser synkront arbete inklusive Canvas-rendering. **D05 är fortsatt öppet.**

@@ -92,12 +92,17 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   let renderedFilterTarget: Raster | undefined;
   let opaqueBase: boolean | undefined;
   const uniformBlend = new UniformBlend();
-  let blend: Uint8ClampedArray | undefined;
+  // undefined needs validation, null means mixed alpha for this preview.
+  let blend: Uint8ClampedArray | null | undefined;
+  function resetPreviewCache() {
+    renderedFilterTarget = undefined;
+    opaqueBase = undefined;
+    blend = undefined;
+  }
   function cancelFilterPreview() {
     if (!filterPreview) return;
     filterPreview = undefined;
-    renderedFilterTarget = undefined;
-    opaqueBase = undefined;
+    resetPreviewCache();
     compositeDirty = true;
   }
   let compositeDirty = true;
@@ -368,7 +373,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       const preview = target && target !== "composite" ? rasters.get(target) : undefined;
       // Only a fully visible top layer can replace opaque pixels without blending.
       const direct = preview && top?.raster === preview && top.opacity === 1 ? top : undefined;
-      if (renderedFilterTarget !== preview) opaqueBase = undefined;
+      if (renderedFilterTarget !== preview) resetPreviewCache();
       if (!direct?.table) {
         const index = preview ? layers.findIndex((entry) => entry.raster === preview) : -1;
         if (index > 0) {
@@ -377,13 +382,12 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         if (opaqueBase) compositeRaster.recompose(layers.slice(index), undefined, true);
         else compositeRaster.recompose(layers, dirty);
       } else if (!compositeRaster.previewTop(direct.raster, direct.table, renderedFilterTarget === preview)) {
-        if (opaqueBase === undefined) {
-          opaqueBase = compositeRaster.cacheOpaqueBase(layers.slice(0, -1));
-          blend = opaqueBase ? uniformBlend.prepare(direct.raster.bytes) : undefined;
-        }
+        opaqueBase ??= compositeRaster.cacheOpaqueBase(layers.slice(0, -1));
         // Replace the entire image, including any prefix written by previewTop.
-        if (opaqueBase) compositeRaster.previewOverOpaque(direct.raster, direct.table, blend);
-        else compositeRaster.recompose(layers);
+        if (opaqueBase) {
+          if (blend === undefined) blend = uniformBlend.prepare(direct.raster.bytes) ?? null;
+          compositeRaster.previewOverOpaque(direct.raster, direct.table, blend ?? undefined);
+        } else compositeRaster.recompose(layers);
       }
       renderedFilterTarget = preview;
     }

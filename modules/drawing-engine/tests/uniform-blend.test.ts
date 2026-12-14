@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { UniformBlend, writeBlendTable } from "../src/filters/uniform-blend.ts";
+import { DrawingDocument, DrawingOperation, LayerId } from "@jackbox/types/drawing";
+import { createPenDocument } from "../src/index.ts";
 import { Raster } from "../src/raster.ts";
 
 test("D05 final lookup matches all source, base and alpha bytes and exact half ties", () => {
@@ -78,4 +80,88 @@ test("D05 final uniform lookup emits the same RGB bytes as direct composition", 
     return result;
   }
   assert.deepEqual(render(fast), render(direct));
+});
+
+test("D05 uniform alpha is revalidated after cancellation, edits, target switches and history", () => {
+  const base = LayerId.parse(crypto.randomUUID());
+  const top = LayerId.parse(crypto.randomUUID());
+  const initial = DrawingDocument.parse({
+    drawingId: crypto.randomUUID(),
+    formatVersion: 1,
+    engineVersion: "0.1.0",
+    revision: 0,
+    width: 3,
+    height: 1,
+    background: "#204060ff",
+    committedFilters: [],
+    orderedLayers: [base, top].map((id, i) => ({
+      id,
+      name: String(i),
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blendMode: "normal",
+    })),
+  });
+  const engine = createPenDocument(initial);
+  const ops: DrawingOperation[] = [];
+  engine.onCommittedOperation((op) => ops.push(op));
+  function operation(kind: string, payload: unknown) {
+    return DrawingOperation.parse({
+      formatVersion: 1,
+      drawingId: initial.drawingId,
+      opId: crypto.randomUUID(),
+      baseRevision: ops.length,
+      kind,
+      payload,
+    });
+  }
+  function fill(color: string) {
+    assert.ok(
+      engine.applyOperation(
+        operation("fill", { layerId: top, at: { x: 0, y: 0, pressure: 1 }, color, tolerance: 0 }),
+      ).ok,
+    );
+  }
+  function pixels(doc: typeof engine) {
+    return [0, 0.5, 1].map((x) => doc.sampleColor({ x, y: 0 }));
+  }
+  function compare(target: LayerId, intensity: number) {
+    const payload = { target, preset: "invert" as const, intensity };
+    const reference = createPenDocument(initial);
+    for (const op of ops)
+      assert.ok(reference.replay({ operation: op, resultingRevision: op.baseRevision + 1 }).ok);
+    assert.ok(reference.applyOperation(operation("filterApply", payload)).ok);
+    assert.ok(engine.previewFilter(payload).ok);
+    assert.deepEqual(pixels(engine), pixels(reference));
+  }
+  assert.ok(
+    engine.applyOperation(
+      operation("fill", { layerId: base, at: { x: 0, y: 0, pressure: 1 }, color: "#135799ff", tolerance: 0 }),
+    ).ok,
+  );
+  fill("#52b4df80");
+  compare(top, 1);
+  engine.cancelFilterPreview();
+  assert.ok(engine.selectLayer(top).ok);
+  assert.ok(engine.clear().ok);
+  fill("#52b4df40");
+  compare(top, 0);
+  compare(top, 1);
+  compare(base, 0.3);
+  compare(top, 0);
+  compare(top, 0.61);
+  assert.ok(engine.applyOperation(operation("layerReorder", { layerId: top, index: 0 })).ok);
+  compare(top, 1);
+  assert.ok(engine.undo().ok);
+  compare(top, 0);
+  compare(top, 1);
+  assert.ok(engine.undo().ok);
+  assert.ok(engine.undo().ok);
+  compare(top, 0);
+  compare(top, 0.73);
+  assert.ok(engine.redo().ok);
+  assert.ok(engine.redo().ok);
+  compare(top, 0);
+  compare(top, 1);
 });

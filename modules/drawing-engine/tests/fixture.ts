@@ -291,6 +291,7 @@ export const probe = {
         if (!engine.applyOperation(translucent).ok) throw Error("mixedFill");
         if (compareBlend) {
           const original = UniformBlend.prototype.prepare;
+          const originalBlend = Raster.prototype.previewOverOpaque;
           const comparisons = [];
           const tmpTable = new Uint8ClampedArray(65536);
           const builds = [];
@@ -303,7 +304,15 @@ export const probe = {
           for (const enable of [false, true, true, false, false, true]) {
             engine.cancelFilterPreview();
             let prep = 0;
+            let preparations = 0;
+            let frames = 0;
+            Raster.prototype.previewOverOpaque = function (source, table, blend) {
+              if (Boolean(blend) !== enable) throw Error("wrongBlendPath");
+              frames++;
+              originalBlend.call(this, source, table, blend);
+            };
             UniformBlend.prototype.prepare = function (bytes) {
+              preparations++;
               if (!enable) return undefined;
               const start = performance.now();
               const value = original.call(this, bytes);
@@ -314,9 +323,11 @@ export const probe = {
             try {
               const result = measurePreview(engine, lastLayer, context, 100);
               if (rgb() !== "246,229,212,255") throw Error("blendPixel");
-              comparisons.push({ enable, prep, first: result.first, ...result.total });
+              if (preparations !== 1 || frames !== 105 || (enable && prep <= 0)) throw Error("blendCoverage");
+              comparisons.push({ enable, prep, preparations, frames, first: result.first, ...result.total });
             } finally {
               UniformBlend.prototype.prepare = original;
+              Raster.prototype.previewOverOpaque = originalBlend;
             }
           }
           engine.cancelFilterPreview();
