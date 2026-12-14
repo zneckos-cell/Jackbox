@@ -1,5 +1,11 @@
 # Ändringshistorik
 
+## Fas 1 · Text och lokala kontoprov
+
+* Ritprovet har enradig text med valbar färg och storlek. Det medföljande pixeltypsnittet stöder svenska och engelska tecken. Textens pixlar och historik återställs vid omladdning.
+* Den lokala kontodubbeln simulerar registrering, verifiering och lösenordsåterställning. Engångsbesked löper ut och slutförd återställning drar in kontots test­sessioner.
+* `pnpm check` och fem webbprov i Edge passerade. Testmigrationer och verklig autentisering återstår.
+
 ## Fas 1 · Former och fyllning
 
 * Ritprovet har linje, rektangel, ellips och sammanhängande fyllning med tolerans. Former förhandsvisas under draget, och Shift begränsar vinklar och proportioner.

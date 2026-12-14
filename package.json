@@ -16,6 +16,7 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:performance && pnpm -r --if-present run check:module"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@biomejs/biome": "2.6.11",
     "@types/node": "26.6.12",
     "playwright-core": "1.62.1",
