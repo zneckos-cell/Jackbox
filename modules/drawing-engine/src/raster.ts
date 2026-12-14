@@ -43,6 +43,9 @@ export class Raster {
   // Independent of consumed dirty rectangles. Only untouched pixels outside
   // these intervals retain their original uniform color.
   #edits: Uint16Array | undefined;
+  // Soft-brush coverage can produce many distinct RGBA values. Skip the
+  // optional full interval scan once a brush contributes to tracked edits.
+  #mayHaveManyEditedColors = false;
   #union: Uint16Array | undefined;
   // Conservative byte range for layer writes, independent of consumed dirty
   // rectangles. Erasing never shrinks the range. Unknown ranges scan in full.
@@ -68,6 +71,7 @@ export class Raster {
     this.#raw.fill(0);
     this.hasContent = false;
     this.#edits = undefined;
+    this.#mayHaveManyEditedColors = false;
     this.filledAlpha = undefined;
     this.firstWrite = this.#raw.length;
     this.endWrite = 0;
@@ -110,6 +114,7 @@ export class Raster {
     this.filledAlpha = source.filledAlpha;
     this.#edits = !this.#untrusted && source.width === this.width && source.height === this.height
       ? source.#edits?.slice() : undefined;
+    this.#mayHaveManyEditedColors = source.#mayHaveManyEditedColors;
     this.firstWrite = source.firstWrite;
     this.endWrite = source.endWrite;
     this.mayHaveMixedAlpha = source.mayHaveMixedAlpha;
@@ -258,6 +263,7 @@ export class Raster {
   private editColorOffsets() {
     const rows = this.#edits;
     if (!rows || this.#untrusted) return;
+    if (this.#mayHaveManyEditedColors) return null;
     const words = new Uint32Array(this.#raw.buffer);
     let first = -1, second = -1;
     for (let y = 0; y < this.height; y++) {
@@ -523,6 +529,7 @@ export class Raster {
     this.hasContent = true;
     this.mayHaveMixedAlpha = true;
     this.#edits = undefined;
+    this.#mayHaveManyEditedColors = false;
     this.filledAlpha = undefined;
     this.firstWrite = 0;
     this.endWrite = this.#raw.length;
@@ -556,6 +563,7 @@ export class Raster {
     if (changed) {
       const complete = changed === this.width * this.height;
       this.#edits = complete ? undefined : edits;
+      if (complete) this.#mayHaveManyEditedColors = false;
       this.filledAlpha = complete ? alpha : undefined;
     }
     if (alpha > 0) this.hasContent = true;
@@ -600,10 +608,13 @@ export class Raster {
       right: Math.ceil(Math.max(x0, x0 + dx) + radius),
       bottom: Math.ceil(Math.max(y0, y0 + dy) + radius),
     });
-    if (!this.#untrusted && this.filledAlpha !== undefined && this.width <= 65535)
+    if (!this.#untrusted && this.filledAlpha !== undefined && this.width <= 65535) {
       this.#edits = new Uint16Array(this.height * 2);
+      this.#mayHaveManyEditedColors = false;
+    }
     this.filledAlpha = undefined;
     const brush = style.tool === "brush";
+    if (brush && this.#edits) this.#mayHaveManyEditedColors = true;
     if (brush) this.brushBase ??= new Uint8ClampedArray(this.#raw.length);
     const start = Math.max(0, Math.ceil(y0 + Math.min(0, dy) - radius));
     const end = Math.min(this.height - 1, Math.floor(y0 + Math.max(0, dy) + radius));

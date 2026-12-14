@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { DrawingDocument, DrawingOperation, LayerId } from "@jackbox/types/drawing";
 import { UniformBlend } from "../src/filters/uniform-blend.ts";
 import { createPenDocument } from "../src/index.ts";
@@ -12,6 +12,18 @@ const output = () => new Raster(width, height, "#acda51ff");
 const layerId = LayerId.parse(crypto.randomUUID());
 const at = { x: 0, y: 0, pressure: 1 };
 const fill = (raster: Raster, color: string) => raster.fill({ color, layerId, at, tolerance: 0 });
+type ColorOffsets = { first: number; second: number } | null | undefined;
+const scanSpy = (t: TestContext, raster: Raster) => {
+  const target = raster as unknown as { editColorOffsets: () => ColorOffsets };
+  const original = target.editColorOffsets;
+  const outcomes: ColorOffsets[] = [];
+  const mock = t.mock.method(target, "editColorOffsets", function (this: typeof target) {
+    const result = original.call(this);
+    outcomes.push(result);
+    return result;
+  });
+  return { mock, outcomes };
+};
 function bytes(raster: Pick<Raster, "render">) {
   let pixels: Uint8ClampedArray | undefined;
   raster.render({
@@ -327,10 +339,13 @@ test("D05 large two-color corrections use exact channel maps and three colors fa
   ];
   assert.ok(actual.cacheOpaqueBase([]));
   const compose = t.mock.method(actual, "recompose");
+  const colorScan = scanSpy(t, overlay);
   actual.composeMiddle(layers, new UniformBlend());
   reference.recompose(layers);
   assert.deepEqual(bytes(actual), bytes(reference));
   assert.equal(compose.mock.callCount(), 0);
+  assert.equal(colorScan.mock.mock.callCount(), 1);
+  assert.ok(colorScan.outcomes[0]);
 
   // A third raw RGBA value invalidates the bounded-map proof and uses exact rows.
   const lastPixel = { x: (w / 2 - 2) / (w - 1), y: 1, pressure: 1 };
@@ -340,6 +355,65 @@ test("D05 large two-color corrections use exact channel maps and three colors fa
   reference.recompose(layers);
   assert.deepEqual(bytes(actual), bytes(reference));
   assert.equal(compose.mock.callCount(), h);
+  assert.equal(colorScan.mock.mock.callCount(), 2);
+  assert.equal(colorScan.outcomes[1], undefined);
+});
+
+test("D05 soft brush edits skip color scans and retain exact row correction", (t) => {
+  const w = 512,
+    h = 512,
+    source = new Raster(w, h, "#00000000"),
+    brush = new Raster(w, h, "#00000000"),
+    copied = new Raster(w, h, "#00000000"),
+    actual = new Raster(w, h, "#ffffffff"),
+    reference = new Raster(w, h, "#ffffffff"),
+    cache = new UniformBlend();
+  fill(source, "#12345680");
+  fill(brush, "#45678380");
+  const y = Math.floor(h / 2),
+    start = { x: 0, y: y / (h - 1), pressure: 1 },
+    end = { x: 1, y: y / (h - 1), pressure: 1 };
+  brush.draw({ tool: "brush", color: "#c31123ff", sizePx: 192 }, start, end, new Uint8Array(w * h));
+  const layers = [{ raster: source, opacity: 1 }, { raster: brush, opacity: 0.75 }];
+  assert.ok(actual.cacheOpaqueBase([]));
+  const compose = t.mock.method(actual, "recompose");
+  const colorScan = scanSpy(t, brush);
+  actual.composeMiddle(layers, cache);
+  reference.recompose(layers);
+  assert.deepEqual(bytes(actual), bytes(reference));
+  assert.equal(colorScan.outcomes[0], null);
+  assert.ok(compose.mock.callCount() > 0);
+  assert.ok(compose.mock.callCount() < h);
+
+  // The conservative hint survives a copy and a partial fill.
+  copied.copyFrom(brush);
+  copied.fill({ at: start, layerId, color: "#abc01390", tolerance: 0 });
+  const copiedLayers = [{ raster: source, opacity: 1 }, { raster: copied, opacity: 0.75 }];
+  const copiedScan = scanSpy(t, copied);
+  compose.mock.resetCalls();
+  actual.composeMiddle(copiedLayers, cache);
+  reference.recompose(copiedLayers);
+  assert.deepEqual(bytes(actual), bytes(reference));
+  assert.equal(copiedScan.outcomes[0], null);
+
+  // A complete fill replaces the edited baseline; a following pen edit may scan.
+  const reset = new Raster(w, h, "#00000000");
+  fill(reset, "#123456ff");
+  reset.draw({ tool: "brush", color: "#c31123ff", sizePx: 192 }, start, end, new Uint8Array(w * h));
+  reset.fill({ at: start, layerId, color: "#abcdef80", tolerance: 1 });
+  const pen = (raster: Raster) => {
+    const point = (column: number) => ({ x: column / (w - 1), y: 0.5, pressure: 1 });
+    raster.draw({ tool: "pen", color: "#c31123ff", sizePx: 128 }, point(0), point(w - 1), new Uint8Array(w * h));
+  };
+  pen(reset);
+  const resetLayers = [{ raster: source, opacity: 1 }, { raster: reset, opacity: 0.75 }];
+  const resetScan = scanSpy(t, reset);
+  compose.mock.resetCalls();
+  actual.composeMiddle(resetLayers, cache);
+  reference.recompose(resetLayers);
+  assert.deepEqual(bytes(actual), bytes(reference));
+  assert.equal(resetScan.mock.mock.callCount(), 1);
+  assert.ok(resetScan.outcomes[0]);
 });
 
 test("D05 rightmost edit fits an exclusive uint16 end only up to width 65535", (t) => {
