@@ -195,7 +195,7 @@ export const probe = {
       layers.push(layer);
     }
   },
-  benchmarkLayers(count: number, measureFilter = false, compareBlend = false) {
+  benchmarkLayers(count: number, measureFilter = false, compareBlend = "") {
     const ids = Array.from({ length: count }, () => LayerId.parse(crypto.randomUUID()));
     const meta = DrawingDocument.parse({
       drawingId: crypto.randomUUID(),
@@ -284,12 +284,13 @@ export const probe = {
       if (!engine.previewFilter({target:lastLayer,preset:"invert",intensity:1}).ok || !engine.commitFilter().ok) throw Error("commit");
       engine.render(context);
       if (rgb() !== "237,203,169,255") throw Error("committedPixel");
-      if (count === 5) {
+      if (count === 5 || compareBlend === "half") {
         if (!engine.undo().ok || !engine.clear().ok) throw Error("reset");
         const translucent = DrawingOperation.parse({...fill, opId:crypto.randomUUID(),baseRevision:engine.getDocumentMeta().revision,
           payload:{...fill.payload,color:"#12345680"}});
         if (!engine.applyOperation(translucent).ok) throw Error("mixedFill");
-        if (compareBlend) {
+        const compare = (opacity: number, expected: string) => {
+          const originalCompose = Raster.prototype.recompose;
           const original = UniformBlend.prototype.prepare;
           const originalBlend = Raster.prototype.previewOverOpaque;
           const comparisons = [];
@@ -306,52 +307,65 @@ export const probe = {
             let prep = 0;
             let preparations = 0;
             let frames = 0;
+            Raster.prototype.recompose = function (layers, bounds, overOpaqueBase) {
+              if (enable || opacity === 1 || !overOpaqueBase || layers.length !== 1 || layers[0]?.opacity !== opacity)
+                throw Error("wrongCompositionPath");
+              frames++;
+              originalCompose.call(this, layers, bounds, overOpaqueBase);
+            };
             Raster.prototype.previewOverOpaque = function (source, table, blend) {
+              if (!enable && opacity !== 1) throw Error("wrongOpacityPath");
               if (Boolean(blend) !== enable) throw Error("wrongBlendPath");
               frames++;
               originalBlend.call(this, source, table, blend);
             };
-            UniformBlend.prototype.prepare = function (bytes) {
+            UniformBlend.prototype.prepare = function (bytes, actualOpacity = 1) {
+              if (actualOpacity !== opacity) throw Error("wrongBlendOpacity");
               preparations++;
               if (!enable) return undefined;
               const start = performance.now();
-              const value = original.call(this, bytes);
+              const value = original.call(this, bytes, actualOpacity);
               prep += performance.now() - start;
               if (!value) throw Error("missingLookup");
               return value;
             };
             try {
               const result = measurePreview(engine, lastLayer, context, 100);
-              if (rgb() !== "246,229,212,255") throw Error("blendPixel");
+              if (rgb() !== expected) throw Error("blendPixel");
               if (preparations !== 1 || frames !== 105 || (enable && prep <= 0)) throw Error("blendCoverage");
               comparisons.push({ enable, prep, preparations, frames, first: result.first, ...result.total });
             } finally {
               UniformBlend.prototype.prepare = original;
               Raster.prototype.previewOverOpaque = originalBlend;
+              Raster.prototype.recompose = originalCompose;
             }
           }
           engine.cancelFilterPreview();
-          blendReport = JSON.stringify({ builds: stats(builds), comparisons });
-        }
+          blendReport = JSON.stringify({ opacity, builds: stats(builds), comparisons });
+        };
+        if (compareBlend === "1") compare(1, "246,229,212,255");
         mixed = measurePreview(engine,lastLayer,context,20);
         if(rgb() !== "246,229,212,255") throw Error("mixedPixel");
         engine.cancelFilterPreview();
-        const reorder = DrawingOperation.parse({
-          formatVersion: 1, drawingId: meta.drawingId, opId: crypto.randomUUID(),
-          baseRevision: engine.getDocumentMeta().revision, kind: "layerReorder",
-          payload: { layerId: lastLayer, index: 2 },
-        });
-        if (!engine.applyOperation(reorder).ok) throw Error("reorder");
-        middle = measurePreview(engine, lastLayer, context, 20);
-        if (rgb() !== "246,229,212,255") throw Error("middlePixel");
-        engine.cancelFilterPreview();
-        if (!engine.undo().ok) throw Error("restoreOrder");
+        if (count === 5) {
+          const reorder = DrawingOperation.parse({
+            formatVersion: 1, drawingId: meta.drawingId, opId: crypto.randomUUID(),
+            baseRevision: engine.getDocumentMeta().revision, kind: "layerReorder",
+            payload: { layerId: lastLayer, index: 2 },
+          });
+          if (!engine.applyOperation(reorder).ok) throw Error("reorder");
+          middle = measurePreview(engine, lastLayer, context, 20);
+          if (rgb() !== "246,229,212,255") throw Error("middlePixel");
+          engine.cancelFilterPreview();
+          if (!engine.undo().ok) throw Error("restoreOrder");
+        }
         const opacity = DrawingOperation.parse({
           formatVersion: 1, drawingId: meta.drawingId, opId: crypto.randomUUID(),
           baseRevision: engine.getDocumentMeta().revision, kind: "layerOpacity",
           payload: { layerId: lastLayer, opacity: 0.5 },
         });
         if (!engine.applyOperation(opacity).ok) throw Error("opacity");
+        if (compareBlend === "half") compare(0.5, "250,242,233,255");
         halfOpacity = measurePreview(engine, lastLayer, context, 20);
         if (rgb() !== "250,242,233,255") throw Error("halfOpacityPixel");
       }

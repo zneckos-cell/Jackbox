@@ -165,3 +165,31 @@ test("D05 uniform alpha is revalidated after cancellation, edits, target switche
   compare(top, 0);
   compare(top, 1);
 });
+
+test("D05 one table is keyed by exact layer opacity and pixel alpha", () => {
+  const cache = new UniformBlend();
+  const bytes = new Uint8ClampedArray(8);
+  const reference = new Uint8ClampedArray(65536);
+  let storage: Uint8ClampedArray | undefined;
+  for (const alpha of [1, 64, 128, 254, 255, 128]) {
+    bytes[3] = bytes[7] = alpha;
+    for (const opacity of [Number.EPSILON, 0.1, 0.42, 0.5, 0.5 + Number.EPSILON, 0.5, 0.99, 1]) {
+      const table = cache.prepare(bytes, opacity);
+      if (alpha === 255 && opacity === 1) {
+        assert.equal(table, undefined);
+        continue;
+      }
+      assert.ok(table);
+      storage ??= table;
+      assert.equal(table, storage);
+      const a = (alpha / 255) * opacity;
+      for (let i = 0; i < reference.length; i++) {
+        reference[i] = (i >>> 8) * a + (i & 255) * (1 - a);
+      }
+      assert.deepEqual(table, reference);
+    }
+    assert.equal(cache.prepare(bytes, 0), undefined);
+    bytes[7] = 127;
+    assert.equal(cache.prepare(bytes, 0.5), undefined);
+  }
+});
