@@ -248,6 +248,38 @@ test("D05 edits at the area threshold fall back after extension or aliased rende
   verify(false);
 });
 
+test("D05 rightmost edit fits an exclusive uint16 end only up to width 65535", (t) => {
+  for (const w of [65535, 65536]) {
+    const target = new Raster(w, 1, "#00000000"),
+      top = new Raster(w, 1, "#00000000");
+    // Flood fill limits each dimension to 4096. Copy the same number of uniform pixels.
+    const seed = new Raster(w === 65535 ? 255 : 256, w === 65535 ? 257 : 256, "#00000000");
+    fill(seed, "#12345680");
+    target.copyFrom(seed);
+    top.copyFrom(seed);
+    const actual = new Raster(w, 1, "#acda51ff"),
+      reference = new Raster(w, 1, "#acda51ff");
+    const layers = [
+      { raster: target, opacity: 1 },
+      { raster: top, opacity: 0.75 },
+    ];
+    assert.ok(actual.cacheOpaqueBase([]));
+    const spy = t.mock.method(actual, "recompose");
+    const right = { ...at, x: 1 };
+    top.draw({ tool: "pen", color: "#773322ff", sizePx: 1 }, right, right, new Uint8Array(w));
+    actual.composeMiddle(layers, new UniformBlend());
+    reference.recompose(layers);
+    const pixels = bytes(actual);
+    assert.deepEqual(pixels, bytes(reference));
+    assert.notDeepEqual(pixels.slice(-4), pixels.slice(0, 4));
+    assert.equal(spy.mock.callCount(), 1);
+    assert.deepEqual(
+      spy.mock.calls[0]?.arguments[1],
+      w === 65535 ? { left: w - 1, right: w - 1, top: 0, bottom: 0 } : undefined,
+    );
+  }
+});
+
 test("D05 tall narrow corrections remain exact at and beyond the row cap", (t) => {
   const w = 16,
     h = 2049;
