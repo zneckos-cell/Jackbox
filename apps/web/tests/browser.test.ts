@@ -635,6 +635,132 @@ test("D03 D04 D08 layers create, select, hide, undo and recover through the jour
   assert.deepEqual(errors, []);
 });
 
+test("D04 layer lock, opacity, reorder and rename are accessible and journaled", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  const canvas = page.locator("canvas");
+  const layerRadios = () => page.locator('#layerList input[type="radio"]');
+  async function commit(action: () => Promise<unknown>) {
+    const previous = await page.locator("#notice").getAttribute("data-revision").then(Number);
+    await action();
+    await page.waitForFunction(
+      (revision) => {
+        const notice = document.querySelector<HTMLElement>("#notice");
+        return notice?.dataset.state === "saved" && Number(notice.dataset.revision) > revision;
+      },
+      previous,
+    );
+  }
+  async function pixel(x: number, y: number, expected: number[]) {
+    await page.waitForFunction(
+      ({ x, y, expected }) => {
+        const c = document.querySelector("canvas");
+        const data = c?.getContext("2d")?.getImageData(Math.round(c.width * x), Math.round(c.height * y), 1, 1).data;
+        return expected.every((value, i) => value === data?.[i]);
+      },
+      { x, y, expected },
+    );
+  }
+  async function tapAt(x: number, y: number) {
+    await canvas.scrollIntoViewIfNeeded();
+    const box = await canvas.boundingBox();
+    assert.ok(box);
+    await canvas.click({ position: { x: box.width * x, y: box.height * y } });
+  }
+  const red = [255, 0, 0],
+    blue = [0, 0, 255];
+
+  await page.locator("#color").fill("#ff0000");
+  await page.locator("#tool").selectOption("pen");
+  await commit(() => tapAt(0.3, 0.3));
+  await pixel(0.3, 0.3, red);
+  await commit(() => page.getByRole("button", { name: "Nytt lager" }).click());
+  assert.equal(await layerRadios().count(), 2);
+
+  // Lock the painted lower layer while it is active; the engine selects the unlocked layer.
+  await layerRadios().nth(1).check();
+  await commit(() => page.getByRole("button", { name: "Lås Lager 1" }).click());
+  assert.ok(await page.getByRole("button", { name: "Lås upp Lager 1" }).getAttribute("aria-pressed") === "true");
+  assert.ok(await page.getByRole("button", { name: "Lås upp Lager 1" }).evaluate((node) => node === document.activeElement));
+  assert.ok(await layerRadios().nth(1).isDisabled());
+  assert.ok(await page.getByRole("checkbox", { name: "Dölj Lager 1" }).isDisabled());
+  assert.ok(await page.getByRole("slider", { name: "Opacitet för Lager 1" }).isDisabled());
+  assert.ok(await page.getByRole("textbox", { name: "Byt namn på Lager 1" }).isDisabled());
+  assert.ok((await page.locator("#layerStatus").innerText()).includes("Lager 2"));
+
+  await page.locator("#color").fill("#0000ff");
+  await commit(() => tapAt(0.3, 0.3));
+  await pixel(0.3, 0.3, blue);
+  await commit(() => page.locator("#undo").click());
+  await pixel(0.3, 0.3, red);
+  await commit(() => page.locator("#redo").click());
+  await pixel(0.3, 0.3, blue);
+  await commit(() => page.getByRole("button", { name: "Lås upp Lager 1" }).click());
+
+  // Previewing the slider changes its visible value only; commit occurs on change.
+  const opacity = page.getByRole("slider", { name: "Opacitet för Lager 2" });
+  const beforeOpacityInput = Number(await page.locator("#notice").getAttribute("data-revision"));
+  await opacity.evaluate((node: HTMLInputElement) => {
+    node.value = "50";
+    node.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  assert.equal(await page.locator('#layerList output').filter({ hasText: "50%" }).count(), 1);
+  assert.equal(Number(await page.locator("#notice").getAttribute("data-revision")), beforeOpacityInput);
+  await commit(() => opacity.dispatchEvent("change"));
+  await pixel(0.3, 0.3, [128, 0, 128]);
+
+  // Bottom-to-top engine indexes appear top-to-bottom in the list. Move Layer 1 over Layer 2.
+  await commit(() => page.getByRole("button", { name: "Flytta Lager 1 uppåt" }).click());
+  assert.ok(await layerRadios().nth(1).isChecked(), "reordering does not change the active layer");
+  assert.equal(await page.locator("#tool").inputValue(), "pen");
+  await pixel(0.3, 0.3, red);
+  await commit(() => page.locator("#undo").click());
+  await pixel(0.3, 0.3, [128, 0, 128]);
+  await commit(() => page.locator("#redo").click());
+  await pixel(0.3, 0.3, red);
+
+  const rename = page.getByRole("textbox", { name: "Byt namn på Lager 1" });
+  await rename.fill("<bad>");
+  await page.getByRole("button", { name: "Spara namn" }).first().click();
+  assert.ok((await page.locator("#layerStatus").innerText()).includes("Det gick inte att ändra lagret"));
+  assert.equal(await rename.inputValue(), "<bad>");
+  assert.ok(await rename.evaluate((node) => node === document.activeElement));
+  assert.equal(await page.locator("#layerList script").count(), 0);
+  await rename.fill("Sketch");
+  await commit(() => page.getByRole("button", { name: "Spara namn" }).first().click());
+  assert.equal(await page.getByText("Sketch", { exact: true }).count(), 1);
+  assert.ok(await page.getByRole("button", { name: "Spara namn" }).first().evaluate((node) => node === document.activeElement));
+  await commit(() => page.locator("#undo").click());
+  assert.equal(await page.getByRole("textbox", { name: "Byt namn på Lager 1" }).inputValue(), "Lager 1");
+  await commit(() => page.locator("#redo").click());
+  assert.equal(await page.getByRole("textbox", { name: "Byt namn på Sketch" }).inputValue(), "Sketch");
+  await commit(() => page.getByRole("button", { name: "Lås Lager 2" }).click());
+  await page.reload();
+  await page.locator('#notice[data-state="restored"]').waitFor();
+  assert.equal(await page.getByRole("textbox", { name: "Byt namn på Sketch" }).inputValue(), "Sketch");
+  assert.ok(await page.getByRole("button", { name: "Lås upp Lager 2" }).isVisible());
+  assert.ok(await page.getByRole("slider", { name: "Opacitet för Lager 2" }).isDisabled());
+  await pixel(0.3, 0.3, red);
+  await commit(() => page.locator("#undo").click());
+  assert.ok(await page.getByRole("slider", { name: "Opacitet för Lager 2" }).isEnabled());
+  await commit(() => page.locator("#redo").click());
+  assert.ok(await page.getByRole("slider", { name: "Opacitet för Lager 2" }).isDisabled());
+  await page.setViewportSize({ width: 320, height: 780 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  assert.deepEqual(errors, []);
+});
+
 test("D04 layer creation disables at 20 with a localized accessible reason", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => {
