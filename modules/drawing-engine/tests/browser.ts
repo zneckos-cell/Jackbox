@@ -245,6 +245,12 @@ try {
     assert.ok(resize.render.n >= 30);
     console.log(count, "resize", resize);
   }
+  if (process.env.D05_PROFILE === "rows") {
+    for (const scene of ["diagonal", "apart"] as const) {
+      const report = await page.evaluate((kind) => window.probe.profileProduct(kind), scene);
+      console.log("profile", browser.version(), scene, JSON.stringify(report));
+    }
+  }
   if (process.env.D05_PROFILE === "edit")
     console.log("profile", browser.version(), JSON.stringify(await page.evaluate(() => window.probe.profileProduct(true))));
   if (process.env.D05_PROFILE === "product")

@@ -15,7 +15,7 @@ const fill = (raster: Raster, color: string) => raster.fill({ color, layerId, at
 function bytes(raster: Pick<Raster, "render">) {
   let pixels: Uint8ClampedArray | undefined;
   raster.render({
-    createImageData: () => ({ data: new Uint8ClampedArray(width * height * 4) }),
+    createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
     putImageData: (image: ImageData) => {
       pixels = image.data.slice();
     },
@@ -59,8 +59,13 @@ test("D05 local corrections cover every modified pixel across layers and abandon
       reference.recompose([...prefix, ...stack]);
       assert.deepEqual(bytes(actual), bytes(reference));
       assert.deepEqual(actual.bytes, original);
-      assert.equal(compose.mock.callCount(), 1);
-      assert.equal(Boolean(compose.mock.calls[0]?.arguments[1]), expected === "patch");
+      assert.ok(compose.mock.callCount() > 0);
+      if (expected === "full") assert.equal(compose.mock.callCount(), 1);
+      for (const call of compose.mock.calls) {
+        const bounds = call.arguments[1];
+        assert.equal(Boolean(bounds), expected === "patch");
+        if (bounds) assert.equal(bounds.top, bounds.bottom);
+      }
     }
   };
   dot(top, 0, 0);
@@ -70,7 +75,7 @@ test("D05 local corrections cover every modified pixel across layers and abandon
   dot(last, 7, 5, "eraser");
   verify(top, "patch");
   dot(top, 63, 39);
-  verify(top, "full");
+  verify(top, "patch");
   verify(copy, "patch");
   const escaped = copy.bytes;
   escaped[escaped.length - 4] = 0xaa;
@@ -159,6 +164,31 @@ test("D05 corrected document matches full replay after edits, opacity, undo, red
   assert.deepEqual(compare(), original);
   assert.ok(engine.redo().ok);
   assert.deepEqual(compare(), changed);
+  const opposite = { ...at, x: 1, y: 1 };
+  assert.ok(engine.setTool({ tool: "eraser", color: "#000000ff", sizePx: 3, layerId: top }).ok);
+  for (const kind of ["down", "up"] as const)
+    assert.ok(engine.input({ kind, pointerId: 1, point: opposite }).ok);
+  const apart = compare();
+  assert.notDeepEqual(apart, changed);
+  assert.ok(engine.undo().ok);
+  assert.deepEqual(compare(), changed);
+  assert.ok(engine.redo().ok);
+  assert.deepEqual(compare(), apart);
+  apply("shape", {
+    layerId: target,
+    shape: "line",
+    filled: false,
+    sizePx: 1,
+    color: "#6235807f",
+    start: opposite,
+    end: at,
+  });
+  const diagonal = compare();
+  assert.notDeepEqual(diagonal, apart);
+  assert.ok(engine.undo().ok);
+  assert.deepEqual(compare(), apart);
+  assert.ok(engine.redo().ok);
+  assert.deepEqual(compare(), diagonal);
   apply("layerOpacity", { layerId: top, opacity: 0.53 });
   const adjusted = compare();
   assert.ok(engine.previewFilter(payload).ok);
@@ -185,10 +215,11 @@ test("D05 edits at the area threshold fall back after extension or aliased rende
     actual.composeMiddle(layers, cache);
     reference.recompose(layers);
     assert.deepEqual(bytes(actual), bytes(reference));
-    assert.equal(spy.mock.callCount(), 1);
-    const area = spy.mock.calls[0]?.arguments[1];
-    if (bounded) assert.deepEqual(area, { left: 0, top: 0, right: 31, bottom: 9 });
-    else assert.equal(area, undefined);
+    assert.equal(spy.mock.callCount(), bounded ? 10 : 1);
+    if (bounded)
+      for (const [y, call] of spy.mock.calls.entries())
+        assert.deepEqual(call.arguments[1], { left: 0, top: y, right: 31, bottom: y });
+    else assert.equal(spy.mock.calls[0]?.arguments[1], undefined);
   };
   const dot = (x: number, y: number) => {
     const point = { x: x / (width - 1), y: y / (height - 1), pressure: 1 };
@@ -199,16 +230,83 @@ test("D05 edits at the area threshold fall back after extension or aliased rende
       new Uint8Array(width * height),
     );
   };
-  dot(0, 0);
-  dot(30, 8);
+  const halfRows = () => {
+    for (let y = 0; y < 10; y++) {
+      dot(0, y);
+      dot(31, y);
+    }
+  };
+  halfRows();
   verify(true);
-  dot(31, 8);
+  dot(32, 8);
   verify(false);
   overlay.clear();
   fill(overlay, "#45678380");
-  dot(0, 0);
-  dot(30, 8);
+  halfRows();
   verify(true);
   bytes(overlay);
   verify(false);
+});
+
+test("D05 rightmost edit fits an exclusive uint16 end only up to width 65535", (t) => {
+  for (const w of [65535, 65536]) {
+    const target = new Raster(w, 1, "#00000000"),
+      top = new Raster(w, 1, "#00000000");
+    // Flood fill limits each dimension to 4096. Copy the same number of uniform pixels.
+    const seed = new Raster(w === 65535 ? 255 : 256, w === 65535 ? 257 : 256, "#00000000");
+    fill(seed, "#12345680");
+    target.copyFrom(seed);
+    top.copyFrom(seed);
+    const actual = new Raster(w, 1, "#acda51ff"),
+      reference = new Raster(w, 1, "#acda51ff");
+    const layers = [
+      { raster: target, opacity: 1 },
+      { raster: top, opacity: 0.75 },
+    ];
+    assert.ok(actual.cacheOpaqueBase([]));
+    const spy = t.mock.method(actual, "recompose");
+    const right = { ...at, x: 1 };
+    top.draw({ tool: "pen", color: "#773322ff", sizePx: 1 }, right, right, new Uint8Array(w));
+    actual.composeMiddle(layers, new UniformBlend());
+    reference.recompose(layers);
+    const pixels = bytes(actual);
+    assert.deepEqual(pixels, bytes(reference));
+    assert.notDeepEqual(pixels.slice(-4), pixels.slice(0, 4));
+    assert.equal(spy.mock.callCount(), 1);
+    assert.deepEqual(
+      spy.mock.calls[0]?.arguments[1],
+      w === 65535 ? { left: w - 1, right: w - 1, top: 0, bottom: 0 } : undefined,
+    );
+  }
+});
+
+test("D05 tall narrow corrections remain exact at and beyond the row cap", (t) => {
+  const w = 16,
+    h = 2049;
+  const target = new Raster(w, h, "#00000000"),
+    top = new Raster(w, h, "#00000000");
+  fill(target, "#12345680");
+  fill(top, "#98765480");
+  const actual = new Raster(w, h, "#acda51ff"),
+    reference = new Raster(w, h, "#acda51ff");
+  const layers = [
+    { raster: target, opacity: 1 },
+    { raster: top, opacity: 0.75 },
+  ];
+  assert.ok(actual.cacheOpaqueBase([]));
+  const spy = t.mock.method(actual, "recompose");
+  for (const count of [2048, 2049]) {
+    top.draw(
+      { tool: "pen", color: "#773322ff", sizePx: 1 },
+      at,
+      { ...at, y: (count - 1) / (h - 1) },
+      new Uint8Array(w * h),
+    );
+    spy.mock.resetCalls();
+    actual.composeMiddle(layers, new UniformBlend());
+    reference.recompose(layers);
+    assert.deepEqual(bytes(actual), bytes(reference));
+    assert.equal(spy.mock.callCount(), count === 2048 ? 2048 : 1);
+    if (count === 2049) assert.equal(spy.mock.calls[0]?.arguments[1], undefined);
+  }
 });

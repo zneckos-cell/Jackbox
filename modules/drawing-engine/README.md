@@ -433,3 +433,20 @@ Sätt `D05_PROFILE=edit` före `pnpm --filter @jackbox/drawing-engine run test:b
 | Diagonal | 269,4/272,2 | 267,6/269,6 | 267,6/268,9 | 270,1/270,0 |
 
 Räknarna bekräftade 25 begränsade korrigeringar för den lilla ändringen och 25 fulla omkompositioner för diagonalen. **D05 är fortsatt öppet.** En stor rektangel kan även uppstå vid två små drag långt från varandra. Den vägen överskrider fortfarande 16,7 ms. Fysisk mobil och stabilitet mellan enheter återstår.
+
+### D05 – radvis korrigering efter spridda drag
+
+På privata helfyllda lager sparar ritmotorn nu ett konservativt x-intervall per berörd rad från ritloopen för penna, pensel, sudd och former. Intervallen överlever tömning av smutsiga områden och kopieras separat vid kompatibel rasterkopiering. Rensning, delfyllning och sammanfogning släpper beviset. Ny helfyllning återställer det på privata raster. Exponerade buffertar förblir opålitliga. Historiken bygger om intervallen via återspelning.
+
+För ett mellanlager över ett exakt opakt underlag förenas intervallen radvis över mål och övre lager. En gemensam orörd pixel ger färgerna till kanaltabellen. Varje intervall beräknas sedan om från det råa underlaget med ordinarie flyttalsordning. Två drag på samma rad inkluderar även luckan mellan dem. Över 1/8 av bildytan eller 2 048 berörda rader används reservvägen. Vid bredd över 65 535 saknas intervallstöd. Två Uint16 per rad kräver vid 1 920 × 1 080 nominellt 4 320 byte per redigerat raster och 90 720 byte för 20 sådana raster inklusive en återanvänd union, exklusive objektkostnad och tillfälliga kopior.
+
+`D05_PROFILE=rows` i Edge 159.0.4402.55 körde först `0accec5` med samma lokala mätkod och anpassat vägkrav, sedan radvarianten. En serie per fall utan omvänd ordning. `createPenDocument` med 20 lager i 1 920 × 1 080, invert på lager 11 efter 5 px penna på lager 12. Första anropet ingår i fem uppvärmningar följda av 20 mätningar. Tider i ms för preview och synkron Canvas-rendering. Sista previewbildens alla kanaler jämfördes med bilden efter commit.
+
+| Motiv | Första före/efter | p50 före/efter | p95 före/efter | Max före/efter |
+| --- | ---: | ---: | ---: | ---: |
+| Hörn till hörn | 260,6/15,7 | 242,8/10,8 | 248,3/11,2 | 250,6/13,4 |
+| Två korta drag nära motsatta hörn | 259,9/9,5 | 256,5/9,0 | 260,6/9,2 | 262,3/9,3 |
+
+Tidigare gick alla 25 bilder per motiv via full omkomposition. Nu korrigerades 14 974 pixlar på 1 080 rader respektive 2 160 pixlar på tio rader per bild. Separat parvis kontroll med `D05_PROFILE=middle` på Raster-nivå gav p95 för full omkomposition respektive optimerad väg på 274,2/8,4 ms för diagonalen, 264,3/9,3 ms för en punkt och 105,0/11,4 ms för ordinarie helrendering i kontrollscenen.
+
+**D05 är fortsatt öppet** för stora redigeringar, mobil och stabilitet över flera körningar.
