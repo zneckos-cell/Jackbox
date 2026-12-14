@@ -134,11 +134,13 @@ När det finns synliga raster både under och över filtermålet kan motorn åte
 
 Pixelprovet jämför lokala förhandsvisningar med återspelade dokument och bekräftade filter längst ned, i mitten och överst. Det omfattar hål, alfavärdena 0, 1, 127, 128, 254 och 255, ändrad opacitet, sparat filter, målbyte, avbrott, omordning och ångra/gör om.
 
-Edge 159.0.4402.55 vid 1920×1080 med fem lager. Det fyllda lagret med alfa 128 flyttades från toppen till plats tre nedifrån. Två lager med glesa pennmärken hamnade under målet och två över. En körning per version, fem uppvärmningar och 20 mätningar. Max avser serien efter uppvärmning. Alla tider gäller synkron förhandsvisning inklusive rendering i ms.
+Edge 159.0.4402.55 vid 1920×1080 med fem lager. Det fyllda lagret med alfa 128 flyttades från toppen till plats tre nedifrån. Två lager med glesa pennmärken hamnade under målet och två över. En körning före ändringen och tre efter, med fem uppvärmningar och 20 mätningar per körning. Max avser serien efter uppvärmning. Alla tider gäller synkron förhandsvisning inklusive rendering i ms.
 
 | Mittenlager | Första anrop | p50 | p95 | Max |
 | --- | ---: | ---: | ---: | ---: |
 | Före | 115,3 | 87,5 | 94,1 | 94,1 |
-| Efter | 107,8 | 68,5 | 78,2 | 78,5 |
+| Efter, utvecklingskörning | 107,8 | 68,5 | 78,2 | 78,5 |
+| Efter, samordnarens första kontroll | – | – | 135,6 | – |
+| Efter, samordnarens andra kontroll | 122,0 | 78,9 | 116,3 | 129,7 |
 
-Underlaget måste byggas vid första anropet. Varje intensitetsändring bearbetar fortfarande hela målet och lagren ovanför. Denna mätning visar en förbättring för mittenlagret men ligger långt över 16,7 ms. **D05 är fortsatt öppet.**
+Streck markerar värden som inte rapporterats. Med oförändrat prov varierade p95 efter ändringen mellan 78,2 och 135,6 ms. Båda kontrollkörningarna översteg den enda baslinjens p95 på 94,1 ms. Resultaten visar ingen stabil prestandavinst. Varje intensitetsändring bearbetar fortfarande hela målet och lagren ovanför. Samtliga p95 ligger långt över 16,7 ms. **D05 är fortsatt öppet.**
