@@ -81,3 +81,6 @@ Lokala panelpreferenser binds med `@jackbox/drawing-ui/panel-preferences`. Värd
 
 
 indLayerTransformControls kopplar ett formulär med normaliserat centrum, rotation och skala. Värden valideras före onConfirm. Avbryt anropar onCancel utan dokumentändring. setValues återställer fälten och destroy tar bort lyssnare.
+
+
+`@jackbox/drawing-ui/layer-merge-controls` binder bekräftelse för aktivt lager och direkt underliggande lager. getMergePair kräver synliga olåsta normallager med full opacitet och utan lagerriktade filter. Värden anger versionsstöd, uppdaterar kontrollen med refresh och genomför operationen i onMerge. Dialogen omprövar lagervalet före bekräftelse.
