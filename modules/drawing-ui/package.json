@@ -16,6 +16,7 @@
     "./panel-order": "./dist/panel-order.js",
     "./panel-size": "./dist/panel-size.js",
     "./history": "./dist/editor-history.js",
+    "./layer-transform-controls": "./dist/layer-transform-controls.js",
     "./layer-panel": "./dist/layer-panel.js",
     "./mode": "./dist/editor-mode.js",
     "./readonly": "./dist/readonly-canvas.js",

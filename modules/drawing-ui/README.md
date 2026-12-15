@@ -78,3 +78,6 @@ Panelordning och bredd binds med `@jackbox/drawing-ui/panel-order` och `panel-si
 Lokala panelpreferenser binds med `@jackbox/drawing-ui/panel-preferences`. Värden kombinerar synlighetsval med editorläget och sköter lagring. `setPanelVisibility` flyttar fokus vid döljning. Återställ återgår till synliga paneler.
 
 `@jackbox/drawing-ui/text-draft` binder ett lokalt textutkast till en dialog. Värden validerar text och genomför operationen först vid bekräftelse. Avbryt och destroy stänger utan commit.
+
+
+indLayerTransformControls kopplar ett formulär med normaliserat centrum, rotation och skala. Värden valideras före onConfirm. Avbryt anropar onCancel utan dokumentändring. setValues återställer fälten och destroy tar bort lyssnare.
