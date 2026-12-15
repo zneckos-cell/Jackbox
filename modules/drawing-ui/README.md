@@ -53,7 +53,7 @@ Om en lagerflytt gör den fokuserade knappen otillgänglig flyttas fokus till la
 
 ## Filterpanel
 
-Filterpanelen erbjuder Invert, gråskala och sepia. Värden styr tillgängliga förval enligt dokumentets engineVersion och äger förhandsvisning och commit.
+Filterpanelen erbjuder Invert, gråskala, sepia och kontrast. Värden styr tillgängliga förval enligt dokumentets engineVersion och äger förhandsvisning och commit.
 
 ## Pekarzoom
 

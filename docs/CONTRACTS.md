@@ -1,4 +1,6 @@
-# Samarbetskontrakt · 0.4.0 lokal sepia
+# Samarbetskontrakt · 0.5.0 lokal kontrast
+
+Kontrakt 0.5.0 läser engineVersion 0.1–0.4. Kontrast kräver 0.4, sepia 0.3 och gråskala 0.2. Se [ADR 0014](decisions/0014-local-contrast-filter.md). Operationsfält och formatversion är oförändrade.
 
 Kontrakt 0.4.0 läser dokument med engineVersion 0.1, 0.2 och 0.3. Sepia kräver 0.3, gråskala 0.2 eller senare. Operationsfält och formatversion är oförändrade. Se [ADR 0013](decisions/0013-local-sepia-filter.md). Serveraktivering kräver separat versionsförhandling.
 

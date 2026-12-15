@@ -854,6 +854,53 @@ test("D05 invert preview, original, commit and history survive journal reload", 
   assert.deepEqual(errors, []);
 });
 
+test("D05 contrast preview and history preserve exact pixels", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  const canvas = page.locator(".paper canvas");
+  await page.locator("#color").fill("#a06040");
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  await canvas.click({ position: { x: box.width / 2, y: box.height / 2 } });
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  async function pixel(expected: number[]) {
+    await page.waitForFunction((values) => {
+      const target = document.querySelector(".paper canvas") as HTMLCanvasElement;
+      const actual = target.getContext("2d")?.getImageData(Math.round(target.width / 2), Math.round(target.height / 2), 1, 1).data;
+      return values.every((value, i) => value === actual?.[i]);
+    }, expected);
+  }
+  await pixel([160, 96, 64, 255]);
+  await page.locator("#filterPreset").selectOption("contrast");
+  await page.getByRole("button", { name: "Förhandsvisa" }).click();
+  await pixel([193, 65, 1, 255]);
+  await page.getByRole("button", { name: "Original" }).click();
+  await pixel([160, 96, 64, 255]);
+  await page.getByRole("button", { name: "Förhandsvisa" }).click();
+  await page.getByRole("button", { name: "Tillämpa filter" }).click();
+  await pixel([193, 65, 1, 255]);
+  assert.match(await page.locator("#filterStatus").innerText(), /Kontrast tillämpad/);
+  await page.locator("#undo").click();
+  await pixel([160, 96, 64, 255]);
+  await page.locator("#redo").click();
+  await pixel([193, 65, 1, 255]);
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  await page.reload();
+  await page.locator('#notice[data-state="restored"]').waitFor();
+  await pixel([193, 65, 1, 255]);
+  await page.locator("#language").click();
+  assert.equal(await page.locator("#filterContrastOption").textContent(), "Contrast");
+});
+
 test("D05 sepia preview, cancel, history and reload preserve exact pixels", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());

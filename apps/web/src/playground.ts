@@ -286,7 +286,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
 
   function renderFilterControls() {
     const meta = engine.getDocumentMeta();
-    element<HTMLOptionElement>("#filterSepiaOption").disabled = meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterContrastOption").disabled = meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterSepiaOption").disabled = meta.engineVersion === "0.1.0" || meta.engineVersion === "0.2.0";
     element<HTMLOptionElement>("#filterGrayscaleOption").disabled = meta.engineVersion === "0.1.0";
     if (filterPreset.selectedOptions[0]?.disabled) filterPreset.value = "invert";
     const preset = filterControls.getPreset();
@@ -318,18 +319,18 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     else message = "ready";
 
     const t = drawingMessages[locale];
-    const statusKeys: Record<FilterMessage, "filterReady" | "filterPreviewing" | "filterCancelled" | "filterAppliedInvert" | "filterAppliedGrayscale" | "filterAppliedSepia" | "filterLocked" | "filterHidden" | "filterStale" | "filterFailed"> = {
+    const statusKeys: Record<FilterMessage, "filterReady" | "filterPreviewing" | "filterCancelled" | "filterAppliedInvert" | "filterAppliedGrayscale" | "filterAppliedSepia" | "filterAppliedContrast" | "filterLocked" | "filterHidden" | "filterStale" | "filterFailed"> = {
       ready: "filterReady",
       previewing: "filterPreviewing",
       cancelled: "filterCancelled",
-      applied: preset === "sepia" ? "filterAppliedSepia" : preset === "grayscale" ? "filterAppliedGrayscale" : "filterAppliedInvert",
+      applied: preset === "contrast" ? "filterAppliedContrast" : preset === "sepia" ? "filterAppliedSepia" : preset === "grayscale" ? "filterAppliedGrayscale" : "filterAppliedInvert",
       locked: "filterLocked",
       hidden: "filterHidden",
       stale: "filterStale",
       failed: "filterFailed",
     };
     const statusText = t[statusKeys[message]];
-    const presetText = preset === "sepia" ? t.filterSepiaName : preset === "grayscale" ? t.filterGrayscaleName : t.filterInvertName;
+    const presetText = preset === "contrast" ? t.filterContrastName : preset === "sepia" ? t.filterSepiaName : preset === "grayscale" ? t.filterGrayscaleName : t.filterInvertName;
     filterControls.render({
       available: layerIsAvailable,
       previewActive,
@@ -485,6 +486,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     element("#filterInvertOption").textContent = t.filterInvert;
     element("#filterGrayscaleOption").textContent = t.filterGrayscale;
     element("#filterSepiaOption").textContent = t.filterSepia;
+    element("#filterContrastOption").textContent = t.filterContrast;
     element("#filterIntensityLabel").textContent = t.filterIntensity;
     element("#filterHint").textContent = t.filterHint;
     element<HTMLButtonElement>("#filterPreview").textContent = t.filterPreview;

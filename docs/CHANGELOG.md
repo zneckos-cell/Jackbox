@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Kontrast, journal och lobby
+
+Kontrast finns som lokalt versionsmärkt filter. Journalen bevarar poster med skadad hash och upptäcker samtidiga ändringar. Frånkopplade aktörer kan inte styra mocklobbyn eller bekräfta start.
+
 ## 2026-12-15 | Fas 2 · Lokal sepia
 
 Sepia kan förhandsvisas och tillämpas på olåsta lager i dokument med engine 0.3. Äldre dokument behåller tidigare filterstöd. Synk är fortsatt öppen.

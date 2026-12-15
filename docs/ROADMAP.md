@@ -2,6 +2,8 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* Lokal kontrast är integrerad med engineVersion 0.4 och versionsspärr. Journalskrivning verifierar befintlig hash och jämför hela posten i transaktionen. Lokal lobby blockerar start när en aktiv spelare är frånkopplad och nekar kommandon från frånkopplade aktörer. Edge-proven använder lokal IndexedDB respektive minnesmockad lobby.
+
 * Lokal sepia är tillagd som förslag i engine 0.3 med versionsspärr för äldre dokument. Modulprov och riktade Edge-prov täcker pixelvärden, historik och återställning. Serversynk och prestanda på målutrustning återstår.
 
 * En lokal penselmarkör visar storleken i dokumentets skala och följer zoom och verktygsval. Modulprov och riktat Edge-prov täcker markörens beteende utan dokumentändring.
