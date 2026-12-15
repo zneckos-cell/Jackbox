@@ -2,6 +2,7 @@ import { createPenDocument, bindPenCanvas } from "@jackbox/drawing-engine";
 import { loadPenJournal, savePenJournal } from "@jackbox/drawing-engine/journal";
 import { bindEditorShortcuts } from "@jackbox/drawing-ui/shortcuts";
 import { bindEditorSurface } from "@jackbox/drawing-ui/surface";
+import { bindEditorDocument, type EditorDocumentHistory } from "@jackbox/drawing-ui/document";
 import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
 import { bindEditorControls } from "@jackbox/drawing-ui/controls";
 import { bindEditorToolActions } from "@jackbox/drawing-ui/tool-actions";
@@ -131,38 +132,15 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     running = true;
     window.setTimeout(save, 0);
   }
-  let applied = 0,
-    reverted = 0;
-  function track(op: DrawingOperation) {
-    if (
-      op.kind === "clear" ||
-      op.kind === "text" ||
-      op.kind === "shape" ||
-      op.kind === "fill" ||
-      op.kind === "filterApply" ||
-      op.kind === "layerCreate" ||
-      op.kind === "layerVisibility" ||
-      op.kind === "layerLock" ||
-      op.kind === "layerOpacity" ||
-      op.kind === "layerReorder" ||
-      op.kind === "layerRename" ||
-      (op.kind === "stroke" && op.payload.last)
-    ) {
-      applied++;
-      reverted = 0;
-    }
-    if (op.kind === "undo") {
-      applied--;
-      reverted++;
-    }
-    if (op.kind === "redo") {
-      applied++;
-      reverted--;
-    }
-  }
-  for (const op of operations) track(op);
   if (!engine.getDocumentMeta().orderedLayers[0]) throw Error("missingLayer");
-  clear.disabled = applied === 0;
+  const documentBinding = bindEditorDocument({
+    port: engine,
+    journal: operations,
+    onOperation: handleOperation,
+    onHistoryChange: handleHistoryChange,
+  });
+  const initialHistory = documentBinding.getHistory();
+  clear.disabled = !initialHistory.canUndo;
   const surface = bindEditorSurface({
     createView: () => bindPenCanvas(canvas, engine),
     history: {
@@ -170,8 +148,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       redoButton: redo,
       undo: () => { if (engine.undo().ok) view.refresh(); },
       redo: () => { if (engine.redo().ok) view.refresh(); },
-      canUndo: applied > 0,
-      canRedo: reverted > 0,
+      canUndo: initialHistory.canUndo,
+      canRedo: initialHistory.canRedo,
     },
     mode: {
       button: modeSwitch,
@@ -608,18 +586,19 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
     canvas.addEventListener(event, updateTool);
 
-  engine.onCommittedOperation((op) => {
+  function handleOperation(op: DrawingOperation) {
     readonlyView?.refresh();
     operations.push(op);
     notice.dataset.revision = String(engine.getDocumentMeta().revision);
     if (op.kind === "filterApply") resetFilterPreview("applied", false, false);
     else if (filterPreviewTarget !== undefined) resetFilterPreview("stale", false, false);
     else if (op.kind === "undo" || op.kind === "redo") filterMessage = "ready";
-    if (op.kind === "stroke" && !op.payload.last) return;
-    track(op);
+  }
+
+  function handleHistoryChange(history: EditorDocumentHistory, op: DrawingOperation) {
     queueSave();
-    surface.setAvailability({ canUndo: applied > 0, canRedo: reverted > 0 });
-    clear.disabled = applied === 0;
+    surface.setAvailability(history);
+    clear.disabled = !history.canUndo;
     if (
       op.kind === "layerCreate" ||
       op.kind === "layerVisibility" ||
@@ -634,7 +613,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       renderLayerControls();
     }
     renderFilterControls();
-  });
+  }
   clear.onclick = () => clearDialog.showModal();
   element<HTMLButtonElement>("#openReadonly").onclick = () => {
     element("#readonlyContent").append(readonlyCanvas);
@@ -685,6 +664,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   window.addEventListener("pagehide", (e) => {
     if (!e.persisted) {
       shortcuts.destroy();
+      documentBinding.destroy();
       surface.destroy();
       editorControls.destroy();
       readonlyView?.destroy();

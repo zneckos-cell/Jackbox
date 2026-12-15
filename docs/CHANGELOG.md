@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Dokumenthändelser
+
+* Webbeditorn använder `@jackbox/drawing-ui/document` för historikstatus och avregistrering av motorhändelser. Lokal journallagring ligger kvar hos värden.
+
 ## 2026-12-15 | Fas 2 · Gemensam rityta
 
 * Webbeditorn använder `@jackbox/drawing-ui/surface` för canvasvy, historik, läge och viewport. Värden behåller dokumentet och tillhandahåller canvasadaptern.

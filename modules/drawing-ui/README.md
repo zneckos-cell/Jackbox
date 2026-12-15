@@ -1,5 +1,7 @@
 # drawing-ui
 
+`@jackbox/drawing-ui/document` binder dokumenthändelser till historikstatus. `bindEditorDocument` tar en händelseport och valfri journal, vidarebefordrar även delstreck och räknar färdiga ångringsenheter. `destroy()` avregistrerar lyssnaren. Värden ansvarar för lagring och motorn.
+
 `@jackbox/drawing-ui/surface` samlar canvasadapterns livscykel med historikknappar, valfritt läge och viewportreglage. `bindEditorSurface` tar emot en vyfabrik från värden, delar samma vy och städar vid `destroy()`. Dokumentet ägs fortsatt av värden.
 
 `@jackbox/drawing-ui/controls` samlar verktygsval, färg och inställningar i `bindEditorControls`. `getState()` ger aktuella värden, `selectTool()` och `setColor()` ändrar dem och `returnFromPicker()` återgår till föregående verktyg. Anroparen får ändringar via `onChange` och ansvarar för motorn. `destroy()` städar samtliga bindningar.

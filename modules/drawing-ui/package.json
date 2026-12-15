@@ -7,6 +7,7 @@
   "exports": {
     "./color": "./dist/editor-color.js",
     "./controls": "./dist/editor-controls.js",
+    "./document": "./dist/editor-document.js",
     "./filter-panel": "./dist/filter-panel.js",
     "./history": "./dist/editor-history.js",
     "./layer-panel": "./dist/layer-panel.js",
