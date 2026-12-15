@@ -15,6 +15,7 @@
     "./filter-panel": "./dist/filter-panel.js",
     "./filter-removal": "./dist/filter-removal.js",
     "./panel-preferences": "./dist/panel-preferences.js",
+    "./panel-layout": "./dist/panel-layout.js",
     "./panel-order": "./dist/panel-order.js",
     "./panel-size": "./dist/panel-size.js",
     "./history": "./dist/editor-history.js",

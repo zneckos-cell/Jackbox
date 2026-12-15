@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+D03 provar 100 blandade lager-, text-, fyllnings-, filter- och rensningsoperationer genom ångra, gör om, återläsning och förgrening. Panelhjälparen provas med fokusfallback och enkelt läge.
+
 D03 provar journalbudgetens byte- och operationsgränser samt ogiltiga mätvärden. Journalstorlek mäter inte RAM. D04 provar panelordning och synlighet genom lägesbyte och återställning.
 
 D08 provar streck- och formutkast i IndexedDB med ägarbyte, konflikt, avbrott och fler än 512 punkter. Edge provar tidsstyrd checkpoint, stängd flik, återställning, ångra och rensning vid Escape.

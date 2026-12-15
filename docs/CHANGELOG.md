@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Återanvändbar panellayout
+
+Panelernas placering och synlighet använder en gemensam hjälpare. Ett blandat historikprov täcker 100 operationer.
+
 ## 2026-12-15 | Fas 2 · Paneler och journalvarning
 
 Verktyg, färger och historik kan ordnas och döljas i avancerat läge. Ritprovet varnar när den lokala journalen närmar sig sin lagringsgräns.

@@ -2,6 +2,8 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* D03 provar 100 blandade operationer med historik, journalåterläsning och förgrening. Panelernas placering och synlighet använder en gemensam hjälpare i drawing-ui.
+
 * D03 visar en varning vid 75 procent av journalgränsen. Faktisk RAM-budget och målutrustning återstår att mäta. Avancerat läge kan ordna och dölja verktygs-, färg- och historikpaneler.
 
 * D08 har lokal checkpoint för pågående frihandsstreck och former med ägarskydd och återställning. Fysisk mobil och serversynk är fortsatt öppna. Se [ADR 0027](decisions/0027-local-stroke-checkpoints.md).

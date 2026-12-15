@@ -20,6 +20,7 @@ import { bindFilterRemoval } from "@jackbox/drawing-ui/filter-removal";
 import { bindPanelPreferences, setPanelVisibility, type PanelVisibility } from "@jackbox/drawing-ui/panel-preferences";
 import { bindPanelOrder } from "@jackbox/drawing-ui/panel-order";
 import { bindPanelSize, type PanelSize } from "@jackbox/drawing-ui/panel-size";
+import { applyPanelLayout } from "@jackbox/drawing-ui/panel-layout";
 import { bindEditableLayer } from "@jackbox/drawing-ui/editable-layer";
 import { bindExternalInputGuard } from "@jackbox/drawing-ui/external-input-guard";
 import {
@@ -627,11 +628,6 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
   const extraPanels = ["tools", "colors", "history"] as const;
   const groupFor = (id: typeof extraPanels[number]) => element(`#${id}Group`);
   const toggleFor = (id: typeof extraPanels[number]) => element<HTMLInputElement>(`#show${id[0]?.toUpperCase()}${id.slice(1)}`);
-  function applyToolPanels() {
-    const simple = surface.mode?.getMode() !== "advanced";
-    const visibility = panelPreferences.getVisibility();
-    for (const id of extraPanels) setPanelVisibility(groupFor(id), simple || visibility[id] !== false, toggleFor(id));
-  }
   function applyPanelVisibility(visibility: PanelVisibility) {
     if (!visibility.filters && filterPreviewTarget !== undefined) resetFilterPreview("cancelled");
     setPanelVisibility(layerPanel, visibility.layers !== false, showLayers);
@@ -656,17 +652,15 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
   const advancedPanels = element("#advancedPanels");
   const toolBar = element(".tools");
   function applyPanelOrder(order: string[]) {
-    const simple = surface.mode?.getMode() !== "advanced";
-    if (simple) {
-      for (const id of order) {
-        const group = extraPanels.find((entry) => entry === id);
-        if (group) toolBar.insertBefore(groupFor(group), element("#exportPng"));
-      }
-    }
-    for (const id of order) {
-      if (id === "layers" || id === "filters") advancedPanels.append(id === "layers" ? layerPanel : filterPanel);
-      else if (!simple && extraPanels.some((entry) => entry === id)) advancedPanels.append(groupFor(id as typeof extraPanels[number]));
-    }
+    applyPanelLayout({
+      panels: [
+        { id: "layers", element: layerPanel, toggle: showLayers },
+        { id: "filters", element: filterPanel, toggle: showFilters },
+        ...extraPanels.map((id) => ({ id, element: groupFor(id), toggle: toggleFor(id), inSimpleToolbar: true })),
+      ],
+      order, visibility: panelPreferences.getVisibility(), mode: surface.mode?.getMode() ?? "simple",
+      advanced: advancedPanels, toolbar: toolBar, toolbarBefore: element("#exportPng"),
+    });
   }
   const resetPanels = element<HTMLButtonElement>("#resetPanels");
   const panelOrder = bindPanelOrder({
@@ -699,7 +693,6 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
   applyPanelSize(panelSize.getSize());
   modeSwitch.addEventListener("click", () => {
     applyPanelOrder(panelOrder.getOrder());
-    applyToolPanels();
     refreshEditableLayer();
     if (surface.mode?.getMode() === "simple" && filterPreviewTarget !== undefined) {
       resetFilterPreview("cancelled");
