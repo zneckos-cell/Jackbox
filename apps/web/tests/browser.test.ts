@@ -2289,6 +2289,27 @@ test("D04 layer blend modes preserve pixels, history and journal recovery", asyn
   await pixel([255, 0, 255, 255]);
   await commit(() => blend.selectOption("overlay"));
   await pixel([255, 0, 0, 255]);
+  const download = page.waitForEvent("download");
+  await page.locator("#exportPng").click();
+  const stream = await (await download).createReadStream();
+  assert.ok(stream);
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  const png = Buffer.concat(chunks).toString("base64");
+  const exported = await page.evaluate(async (encoded) => {
+    const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const surface = document.createElement("canvas");
+    surface.width = bitmap.width;
+    surface.height = bitmap.height;
+    const context = surface.getContext("2d");
+    if (!context) throw Error("missingContext");
+    context.drawImage(bitmap, 0, 0);
+    const pixel = Array.from(context.getImageData(Math.round(bitmap.width / 2), Math.round(bitmap.height / 2), 1, 1).data);
+    bitmap.close();
+    return pixel;
+  }, png);
+  assert.deepEqual(exported, [255, 0, 0, 255]);
 });
 
 test("D04 panel preferences preserve drawing history and survive reload", async (t) => {
