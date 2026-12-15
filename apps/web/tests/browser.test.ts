@@ -2374,6 +2374,8 @@ test("D04 panel order and size persist without changing the drawing", async (t) 
   assert.deepEqual(await order(), ["filterPanel", "layerPanel"]);
   await page.locator("#panelSize").selectOption("compact");
   assert.equal(await page.locator("#advancedPanels").getAttribute("data-panel-size"), "compact");
+  const compactWidth = (await page.locator("#layerPanel").boundingBox())?.width;
+  assert.ok(compactWidth);
   assert.equal(await page.locator("#notice").getAttribute("data-revision"), revision);
   assert.deepEqual(await pixel(), before);
   await page.reload();
@@ -2384,6 +2386,8 @@ test("D04 panel order and size persist without changing the drawing", async (t) 
   assert.equal(await page.locator("#advancedPanels").getAttribute("data-panel-size"), "compact");
   await page.locator("#panelSize").selectOption("wide");
   assert.equal(await page.locator("#advancedPanels").getAttribute("data-panel-size"), "wide");
+  const wideWidth = (await page.locator("#layerPanel").boundingBox())?.width;
+  assert.ok(wideWidth && wideWidth > compactWidth);
   await page.locator("#resetPanels").click();
   assert.deepEqual(await order(), ["layerPanel", "filterPanel"]);
   assert.equal(await page.locator("#panelSize").inputValue(), "normal");

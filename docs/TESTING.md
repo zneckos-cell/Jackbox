@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+Panelordning och bredd provas efter omladdning och återställning. Pixlar, revision och historik ska vara oförändrade.
+
 D04 provar lagerblandning med alfa, opacitet, historik och journalåterläsning. Panelproven kontrollerar synlighet, återställning och att bild och revision består vid omladdning.
 
 D05 provar borttagning av ett av flera filter med pixelkontroll, fokus, ångra, gör om och återläsning i Edge. Motorns modulprov täcker versionsspärr, lås och ogiltiga index.

@@ -1,5 +1,7 @@
 # Beslutslogg
 
+2026-12-15 · [ADR 0018](decisions/0018-local-panel-layout.md) föreslår lokal panelordning och fördefinierade bredder.
+
 2026-12-15 · [ADR 0017](decisions/0017-local-panel-preferences.md) föreslår lokal lagring av panelernas synlighet.
 
 2026-12-15 · [ADR 0016](decisions/0016-local-layer-blending.md) föreslår lokal lagerblandning i engine 0.6. Serversynk är öppen.

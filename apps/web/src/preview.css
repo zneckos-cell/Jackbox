@@ -384,6 +384,23 @@ canvas {
   padding-inline: 0.5rem;
   font-weight: 750;
 }
+.panel-order-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+#advancedPanels > #layerPanel,
+#advancedPanels > #filterPanel {
+  margin-inline: auto;
+  max-width: 60rem;
+}
+#advancedPanels[data-panel-size="compact"] > :is(#layerPanel, #filterPanel) {
+  max-width: 34rem;
+}
+#advancedPanels[data-panel-size="wide"] > :is(#layerPanel, #filterPanel) {
+  max-width: none;
+}
 .filter-panel > p {
   margin: 0.35rem 0;
 }

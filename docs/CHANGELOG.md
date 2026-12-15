@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Panelordning och bredd
+
+Lager och filter kan flyttas i ordning och få tre lokala bredder. Återställning omfattar även synlighet.
+
 ## 2026-12-15 | Fas 2 · Lagerblandning och paneler
 
 Lokala lager har fyra blandningslägen. Lager- och filterpanelerna kan döljas och återställas med separata webbläsarpreferenser.

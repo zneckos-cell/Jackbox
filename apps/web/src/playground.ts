@@ -14,6 +14,8 @@ import { renderLayerPanel, type LayerPanelAction } from "@jackbox/drawing-ui/lay
 import { bindFilterPanel } from "@jackbox/drawing-ui/filter-panel";
 import { bindFilterRemoval } from "@jackbox/drawing-ui/filter-removal";
 import { bindPanelPreferences, setPanelVisibility, type PanelVisibility } from "@jackbox/drawing-ui/panel-preferences";
+import { bindPanelOrder } from "@jackbox/drawing-ui/panel-order";
+import { bindPanelSize, type PanelSize } from "@jackbox/drawing-ui/panel-size";
 import {
   DrawingId,
   LayerId,
@@ -452,14 +454,24 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       renderFilterControls();
     },
   });
-  const panelStorageKey = "jackbox:editor-panels:v1";
-  let savedPanels: unknown;
-  try {
-    const stored = localStorage.getItem(panelStorageKey);
-    if (stored) savedPanels = JSON.parse(stored);
-  } catch {
-    // Panel preferences are optional when browser storage is unavailable.
+  function readPanelSetting(key: string): unknown {
+    try {
+      const stored = localStorage.getItem(key);
+      return stored ? JSON.parse(stored) : undefined;
+    } catch {
+      return undefined;
+    }
   }
+  function savePanelSetting(key: string, value: unknown) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // Keep the current preferences for this session.
+    }
+  }
+  const panelStorageKey = "jackbox:editor-panels:v1";
+  const panelOrderKey = "jackbox:editor-panel-order:v1";
+  const panelSizeKey = "jackbox:editor-panel-size:v1";
   const showLayers = element<HTMLInputElement>("#showLayers");
   const showFilters = element<HTMLInputElement>("#showFilters");
   function applyPanelVisibility(visibility: PanelVisibility) {
@@ -471,17 +483,42 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   const panelPreferences = bindPanelPreferences({
     panels: [{ id: "layers", toggle: showLayers }, { id: "filters", toggle: showFilters }],
     reset: element<HTMLButtonElement>("#resetPanels"),
-    initial: savedPanels,
+    initial: readPanelSetting(panelStorageKey),
     onChange(visibility) {
       applyPanelVisibility(visibility);
-      try {
-        localStorage.setItem(panelStorageKey, JSON.stringify(visibility));
-      } catch {
-        // Keep the current preferences for this session.
-      }
+      savePanelSetting(panelStorageKey, visibility);
     },
   });
   applyPanelVisibility(panelPreferences.getVisibility());
+  const advancedPanels = element("#advancedPanels");
+  function applyPanelOrder(order: string[]) {
+    for (const id of order) advancedPanels.append(id === "layers" ? layerPanel : filterPanel);
+  }
+  const resetPanels = element<HTMLButtonElement>("#resetPanels");
+  const panelOrder = bindPanelOrder({
+    panels: [
+      { id: "layers", up: element("#moveLayersUp"), down: element("#moveLayersDown") },
+      { id: "filters", up: element("#moveFiltersUp"), down: element("#moveFiltersDown") },
+    ],
+    reset: resetPanels,
+    initial: readPanelSetting(panelOrderKey),
+    onChange(order) {
+      applyPanelOrder(order);
+      savePanelSetting(panelOrderKey, order);
+    },
+  });
+  applyPanelOrder(panelOrder.getOrder());
+  function applyPanelSize(size: PanelSize) {
+    advancedPanels.dataset.panelSize = size;
+  }
+  const panelSize = bindPanelSize({
+    select: element("#panelSize"), reset: resetPanels, initial: readPanelSetting(panelSizeKey),
+    onChange(size) {
+      applyPanelSize(size);
+      savePanelSetting(panelSizeKey, size);
+    },
+  });
+  applyPanelSize(panelSize.getSize());
   modeSwitch.addEventListener("click", () => {
     if (surface.mode?.getMode() === "simple" && filterPreviewTarget !== undefined) {
       resetFilterPreview("cancelled");
@@ -554,6 +591,16 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     element("#showLayersLabel").textContent = t.showLayers;
     element("#showFiltersLabel").textContent = t.showFilters;
     element("#resetPanels").textContent = t.resetPanels;
+    element("#panelSizeLabel").textContent = t.panelSize;
+    element("#panelCompact").textContent = t.panelCompact;
+    element("#panelNormal").textContent = t.panelNormal;
+    element("#panelWide").textContent = t.panelWide;
+    element("#moveLayersLabel").textContent = t.layers;
+    element("#moveFiltersLabel").textContent = t.filterPanel;
+    for (const [prefix, name] of [["Layers", t.layers], ["Filters", t.filterPanel]] as const) {
+      element(`#move${prefix}Up`).setAttribute("aria-label", t.movePanelUp.replace("{name}", name));
+      element(`#move${prefix}Down`).setAttribute("aria-label", t.movePanelDown.replace("{name}", name));
+    }
     element<HTMLButtonElement>("#addLayer").textContent = t.addLayer;
     element("#layerLimitHint").textContent = t.layerLimit;
     element("#filterLegend").textContent = t.filterPanel;
@@ -883,6 +930,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       filterControls.destroy();
       filterRemoval.destroy();
       panelPreferences.destroy();
+      panelOrder.destroy();
+      panelSize.destroy();
     }
   });
 }

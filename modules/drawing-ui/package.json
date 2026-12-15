@@ -13,6 +13,8 @@
     "./filter-panel": "./dist/filter-panel.js",
     "./filter-removal": "./dist/filter-removal.js",
     "./panel-preferences": "./dist/panel-preferences.js",
+    "./panel-order": "./dist/panel-order.js",
+    "./panel-size": "./dist/panel-size.js",
     "./history": "./dist/editor-history.js",
     "./layer-panel": "./dist/layer-panel.js",
     "./mode": "./dist/editor-mode.js",

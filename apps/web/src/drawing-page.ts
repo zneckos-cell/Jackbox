@@ -13,6 +13,8 @@ const drawingUiTouchViewport = import.meta.resolve("@jackbox/drawing-ui/touch-vi
 const drawingUiBrushCursor = import.meta.resolve("@jackbox/drawing-ui/brush-cursor");
 const drawingUiFilterRemoval = import.meta.resolve("@jackbox/drawing-ui/filter-removal");
 const drawingUiPanelPreferences = import.meta.resolve("@jackbox/drawing-ui/panel-preferences");
+const drawingUiPanelOrder = import.meta.resolve("@jackbox/drawing-ui/panel-order");
+const drawingUiPanelSize = import.meta.resolve("@jackbox/drawing-ui/panel-size");
 const drawingUiReadonly = import.meta.resolve("@jackbox/drawing-ui/readonly");
 const drawingUiColor = import.meta.resolve("@jackbox/drawing-ui/color");
 const drawingUiToolSettings = import.meta.resolve("@jackbox/drawing-ui/tool-settings");
@@ -42,6 +44,8 @@ const modules = new Map([
   ["/drawing-ui/brush-cursor.js", new URL(drawingUiBrushCursor)],
   ["/drawing-ui/filter-removal.js", new URL(drawingUiFilterRemoval)],
   ["/drawing-ui/panel-preferences.js", new URL(drawingUiPanelPreferences)],
+  ["/drawing-ui/panel-order.js", new URL(drawingUiPanelOrder)],
+  ["/drawing-ui/panel-size.js", new URL(drawingUiPanelSize)],
   ["/drawing-ui/canvas-pan.js", new URL("./canvas-pan.js", drawingUiViewport)],
   ["/drawing-ui/readonly.js", new URL(drawingUiReadonly)],
   ["/drawing-ui/color.js", new URL(drawingUiColor)],
@@ -86,7 +90,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
   return `<!doctype html><html lang="${locale}"><head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>${studio ? studioMessages[locale].title : t.title}</title><style nonce="${nonce}">${styles}</style>
- <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-studio":"/studio/index.js","@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/drawing-ui/history":"/drawing-ui/history.js","@jackbox/drawing-ui/tools":"/drawing-ui/tools.js","@jackbox/drawing-ui/brush-cursor":"/drawing-ui/brush-cursor.js","@jackbox/drawing-ui/panel-preferences":"/drawing-ui/panel-preferences.js","@jackbox/drawing-ui/filter-removal":"/drawing-ui/filter-removal.js","@jackbox/drawing-ui/viewport":"/drawing-ui/viewport.js","@jackbox/drawing-ui/touch-viewport":"/drawing-ui/touch-viewport.js","@jackbox/drawing-ui/canvas-pan":"/drawing-ui/canvas-pan.js","@jackbox/drawing-ui/readonly":"/drawing-ui/readonly.js","@jackbox/drawing-ui/color":"/drawing-ui/color.js","@jackbox/drawing-ui/tool-settings":"/drawing-ui/tool-settings.js","@jackbox/drawing-ui/tool-actions":"/drawing-ui/tool-actions.js","@jackbox/drawing-ui/layer-panel":"/drawing-ui/layer-panel.js","@jackbox/drawing-ui/filter-panel":"/drawing-ui/filter-panel.js","@jackbox/drawing-ui/controls":"/drawing-ui/controls.js","@jackbox/drawing-ui/surface":"/drawing-ui/surface.js","@jackbox/drawing-ui/document":"/drawing-ui/document.js","@jackbox/drawing-ui/session":"/drawing-ui/session.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
+ <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-studio":"/studio/index.js","@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/drawing-ui/history":"/drawing-ui/history.js","@jackbox/drawing-ui/tools":"/drawing-ui/tools.js","@jackbox/drawing-ui/brush-cursor":"/drawing-ui/brush-cursor.js","@jackbox/drawing-ui/panel-order":"/drawing-ui/panel-order.js","@jackbox/drawing-ui/panel-size":"/drawing-ui/panel-size.js","@jackbox/drawing-ui/panel-preferences":"/drawing-ui/panel-preferences.js","@jackbox/drawing-ui/filter-removal":"/drawing-ui/filter-removal.js","@jackbox/drawing-ui/viewport":"/drawing-ui/viewport.js","@jackbox/drawing-ui/touch-viewport":"/drawing-ui/touch-viewport.js","@jackbox/drawing-ui/canvas-pan":"/drawing-ui/canvas-pan.js","@jackbox/drawing-ui/readonly":"/drawing-ui/readonly.js","@jackbox/drawing-ui/color":"/drawing-ui/color.js","@jackbox/drawing-ui/tool-settings":"/drawing-ui/tool-settings.js","@jackbox/drawing-ui/tool-actions":"/drawing-ui/tool-actions.js","@jackbox/drawing-ui/layer-panel":"/drawing-ui/layer-panel.js","@jackbox/drawing-ui/filter-panel":"/drawing-ui/filter-panel.js","@jackbox/drawing-ui/controls":"/drawing-ui/controls.js","@jackbox/drawing-ui/surface":"/drawing-ui/surface.js","@jackbox/drawing-ui/document":"/drawing-ui/document.js","@jackbox/drawing-ui/session":"/drawing-ui/session.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
  <script type="module" src="/playground.js"></script>
  </head><body data-studio="${studio}">
  <main class="studio">
@@ -129,6 +133,18 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <legend id="panelPreferencesLabel">${t.panelPreferences}</legend>
  <label><input id="showLayers" type="checkbox" checked> <span id="showLayersLabel">${t.showLayers}</span></label>
  <label><input id="showFilters" type="checkbox" checked> <span id="showFiltersLabel">${t.showFilters}</span></label>
+ <div class="panel-order-controls">
+ <span id="moveLayersLabel">${t.layers}</span>
+ <button id="moveLayersUp" type="button" aria-label="${t.movePanelUp.replace("{name}", t.layers)}">↑</button>
+ <button id="moveLayersDown" type="button" aria-label="${t.movePanelDown.replace("{name}", t.layers)}">↓</button>
+ <span id="moveFiltersLabel">${t.filterPanel}</span>
+ <button id="moveFiltersUp" type="button" aria-label="${t.movePanelUp.replace("{name}", t.filterPanel)}">↑</button>
+ <button id="moveFiltersDown" type="button" aria-label="${t.movePanelDown.replace("{name}", t.filterPanel)}">↓</button>
+ </div>
+ <label><span id="panelSizeLabel">${t.panelSize}</span>
+ <select id="panelSize"><option id="panelCompact" value="compact">${t.panelCompact}</option>
+ <option id="panelNormal" value="normal">${t.panelNormal}</option>
+ <option id="panelWide" value="wide">${t.panelWide}</option></select></label>
  <button id="resetPanels" type="button">${t.resetPanels}</button>
  </fieldset>
  <fieldset id="layerPanel" class="layer-panel">
