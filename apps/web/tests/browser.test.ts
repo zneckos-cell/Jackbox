@@ -2838,7 +2838,17 @@ test("D04 layer transform rotates and preserves history on cancel undo and redo"
   assert.deepEqual(await pixel(0.65, 0.5), [255, 255, 255, 255]);
   assert.deepEqual(await pixel(0.5, 0.7), original);
   await page.locator("#undo").click();
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector("canvas");
+    const ctx = canvas?.getContext("2d");
+    return canvas && ctx && ctx.getImageData(Math.round(0.65 * (canvas.width - 1)), Math.round(0.5 * (canvas.height - 1)), 1, 1).data[1] === 0;
+  });
   assert.deepEqual(await pixel(0.65, 0.5), original);
   await page.locator("#redo").click();
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector("canvas");
+    const ctx = canvas?.getContext("2d");
+    return canvas && ctx && ctx.getImageData(Math.round(0.5 * (canvas.width - 1)), Math.round(0.7 * (canvas.height - 1)), 1, 1).data[1] === 0;
+  });
   assert.deepEqual(await pixel(0.5, 0.7), original);
 });

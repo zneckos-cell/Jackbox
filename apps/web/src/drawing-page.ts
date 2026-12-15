@@ -19,6 +19,8 @@ const drawingUiReadonly = import.meta.resolve("@jackbox/drawing-ui/readonly");
 const drawingUiColor = import.meta.resolve("@jackbox/drawing-ui/color");
 const drawingUiToolSettings = import.meta.resolve("@jackbox/drawing-ui/tool-settings");
 const drawingUiToolActions = import.meta.resolve("@jackbox/drawing-ui/tool-actions");
+const drawingUiTextDraft = import.meta.resolve("@jackbox/drawing-ui/text-draft");
+const drawingUiLayerTransform = import.meta.resolve("@jackbox/drawing-ui/layer-transform-controls");
 const drawingUiLayerPanel = import.meta.resolve("@jackbox/drawing-ui/layer-panel");
 const drawingUiFilterPanel = import.meta.resolve("@jackbox/drawing-ui/filter-panel");
 const drawingUiControls = import.meta.resolve("@jackbox/drawing-ui/controls");
@@ -51,6 +53,8 @@ const modules = new Map([
   ["/drawing-ui/color.js", new URL(drawingUiColor)],
   ["/drawing-ui/tool-settings.js", new URL(drawingUiToolSettings)],
   ["/drawing-ui/tool-actions.js", new URL(drawingUiToolActions)],
+  ["/drawing-ui/text-draft.js", new URL(drawingUiTextDraft)],
+  ["/drawing-ui/layer-transform-controls.js", new URL(drawingUiLayerTransform)],
   ["/drawing-ui/layer-panel.js", new URL(drawingUiLayerPanel)],
   ["/drawing-ui/filter-panel.js", new URL(drawingUiFilterPanel)],
   ["/drawing-ui/controls.js", new URL(drawingUiControls)],
@@ -72,6 +76,7 @@ const modules = new Map([
   ["/engine/tools/text/render.js", new URL("tools/text/render.js", engine)],
   ["/engine/tools/text/font.js", new URL("tools/text/font.js", engine)],
   ["/engine/raster.js", new URL("raster.js", engine)],
+  ["/engine/layer-transform.js", new URL("layer-transform.js", engine)],
   ["/engine/filters/invert.js", new URL("filters/invert.js", engine)],
   ["/engine/filters/pixelate.js", new URL("filters/pixelate.js", engine)],
   ["/engine/filters/blur.js", new URL("filters/blur.js", engine)],
@@ -93,7 +98,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
   return `<!doctype html><html lang="${locale}"><head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>${studio ? studioMessages[locale].title : t.title}</title><style nonce="${nonce}">${styles}</style>
- <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-studio":"/studio/index.js","@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/drawing-ui/history":"/drawing-ui/history.js","@jackbox/drawing-ui/tools":"/drawing-ui/tools.js","@jackbox/drawing-ui/brush-cursor":"/drawing-ui/brush-cursor.js","@jackbox/drawing-ui/panel-order":"/drawing-ui/panel-order.js","@jackbox/drawing-ui/panel-size":"/drawing-ui/panel-size.js","@jackbox/drawing-ui/panel-preferences":"/drawing-ui/panel-preferences.js","@jackbox/drawing-ui/filter-removal":"/drawing-ui/filter-removal.js","@jackbox/drawing-ui/viewport":"/drawing-ui/viewport.js","@jackbox/drawing-ui/touch-viewport":"/drawing-ui/touch-viewport.js","@jackbox/drawing-ui/canvas-pan":"/drawing-ui/canvas-pan.js","@jackbox/drawing-ui/readonly":"/drawing-ui/readonly.js","@jackbox/drawing-ui/color":"/drawing-ui/color.js","@jackbox/drawing-ui/tool-settings":"/drawing-ui/tool-settings.js","@jackbox/drawing-ui/tool-actions":"/drawing-ui/tool-actions.js","@jackbox/drawing-ui/layer-panel":"/drawing-ui/layer-panel.js","@jackbox/drawing-ui/filter-panel":"/drawing-ui/filter-panel.js","@jackbox/drawing-ui/controls":"/drawing-ui/controls.js","@jackbox/drawing-ui/surface":"/drawing-ui/surface.js","@jackbox/drawing-ui/document":"/drawing-ui/document.js","@jackbox/drawing-ui/session":"/drawing-ui/session.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
+ <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-studio":"/studio/index.js","@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/drawing-ui/history":"/drawing-ui/history.js","@jackbox/drawing-ui/tools":"/drawing-ui/tools.js","@jackbox/drawing-ui/brush-cursor":"/drawing-ui/brush-cursor.js","@jackbox/drawing-ui/panel-order":"/drawing-ui/panel-order.js","@jackbox/drawing-ui/panel-size":"/drawing-ui/panel-size.js","@jackbox/drawing-ui/panel-preferences":"/drawing-ui/panel-preferences.js","@jackbox/drawing-ui/filter-removal":"/drawing-ui/filter-removal.js","@jackbox/drawing-ui/viewport":"/drawing-ui/viewport.js","@jackbox/drawing-ui/touch-viewport":"/drawing-ui/touch-viewport.js","@jackbox/drawing-ui/canvas-pan":"/drawing-ui/canvas-pan.js","@jackbox/drawing-ui/readonly":"/drawing-ui/readonly.js","@jackbox/drawing-ui/color":"/drawing-ui/color.js","@jackbox/drawing-ui/tool-settings":"/drawing-ui/tool-settings.js","@jackbox/drawing-ui/tool-actions":"/drawing-ui/tool-actions.js","@jackbox/drawing-ui/text-draft":"/drawing-ui/text-draft.js","@jackbox/drawing-ui/layer-transform-controls":"/drawing-ui/layer-transform-controls.js","@jackbox/drawing-ui/layer-panel":"/drawing-ui/layer-panel.js","@jackbox/drawing-ui/filter-panel":"/drawing-ui/filter-panel.js","@jackbox/drawing-ui/controls":"/drawing-ui/controls.js","@jackbox/drawing-ui/surface":"/drawing-ui/surface.js","@jackbox/drawing-ui/document":"/drawing-ui/document.js","@jackbox/drawing-ui/session":"/drawing-ui/session.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
  <script type="module" src="/playground.js"></script>
  </head><body data-studio="${studio}">
  <main class="studio">
@@ -153,6 +158,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <fieldset id="layerPanel" class="layer-panel">
  <legend id="layersLegend">${t.layers}</legend>
  <button id="addLayer" type="button" aria-describedby="layerLimitHint">${t.addLayer}</button>
+ <button id="layerTransformOpen" type="button">${t.layerTransform}</button>
  <p id="layerLimitHint" hidden>${t.layerLimit}</p>
  <p id="layerStatus" role="status" aria-live="polite"></p>
  <ul id="layerList" aria-labelledby="layersLegend"></ul>
@@ -177,6 +183,15 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <p id="filterRemovalStatus" role="status" aria-live="polite"></p>
  </fieldset>
  </div>
+ <dialog id="layerTransformDialog" aria-labelledby="layerTransformTitle">
+ <form id="layerTransformForm" novalidate><h2 id="layerTransformTitle">${t.layerTransform}</h2>
+ <label><span id="transformDegreesLabel">${t.transformDegrees}</span><input id="transformDegrees" type="number" min="-360" max="360" step="any" required></label>
+ <label><span id="transformScaleLabel">${t.transformScale}</span><input id="transformScale" type="number" min="0.01" max="10" step="any" required></label>
+ <label><span id="transformCenterXLabel">${t.transformCenterX}</span><input id="transformCenterX" type="number" min="0" max="1" step="any" required></label>
+ <label><span id="transformCenterYLabel">${t.transformCenterY}</span><input id="transformCenterY" type="number" min="0" max="1" step="any" required></label>
+ <p id="transformHint">${t.transformHint}</p>
+ <div class="actions"><button id="layerTransformCancel" type="button">${t.cancel}</button><button id="layerTransformConfirm" type="submit">${t.transformConfirm}</button></div>
+ </form></dialog>
  <div class="tools">
 <label><span id="toolLabel">${t.tool}</span>
 <select id="tool" aria-describedby="toolHint">
@@ -184,7 +199,7 @@ ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</optio
 </select></label>
  <label id="pickerSourceControl" class="adjustment" hidden><span id="pickerSourceLabel">${t.pickerSource}</span>
  <select id="pickerSource"><option id="pickerComposite" value="composite">${t.pickerComposite}</option><option id="pickerActiveLayer" value="activeLayer">${t.pickerActiveLayer}</option></select></label>
- <label id="textControl" class="adjustment" hidden><span id="textLabel">${t.textLabel}</span><input id="caption" type="text" maxlength="256" autocomplete="off" aria-describedby="toolHint textError"></label>
+ <label id="textControl" class="adjustment" hidden><span id="textLabel">${t.textLabel}</span><input id="caption" type="text" maxlength="256" autocomplete="off" aria-describedby="toolHint"></label>
  <label id="textSizeControl" class="adjustment" hidden><span id="textSizeLabel">${t.textSize}</span><input id="textSize" type="range" min="1" max="256" value="72"><output for="textSize">72</output></label>
  <label><span id="colorLabel">${t.color}</span> <input type="color" id="color" value="#30204b"></label>
  <label><span id="paletteLabel">${t.paletteLabel}</span><select id="palette">
@@ -219,7 +234,12 @@ ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</optio
  <button id="confirmClear">${t.confirmClear}</button>
  </div>
  </dialog>
+ <dialog id="textDraftDialog" aria-labelledby="textDraftTitle">
+ <form id="textDraftForm"><h2 id="textDraftTitle">${t.textDraftTitle}</h2>
+ <label><span id="textDraftLabel">${t.textLabel}</span><input id="textDraftInput" type="text" maxlength="256" autocomplete="off" aria-describedby="textError"></label>
  <p id="textError" role="alert" hidden>${t.textError}</p>
+ <div class="actions"><button id="textDraftCancel" type="button">${t.cancel}</button><button id="textDraftConfirm" type="submit">${t.textDraftConfirm}</button></div>
+ </form></dialog>
  <p id="toolHint" aria-live="polite" hidden></p>
  <p id="notice" role="status">${t.notice}</p>
  </section></main>

@@ -3,7 +3,7 @@ import { DrawingId, id, LayerId, OperationId, plainText, Revision, Timestamp } f
 
 export { DrawingId, LayerId, OperationId };
 export const FORMAT_VERSION = 1;
-export const DRAWING_ENGINE_VERSION = "0.10.0";
+export const DRAWING_ENGINE_VERSION = "0.11.0";
 export const MAX_OPERATION_BYTES = 64 * 1024;
 export const MAX_DRAWING_LAYERS = 10;
 const formatVersion = z.literal(FORMAT_VERSION);
@@ -30,7 +30,7 @@ export const DrawingDocument = z
   .strictObject({
     drawingId: DrawingId,
     formatVersion,
-    engineVersion: z.enum(["0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.6.0", "0.7.0", "0.8.0", "0.9.0", DRAWING_ENGINE_VERSION]),
+    engineVersion: z.enum(["0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.6.0", "0.7.0", "0.8.0", "0.9.0", "0.10.0", DRAWING_ENGINE_VERSION]),
     width: dimension,
     height: dimension,
     background: color,
@@ -43,14 +43,14 @@ export const DrawingDocument = z
     return (
       doc.width * doc.height <= 4096 * 2160 &&
       ids.size === doc.orderedLayers.length &&
-      (doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === DRAWING_ENGINE_VERSION || doc.orderedLayers.every((layer) => layer.blendMode === "normal")) &&
+      (doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === DRAWING_ENGINE_VERSION || doc.orderedLayers.every((layer) => layer.blendMode === "normal")) &&
       doc.committedFilters.every((f) => (f.target === "composite" || ids.has(f.target)) &&
-        (f.preset !== "sepia" || doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === DRAWING_ENGINE_VERSION) &&
-        (f.preset !== "contrast" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === DRAWING_ENGINE_VERSION) &&
-        (f.preset !== "vivid" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === DRAWING_ENGINE_VERSION) &&
-        (f.preset !== "pixelate" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === DRAWING_ENGINE_VERSION) &&
-        (f.preset !== "blur" || doc.engineVersion === "0.9.0" || doc.engineVersion === DRAWING_ENGINE_VERSION) &&
-        (f.preset !== "neon" || doc.engineVersion === DRAWING_ENGINE_VERSION))
+        (f.preset !== "sepia" || doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === DRAWING_ENGINE_VERSION) &&
+        (f.preset !== "contrast" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === DRAWING_ENGINE_VERSION) &&
+        (f.preset !== "vivid" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === DRAWING_ENGINE_VERSION) &&
+        (f.preset !== "pixelate" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === DRAWING_ENGINE_VERSION) &&
+        (f.preset !== "blur" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === DRAWING_ENGINE_VERSION) &&
+        (f.preset !== "neon" || doc.engineVersion === "0.10.0" || doc.engineVersion === DRAWING_ENGINE_VERSION))
     );
   });
 export type DrawingDocument = z.infer<typeof DrawingDocument>;

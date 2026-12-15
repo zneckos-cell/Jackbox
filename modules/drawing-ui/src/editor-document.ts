@@ -6,9 +6,9 @@ export type EditorDocumentPort<T extends EditorDocumentOperation> = {
 export type EditorDocumentHistory = { applied: number; reverted: number; canUndo: boolean; canRedo: boolean };
 
 const undoable = new Set([
-  "clear", "text", "shape", "fill", "filterApply", "layerCreate",
+  "clear", "text", "shape", "fill", "filterApply", "filterRemove", "layerCreate",
   "layerVisibility", "layerLock", "layerOpacity", "layerReorder", "layerRename",
-  "layerDuplicate", "layerRemove",
+  "layerDuplicate", "layerRemove", "layerBlend", "layerTransform",
 ]);
 
 function isPartialStroke(operation: EditorDocumentOperation) {

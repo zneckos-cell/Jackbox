@@ -230,13 +230,13 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   function validateFilter(payload: FilterOperation["payload"], trustedReplay: boolean): DrawingResult {
     if (
       !(payload.preset === "invert" ||
-        (payload.preset === "grayscale" && (doc.engineVersion === "0.2.0" || doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
-        (payload.preset === "sepia" && (doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
-        (payload.preset === "vivid" && (doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
-        (payload.preset === "pixelate" && (doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
-        (payload.preset === "blur" && (doc.engineVersion === "0.9.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
-        (payload.preset === "neon" && doc.engineVersion === DRAWING_ENGINE_VERSION) ||
-        (payload.preset === "contrast" && (doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === DRAWING_ENGINE_VERSION))) ||
+        (payload.preset === "grayscale" && (doc.engineVersion === "0.2.0" || doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "sepia" && (doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "vivid" && (doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "pixelate" && (doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "blur" && (doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "neon" && (doc.engineVersion === "0.10.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "contrast" && (doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === DRAWING_ENGINE_VERSION))) ||
       unfinishedStroke() ||
       drag
     )
@@ -300,7 +300,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       op.kind === "layerRename"
     ) {
       if (op.kind === "layerTransform" && doc.engineVersion !== DRAWING_ENGINE_VERSION) return invalid;
-      if (op.kind === "layerBlend" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== "0.7.0" && doc.engineVersion !== "0.8.0" && doc.engineVersion !== "0.9.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) return invalid;
+      if (op.kind === "layerBlend" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== "0.7.0" && doc.engineVersion !== "0.8.0" && doc.engineVersion !== "0.9.0" && doc.engineVersion !== "0.10.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) return invalid;
       if (open || (op.kind === "layerCreate" && doc.orderedLayers.length >= MAX_DRAWING_LAYERS)) return invalid;
       if (op.kind === "layerDuplicate" && (doc.orderedLayers.length >= MAX_DRAWING_LAYERS || doc.orderedLayers.some((entry) => entry.id === op.payload.newLayerId))) return invalid;
       if (op.kind === "layerRemove" && doc.orderedLayers.length <= 1) return invalid;
@@ -357,7 +357,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       done.push(group);
       undone.length = 0;
     } else if (op.kind === "filterRemove") {
-      if ((doc.engineVersion !== "0.5.0" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== "0.7.0" && doc.engineVersion !== "0.8.0" && doc.engineVersion !== "0.9.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) || open) return invalid;
+      if ((doc.engineVersion !== "0.5.0" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== "0.7.0" && doc.engineVersion !== "0.8.0" && doc.engineVersion !== "0.9.0" && doc.engineVersion !== "0.10.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) || open) return invalid;
       const filter = doc.committedFilters[op.payload.index];
       if (!filter) return invalid;
       const target = doc.orderedLayers.find((entry) => entry.id === filter.target);

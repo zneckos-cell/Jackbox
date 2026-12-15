@@ -1,6 +1,8 @@
-# Samarbetskontrakt · 0.11.0 lokal neon
+# Samarbetskontrakt · 0.12.0 lokal lagertransform
 
-Kontrakt 0.11.0 läser engineVersion 0.1–0.10. Neon kräver 0.10 och använder befintligt filterApply. Se [ADR 0022](decisions/0022-local-neon-filter.md).
+Kontrakt 0.12.0 läser engineVersion 0.1–0.11. Lagertransform kräver 0.11 och använder befintligt layerTransform. Se [ADR 0023](decisions/0023-local-layer-transform.md).
+
+Neon kräver 0.10 och använder befintligt filterApply. Se [ADR 0022](decisions/0022-local-neon-filter.md).
 
 Kontrakt 0.10.0 läser engineVersion 0.1–0.9. Oskärpa kräver 0.9 och använder befintligt filterApply. Se [ADR 0021](decisions/0021-local-blur-filter.md).
 

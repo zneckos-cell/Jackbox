@@ -171,6 +171,7 @@ test("D05 neon metadata requires engine version 0.10", () => {
   const committedFilters = [{ target: layer.id, preset: "neon", intensity: 1 }];
   for (const engineVersion of ["0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.6.0", "0.7.0", "0.8.0", "0.9.0"])
     assert.equal(DrawingDocument.safeParse({ ...doc, engineVersion, committedFilters }).success, false);
+  assert.equal(DrawingDocument.safeParse({ ...doc, engineVersion: "0.10.0", committedFilters }).success, true);
   assert.equal(DrawingDocument.safeParse({ ...doc, engineVersion: DRAWING_ENGINE_VERSION, committedFilters }).success, true);
 });
 

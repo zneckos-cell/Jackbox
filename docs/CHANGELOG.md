@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Textutkast och lagertransform
+
+Text kan redigeras efter placering och före bekräftelse. Motorn stöder lokal rotation och skalning av lager i engine 0.11.
+
 ## 2026-12-15 | Fas 2 · Pipettens källa
 
 Pipetten kan hämta färg från synlig bild eller aktivt lager. Färgprovet ändrar inte historiken.

@@ -4,6 +4,20 @@ import { DRAWING_ENGINE_VERSION, DrawingDocument, DrawingOperation, LayerId } fr
 import { createPenDocument } from "../src/index.ts";
 import { encodePenJournal, restorePenJournal } from "../src/storage/journal.ts";
 
+test("layer transform requires engine version 0.11", () => {
+  const id = LayerId.parse(crypto.randomUUID());
+  const initial = DrawingDocument.parse({
+    drawingId: crypto.randomUUID(), formatVersion: 1, engineVersion: "0.10.0",
+    width: 1, height: 1, background: "#ffffffff", revision: 0, committedFilters: [],
+    orderedLayers: [{ id, name: "Layer", visible: true, locked: false, opacity: 1, blendMode: "normal" }],
+  });
+  const engine = createPenDocument(initial);
+  const op = DrawingOperation.parse({ formatVersion: 1, drawingId: initial.drawingId,
+    opId: crypto.randomUUID(), baseRevision: 0, kind: "layerTransform",
+    payload: { layerId: id, center: { x: 0.5, y: 0.5, pressure: 1 }, degrees: 90, scale: 1 } });
+  assert.deepEqual(engine.applyOperation(op), { ok: false, code: "invalidOperation" });
+});
+
 test("layer transform preserves raw pixels, filters, history and journal", async () => {
   const bottom = LayerId.parse(crypto.randomUUID());
   const top = LayerId.parse(crypto.randomUUID());

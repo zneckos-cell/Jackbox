@@ -30,6 +30,18 @@ test("layer duplication and removal each create an undo unit", () => {
   document.destroy();
 });
 
+test("filter removal and layer appearance operations track undo and redo", () => {
+  const port = createPort();
+  const document = bindEditorDocument({ port });
+  for (const kind of ["filterRemove", "layerBlend", "layerTransform"]) port.emit({ kind });
+  assert.equal(document.getHistory().applied, 3);
+  port.emit({ kind: "undo" });
+  assert.deepEqual(document.getHistory(), { applied: 2, reverted: 1, canUndo: true, canRedo: true });
+  port.emit({ kind: "redo" });
+  assert.equal(document.getHistory().applied, 3);
+  document.destroy();
+});
+
 test("journal initializes history and partial strokes are forwarded without adding undo units", () => {
   const port = createPort();
   const operations: Operation[] = [];

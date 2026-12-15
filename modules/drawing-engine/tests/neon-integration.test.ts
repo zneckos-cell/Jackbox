@@ -60,4 +60,6 @@ test("older documents reject neon and retain blur support", () => {
   assert.deepEqual(engine.previewFilter({ target: id, preset: "neon", intensity: 1 }),
     { ok: false, code: "invalidOperation" });
   assert.ok(engine.previewFilter({ target: id, preset: "blur", intensity: 1 }).ok);
+  const neonEngine = createPenDocument({ ...initial, engineVersion: "0.10.0" });
+  assert.ok(neonEngine.previewFilter({ target: id, preset: "neon", intensity: 1 }).ok);
 });

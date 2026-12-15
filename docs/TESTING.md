@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+Textutkast provas med ogiltig text, avbryt och historik. Lagertransform provas med transparenta kanter, filter, lås och journalåterläsning.
+
 Pipettproven jämför aktivt lager med synlig sammansättning, inklusive alfa och filter. Edge kontrollerar återgång till föregående verktyg.
 
 D05 provar neons kantfärger, alfa, versionsspärr, historik och återläsning. Ett riktat Edge-prov kontrollerar förhandsvisning och PNG.

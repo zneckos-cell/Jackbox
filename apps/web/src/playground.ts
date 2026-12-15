@@ -8,6 +8,8 @@ import { bindTouchViewport } from "@jackbox/drawing-ui/touch-viewport";
 import { bindBrushCursor } from "@jackbox/drawing-ui/brush-cursor";
 import type { EditorDocumentHistory } from "@jackbox/drawing-ui/document";
 import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
+import { bindTextDraft } from "@jackbox/drawing-ui/text-draft";
+import { bindLayerTransformControls, defaultLayerTransform } from "@jackbox/drawing-ui/layer-transform-controls";
 import type { EditorControlState } from "@jackbox/drawing-ui/controls";
 import type { EditorActionPoint } from "@jackbox/drawing-ui/tool-actions";
 import { renderLayerPanel, type LayerPanelAction } from "@jackbox/drawing-ui/layer-panel";
@@ -87,6 +89,55 @@ function newDocument(): Draft {
 }
 
 function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?: ReturnType<typeof createStudioDocument>) {
+  const textDraftInput = element<HTMLInputElement>("#textDraftInput");
+  const textDraft = bindTextDraft({
+    dialog: element("#textDraftDialog"), form: element("#textDraftForm"), input: textDraftInput,
+    cancel: element("#textDraftCancel"),
+    validate(text) {
+      const valid = makeTextOperation({ x: 0, y: 0, pressure: 1 }, text).success;
+      textError.hidden = valid;
+      return valid;
+    },
+    onCommit({ point, text }) {
+      const op = makeTextOperation(point, text);
+      if (op.success && engine.applyOperation(op.data).ok) {
+        caption.value = text;
+        view.refresh();
+      }
+    },
+  });
+  textDraftInput.oninput = () => { textError.hidden = true; };
+  const transformDialog = element<HTMLDialogElement>("#layerTransformDialog");
+  const transformOpen = element<HTMLButtonElement>("#layerTransformOpen");
+  let transformLayerId: string | undefined;
+  const transformControls = bindLayerTransformControls({
+    form: element("#layerTransformForm"), x: element("#transformCenterX"), y: element("#transformCenterY"),
+    degrees: element("#transformDegrees"), scale: element("#transformScale"), cancel: element("#layerTransformCancel"),
+    onConfirm(values) {
+      if (!transformLayerId) return;
+      const { center, degrees, scale } = values;
+      const success = commitLayerOperation("layerTransform", {
+        layerId: transformLayerId, center: { ...center, pressure: 1 }, degrees, scale,
+      }, transformLayerId, "select");
+      if (success) closeTransform();
+    },
+    onCancel: closeTransform,
+  });
+  function closeTransform() {
+    transformLayerId = undefined;
+    if (transformDialog.open) transformDialog.close();
+    transformOpen.focus();
+  }
+  transformDialog.addEventListener("cancel", (event) => { event.preventDefault(); closeTransform(); });
+  transformOpen.onclick = () => {
+    const meta = engine.getDocumentMeta();
+    const layer = meta.orderedLayers.find((entry) => entry.id === engine.getActiveLayer());
+    if (meta.engineVersion !== DRAWING_ENGINE_VERSION || !layer || layer.locked || !layer.visible) return;
+    if (filterPreviewTarget !== undefined) resetFilterPreview("stale");
+    transformLayerId = layer.id;
+    transformControls.setValues(defaultLayerTransform);
+    transformDialog.showModal();
+  };
   const navigation = bindStudioNavigation(window);
   const fullscreenButton = element<HTMLButtonElement>("#fullscreen");
   const fullscreenStatus = element("#fullscreenStatus");
@@ -296,11 +347,11 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   function renderFilterControls() {
     const meta = engine.getDocumentMeta();
     element<HTMLOptionElement>("#filterContrastOption").disabled =
-      meta.engineVersion !== "0.4.0" && meta.engineVersion !== "0.5.0" && meta.engineVersion !== "0.6.0" && meta.engineVersion !== "0.7.0" && meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
-    element<HTMLOptionElement>("#filterVividOption").disabled = meta.engineVersion !== "0.7.0" && meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
-    element<HTMLOptionElement>("#filterPixelateOption").disabled = meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
-    element<HTMLOptionElement>("#filterBlurOption").disabled = meta.engineVersion !== "0.9.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
-    element<HTMLOptionElement>("#filterNeonOption").disabled = meta.engineVersion !== DRAWING_ENGINE_VERSION;
+      meta.engineVersion !== "0.4.0" && meta.engineVersion !== "0.5.0" && meta.engineVersion !== "0.6.0" && meta.engineVersion !== "0.7.0" && meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterVividOption").disabled = meta.engineVersion !== "0.7.0" && meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterPixelateOption").disabled = meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterBlurOption").disabled = meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterNeonOption").disabled = meta.engineVersion !== "0.10.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
     element<HTMLOptionElement>("#filterSepiaOption").disabled = meta.engineVersion === "0.1.0" || meta.engineVersion === "0.2.0";
     element<HTMLOptionElement>("#filterGrayscaleOption").disabled = meta.engineVersion === "0.1.0";
     if (filterPreset.selectedOptions[0]?.disabled) filterPreset.value = "invert";
@@ -359,7 +410,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       const name = names[filter.preset as typeof preset] ?? t.filterHistory;
       return [{ index, label: `${index + 1} · ${name} · ${Math.round(filter.intensity * 100)}%` }];
     });
-    const supportsRemoval = meta.engineVersion === "0.5.0" || meta.engineVersion === "0.6.0" || meta.engineVersion === "0.7.0" || meta.engineVersion === "0.8.0" || meta.engineVersion === "0.9.0" || meta.engineVersion === DRAWING_ENGINE_VERSION;
+    const supportsRemoval = meta.engineVersion === "0.5.0" || meta.engineVersion === "0.6.0" || meta.engineVersion === "0.7.0" || meta.engineVersion === "0.8.0" || meta.engineVersion === "0.9.0" || meta.engineVersion === "0.10.0" || meta.engineVersion === DRAWING_ENGINE_VERSION;
     filterRemoval.refresh(entries, supportsRemoval && layerIsAvailable);
     element("#filterRemovalStatus").textContent = !supportsRemoval ? t.filterRemoveUnavailable
       : filterRemovalMessage === "removed" ? t.filterRemoved
@@ -562,6 +613,10 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     for (const key of ["clear", "clearQuestion", "clearHint", "cancel", "confirmClear"] as const)
       element(`#${key}`).textContent = t[key];
     element("#textLabel").textContent = t.textLabel;
+    element("#textDraftTitle").textContent = t.textDraftTitle;
+    element("#textDraftLabel").textContent = t.textLabel;
+    element("#textDraftCancel").textContent = t.cancel;
+    element("#textDraftConfirm").textContent = t.textDraftConfirm;
     element("#textSizeLabel").textContent = t.textSize;
     textError.textContent = t.textError;
     element("#colorLabel").textContent = t.color;
@@ -610,6 +665,14 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       element(`#move${prefix}Down`).setAttribute("aria-label", t.movePanelDown.replace("{name}", name));
     }
     element<HTMLButtonElement>("#addLayer").textContent = t.addLayer;
+    for (const id of ["layerTransformOpen", "layerTransformTitle"]) element(`#${id}`).textContent = t.layerTransform;
+    element("#transformDegreesLabel").textContent = t.transformDegrees;
+    element("#transformScaleLabel").textContent = t.transformScale;
+    element("#transformCenterXLabel").textContent = t.transformCenterX;
+    element("#transformCenterYLabel").textContent = t.transformCenterY;
+    element("#transformHint").textContent = t.transformHint;
+    element("#layerTransformCancel").textContent = t.cancel;
+    element("#layerTransformConfirm").textContent = t.transformConfirm;
     element("#layerLimitHint").textContent = t.layerLimit;
     element("#filterLegend").textContent = t.filterPanel;
     element("#filterPresetLabel").textContent = t.filterPreset;
@@ -680,8 +743,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     editorControls.setColor(engine.sampleColor(at, pickerSource.value === "activeLayer" ? "activeLayer" : "composite"));
     editorControls.returnFromPicker();
   }
-  function handleText(at: EditorActionPoint) {
-    const op = DrawingOperation.safeParse({
+  function makeTextOperation(at: EditorActionPoint, text: string) {
+    return DrawingOperation.safeParse({
       formatVersion: 1,
       drawingId,
       opId: OperationId.parse(crypto.randomUUID()),
@@ -689,21 +752,17 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       kind: "text",
       payload: {
         layerId: engine.getActiveLayer(),
-        text: caption.value,
+        text,
         color: editorControls.getState().color,
         sizePx: editorControls.getState().settings.textSizePx,
         font: "default",
         at,
       },
     });
-    if (!op.success) {
-      textError.hidden = false;
-      caption.setAttribute("aria-invalid", "true");
-      caption.focus();
-      return false;
-    }
-    if (engine.applyOperation(op.data).ok) view.refresh();
-    return true;
+  }
+  function handleText(at: EditorActionPoint) {
+    textError.hidden = true;
+    return textDraft.open(at, caption.value);
   }
   updateTool();
   updateHint();
@@ -715,12 +774,15 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
 
   function renderLayerControls(statusMessage?: string, focusLayerId?: string, focusControl?: string) {
     const t = drawingMessages[locale];
+    const meta = engine.getDocumentMeta();
+    const active = meta.orderedLayers.find((layer) => layer.id === engine.getActiveLayer());
+    transformOpen.disabled = meta.engineVersion !== DRAWING_ENGINE_VERSION || !active || active.locked || !active.visible;
     renderLayerPanel({
       layers: engine.getDocumentMeta().orderedLayers,
       activeLayerId: engine.getActiveLayer(),
       labels: t,
       blend: {
-        available: engine.getDocumentMeta().engineVersion === "0.6.0" || engine.getDocumentMeta().engineVersion === "0.7.0" || engine.getDocumentMeta().engineVersion === "0.8.0" || engine.getDocumentMeta().engineVersion === "0.9.0" || engine.getDocumentMeta().engineVersion === DRAWING_ENGINE_VERSION,
+        available: engine.getDocumentMeta().engineVersion === "0.6.0" || engine.getDocumentMeta().engineVersion === "0.7.0" || engine.getDocumentMeta().engineVersion === "0.8.0" || engine.getDocumentMeta().engineVersion === "0.9.0" || engine.getDocumentMeta().engineVersion === "0.10.0" || engine.getDocumentMeta().engineVersion === DRAWING_ENGINE_VERSION,
         labels: {
           label: t.blend, forLayer: t.blendForLayer, normal: t.blendNormal,
           multiply: t.blendMultiply, screen: t.blendScreen, overlay: t.blendOverlay,
@@ -769,7 +831,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     renderFilterControls();
   }
   function commitLayerOperation(
-    kind: LayerPanelAction,
+    kind: LayerPanelAction | "layerTransform",
     payload: object,
     layerId: string,
     control: string,
@@ -918,7 +980,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   };
   const shortcuts = bindEditorShortcuts({
     target: window,
-    shouldIgnore: () => clearDialog.open || readonlyDialog.open || Boolean(newDialog?.open),
+    shouldIgnore: () => clearDialog.open || readonlyDialog.open || transformDialog.open || element<HTMLDialogElement>("#textDraftDialog").open || Boolean(newDialog?.open),
     selectTool: (selected) => { editorControls.selectTool(selected); },
     undo: () => undo.click(),
     redo: () => redo.click(),
@@ -939,6 +1001,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       brushCursor.destroy();
       shortcuts.destroy();
       session.destroy();
+      textDraft.destroy();
+      transformControls.destroy();
       readonlyView?.destroy();
       filterControls.destroy();
       filterRemoval.destroy();

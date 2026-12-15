@@ -1,5 +1,7 @@
 # Beslutslogg
 
+2026-12-15 · [ADR 0023](decisions/0023-local-layer-transform.md) beskriver förslaget för lokal rotation och skalning av lager.
+
 2026-12-15 · [ADR 0022](decisions/0022-local-neon-filter.md) beskriver förslaget för lokal neon.
 
 2026-12-15 · [ADR 0021](decisions/0021-local-blur-filter.md) beskriver förslaget för lokal oskärpa.
