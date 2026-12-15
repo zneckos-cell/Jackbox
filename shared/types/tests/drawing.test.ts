@@ -116,7 +116,7 @@ function fixture() {
 
 test("D04/D05 document order is unique and filters target known layers", () => {
   assert.deepEqual(DrawingDocument.parse(doc), doc);
-  assert.equal(DrawingDocument.parse({ ...doc, engineVersion: DRAWING_ENGINE_VERSION }).engineVersion, "0.5.0");
+  assert.equal(DrawingDocument.parse({ ...doc, engineVersion: DRAWING_ENGINE_VERSION }).engineVersion, DRAWING_ENGINE_VERSION);
   for (const patch of [
     { orderedLayers: [layer, layer] },
     { orderedLayers: [] },
@@ -128,6 +128,13 @@ test("D04/D05 document order is unique and filters target known layers", () => {
     { orderedLayers: [{ ...layer, opacity: 1.01 }] },
   ])
     assert.equal(DrawingDocument.safeParse({ ...doc, ...patch }).success, false);
+});
+
+test("D04 nonnormal blending requires engine version 0.6", () => {
+  const orderedLayers = [{ ...layer, blendMode: "multiply" }];
+  for (const engineVersion of ["0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0"])
+    assert.equal(DrawingDocument.safeParse({ ...doc, engineVersion, orderedLayers }).success, false);
+  assert.equal(DrawingDocument.safeParse({ ...doc, engineVersion: DRAWING_ENGINE_VERSION, orderedLayers }).success, true);
 });
 
 test("D05 sepia metadata requires engine version 0.3", () => {
