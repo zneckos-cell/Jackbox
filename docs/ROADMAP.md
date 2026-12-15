@@ -2,6 +2,8 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* Enkelt läge väljer ett synligt olåst lager när det finns. Annars visas en uttrycklig åtgärd för att skapa lager eller öppna avancerat läge vid lagergränsen. Lägesbyte ändrar inte dokumentet.
+
 * Oskärpa stöds lokalt i engine 0.9 med alfaviktat boxfilter. Modul- och Edge-prov täcker filterordning, förhandsvisning, historik och återläsning. Målutrustning är fortsatt öppen.
 
 * Pixelkonst stöds lokalt i engine 0.8 med ordnade spatiala filter och begränsad rastercache. Prov täcker alfa, historik, journal och export. Stora dokument kan kräva betydande tillfälligt minne och tid.

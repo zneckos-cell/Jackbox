@@ -1,5 +1,9 @@
 # Testning och acceptanskriterier
 
+D02 provar enkelt läge med låsta och dolda lager. Edge kontrollerar att ritning stoppas, att ett nytt lager kan skapas och att historiken består.
+
+D04 provar lokal lagerförflyttning och dragordning med pixelkontroll, avbryt och historik.
+
 D05 provar helbildsfilter efter lagerfilter, lås, pågående drag, cache, historik och journal. Edge provar val, förhandsvisning och återgång.
 
 D04 provar sammanfogning med alfa, lagerordning, lås, historik och journal. Edge kontrollerar bekräftelse, avbryt och pixlar.

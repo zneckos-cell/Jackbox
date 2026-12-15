@@ -2853,6 +2853,46 @@ test("D04 layer transform rotates and preserves history on cancel undo and redo"
   assert.deepEqual(await pixel(0.5, 0.7), original);
 });
 
+test("D02 simple mode protects hidden and locked layers", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+  await page.goto(new URL("/studio/sv?width=640&height=480", url).href);
+  const mode = page.locator("#modeSwitch");
+  const notice = page.locator("#editableLayerNotice");
+  const canvas = page.locator(".paper canvas");
+  const revision = () => page.locator("#notice").getAttribute("data-revision");
+  await mode.click();
+  await page.locator('#layerList [data-layer-control="lock"]').first().click();
+  const lockedRevision = await revision();
+  await mode.click();
+  await notice.waitFor({ state: "visible" });
+  await canvas.click();
+  assert.equal(await revision(), lockedRevision);
+  await page.locator("#language").click();
+  assert.match(await page.locator("#editableLayerAction").innerText(), /Create/);
+  await page.locator("#editableLayerAction").click();
+  await notice.waitFor({ state: "hidden" });
+  assert.notEqual(await revision(), lockedRevision);
+  await canvas.click();
+  const drawnRevision = await revision();
+  await page.locator("#undo").click();
+  assert.notEqual(await revision(), drawnRevision);
+  await page.locator("#undo").click();
+  await notice.waitFor({ state: "visible" });
+  await mode.click();
+  await notice.waitFor({ state: "hidden" });
+  await page.locator('#layerList [data-layer-control="lock"]').first().click();
+  await page.locator('#layerList [data-layer-control="visibility"]').first().uncheck();
+  const hiddenRevision = await revision();
+  await mode.click();
+  await notice.waitFor({ state: "visible" });
+  await canvas.click();
+  assert.equal(await revision(), hiddenRevision);
+});
+
 test("D04 layer translation and drag preserve local history", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());

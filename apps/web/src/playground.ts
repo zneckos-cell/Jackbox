@@ -20,6 +20,7 @@ import { bindFilterRemoval } from "@jackbox/drawing-ui/filter-removal";
 import { bindPanelPreferences, setPanelVisibility, type PanelVisibility } from "@jackbox/drawing-ui/panel-preferences";
 import { bindPanelOrder } from "@jackbox/drawing-ui/panel-order";
 import { bindPanelSize, type PanelSize } from "@jackbox/drawing-ui/panel-size";
+import { bindEditableLayer } from "@jackbox/drawing-ui/editable-layer";
 import {
   DrawingId,
   LayerId,
@@ -237,6 +238,23 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   status(studio ? "notice" : canSave ? (operations.length ? "restored" : "notice") : "loadError");
   let running = false;
   let dirty = false;
+  let editableLayer: ReturnType<typeof bindEditableLayer> | undefined;
+  function editableLabels() {
+    const t = drawingMessages[locale];
+    return { select: t.editableSelect, create: t.editableCreate, blocked: t.editableBlocked,
+      selectAction: t.editableSelectAction, createAction: t.editableCreateAction };
+  }
+  function refreshEditableLayer() {
+    if (!editableLayer) return;
+    const simple = surface.mode?.getMode() !== "advanced";
+    element("#simpleLayerGuard").hidden = !simple;
+    if (simple) {
+      const state = editableLayer.getState();
+      if (state.kind === "select" && engine.selectLayer(LayerId.parse(state.layerId)).ok) updateTool();
+    }
+    editableLayer.refresh();
+    clear.disabled = !session.document.getHistory().canUndo || (simple && editableLayer.getState().kind !== "ready");
+  }
   async function save() {
     dirty = false;
     try {
@@ -610,6 +628,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   });
   applyPanelSize(panelSize.getSize());
   modeSwitch.addEventListener("click", () => {
+    refreshEditableLayer();
     if (surface.mode?.getMode() === "simple" && filterPreviewTarget !== undefined) {
       resetFilterPreview("cancelled");
       renderFilterControls();
@@ -699,6 +718,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       element(`#move${prefix}Down`).setAttribute("aria-label", t.movePanelDown.replace("{name}", name));
     }
     element<HTMLButtonElement>("#addLayer").textContent = t.addLayer;
+    editableLayer?.setLabels(editableLabels());
     for (const id of ["layerTransformOpen", "layerTransformTitle"]) element(`#${id}`).textContent = t.layerTransform;
     for (const id of ["layerMergeOpen", "layerMergeTitle", "layerMergeConfirm"]) element(`#${id}`).textContent = t.layerMerge;
     element("#layerMergeHint").textContent = t.layerMergeHint;
@@ -817,6 +837,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   }
 
   function renderLayerControls(statusMessage?: string, focusLayerId?: string, focusControl?: string) {
+    refreshEditableLayer();
     const t = drawingMessages[locale];
     mergeControls.refresh();
     const meta = engine.getDocumentMeta();
@@ -904,7 +925,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     return false;
   }
 
-  element<HTMLButtonElement>("#addLayer").onclick = () => {
+  function createLayer() {
     const documentState = engine.getDocumentMeta();
     if (documentState.orderedLayers.length >= MAX_DRAWING_LAYERS) {
       renderLayerControls(drawingMessages[locale].layerLimit);
@@ -927,7 +948,26 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       view.refresh();
       renderLayerControls(undefined, String(newLayerId));
     } else renderLayerControls(drawingMessages[locale].layerActionFailed);
-  };
+  }
+  element<HTMLButtonElement>("#addLayer").onclick = createLayer;
+  editableLayer = bindEditableLayer({
+    container: element("#editableLayerNotice"), status: element("#editableLayerStatus"),
+    action: element("#editableLayerAction"), labels: editableLabels(),
+    getLayers: () => engine.getDocumentMeta().orderedLayers, getActiveId: () => engine.getActiveLayer(),
+    onSelect(id) {
+      if (engine.selectLayer(LayerId.parse(id)).ok) { updateTool(); renderLayerControls(); canvas.focus(); }
+    },
+    onCreate() {
+      createLayer();
+      if (editableLayer?.getState().kind === "ready") canvas.focus();
+    },
+  });
+  canvas.addEventListener("pointerdown", (event) => {
+    if (surface.mode?.getMode() !== "advanced" && editableLayer?.getState().kind !== "ready") {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, { capture: true, signal: cursorEvents.signal });
   renderLayerControls();
 
   canvas.addEventListener(
@@ -960,6 +1000,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   function handleHistoryChange(history: EditorDocumentHistory, op: DrawingOperation) {
     queueSave();
     clear.disabled = !history.canUndo;
+    refreshEditableLayer();
     if (
       op.kind === "layerCreate" ||
       op.kind === "layerDuplicate" ||
@@ -1057,6 +1098,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       panelPreferences.destroy();
       panelOrder.destroy();
       panelSize.destroy();
+      editableLayer?.destroy();
     }
   });
 }

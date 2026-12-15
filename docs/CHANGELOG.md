@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Säkert enkelt läge
+
+Enkel editor visar hur spelaren väljer eller skapar ett synligt olåst lager när aktivt lager inte går att använda.
+
 ## 2026-12-15 | Fas 2 · Lagerförflyttning
 
 Lager kan förflyttas med numeriska reglage efter rotation och skalning. Lagerordningen kan även ändras genom att dra i handtaget. Tangentbordsstyrda flyttknappar finns kvar.

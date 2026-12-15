@@ -10,6 +10,7 @@
     "./color": "./dist/editor-color.js",
     "./controls": "./dist/editor-controls.js",
     "./document": "./dist/editor-document.js",
+    "./editable-layer": "./dist/editable-layer.js",
     "./filter-panel": "./dist/filter-panel.js",
     "./filter-removal": "./dist/filter-removal.js",
     "./panel-preferences": "./dist/panel-preferences.js",
