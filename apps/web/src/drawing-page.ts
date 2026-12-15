@@ -34,6 +34,7 @@ const modules = new Map([
   ["/drawing-ui/history.js", new URL(drawingUiHistory)],
   ["/drawing-ui/tools.js", new URL(drawingUiTools)],
   ["/drawing-ui/viewport.js", new URL(drawingUiViewport)],
+  ["/drawing-ui/canvas-pan.js", new URL("./canvas-pan.js", drawingUiViewport)],
   ["/drawing-ui/readonly.js", new URL(drawingUiReadonly)],
   ["/drawing-ui/color.js", new URL(drawingUiColor)],
   ["/drawing-ui/tool-settings.js", new URL(drawingUiToolSettings)],
@@ -77,7 +78,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
   return `<!doctype html><html lang="${locale}"><head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>${studio ? studioMessages[locale].title : t.title}</title><style nonce="${nonce}">${styles}</style>
- <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-studio":"/studio/index.js","@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/drawing-ui/history":"/drawing-ui/history.js","@jackbox/drawing-ui/tools":"/drawing-ui/tools.js","@jackbox/drawing-ui/viewport":"/drawing-ui/viewport.js","@jackbox/drawing-ui/readonly":"/drawing-ui/readonly.js","@jackbox/drawing-ui/color":"/drawing-ui/color.js","@jackbox/drawing-ui/tool-settings":"/drawing-ui/tool-settings.js","@jackbox/drawing-ui/tool-actions":"/drawing-ui/tool-actions.js","@jackbox/drawing-ui/layer-panel":"/drawing-ui/layer-panel.js","@jackbox/drawing-ui/filter-panel":"/drawing-ui/filter-panel.js","@jackbox/drawing-ui/controls":"/drawing-ui/controls.js","@jackbox/drawing-ui/surface":"/drawing-ui/surface.js","@jackbox/drawing-ui/document":"/drawing-ui/document.js","@jackbox/drawing-ui/session":"/drawing-ui/session.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
+ <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-studio":"/studio/index.js","@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/drawing-ui/history":"/drawing-ui/history.js","@jackbox/drawing-ui/tools":"/drawing-ui/tools.js","@jackbox/drawing-ui/viewport":"/drawing-ui/viewport.js","@jackbox/drawing-ui/canvas-pan":"/drawing-ui/canvas-pan.js","@jackbox/drawing-ui/readonly":"/drawing-ui/readonly.js","@jackbox/drawing-ui/color":"/drawing-ui/color.js","@jackbox/drawing-ui/tool-settings":"/drawing-ui/tool-settings.js","@jackbox/drawing-ui/tool-actions":"/drawing-ui/tool-actions.js","@jackbox/drawing-ui/layer-panel":"/drawing-ui/layer-panel.js","@jackbox/drawing-ui/filter-panel":"/drawing-ui/filter-panel.js","@jackbox/drawing-ui/controls":"/drawing-ui/controls.js","@jackbox/drawing-ui/surface":"/drawing-ui/surface.js","@jackbox/drawing-ui/document":"/drawing-ui/document.js","@jackbox/drawing-ui/session":"/drawing-ui/session.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
  <script type="module" src="/playground.js"></script>
  </head><body data-studio="${studio}">
  <main class="studio">
@@ -100,7 +101,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <button id="modeSwitch" type="button" aria-controls="layerPanel filterPanel">${t.modeAdvanced}</button>
  <p id="modeStatus" role="status" aria-live="polite">${t.modeSimpleActive}</p>
  </div>
- <div class="paper"><canvas aria-label="${t.surface}" width="1920" height="1080"></canvas></div>
+ <div class="paper"><canvas tabindex="0" aria-label="${t.surface}" aria-describedby="spacePanHint" width="1920" height="1080"></canvas></div>
  <nav id="viewControls" class="view-controls" aria-label="${t.viewControls}" aria-describedby="wheelZoomHint">
  <button id="fullscreen" type="button" aria-pressed="false">${t.fullscreen}</button>
  <button id="zoomOut" type="button" aria-label="${t.zoomOut}" title="${t.zoomOut}">−</button>
@@ -113,6 +114,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <button id="panDown" type="button" aria-label="${t.panDown}" title="${t.panDown}">↓</button>
  </nav>
  <p id="wheelZoomHint">${t.wheelZoomHint}</p>
+ <p id="spacePanHint">${t.spacePanHint}</p>
  <p id="fullscreenStatus" role="status" aria-live="polite"></p>
  <fieldset id="layerPanel" class="layer-panel">
  <legend id="layersLegend">${t.layers}</legend>

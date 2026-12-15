@@ -228,6 +228,10 @@ a {
   border-radius: 0.6rem;
   overflow: hidden;
 }
+.paper:focus-within {
+  outline: 3px solid #ffe58d;
+  outline-offset: 3px;
+}
 .editor-mode {
   display: flex;
   align-items: center;

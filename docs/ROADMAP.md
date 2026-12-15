@@ -2,6 +2,8 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* Space och drag över fokuserad rityta panorerar utan ritoperation. Fokus, pekaravbrott och städning täcks av modulprov och ett riktat Edge-prov.
+
 * Ctrl och mushjul zoomar kring pekaren över ritytan inom 100–400 procent. Vanlig scroll lämnas fri. Riktat Edge-prov kontrollerar att historiken bevaras.
 
 * Webbeditorn kan växla helskärm med Fullscreen API och visar stöd eller fel på båda språken. Dokumentet behålls vid växling. Riktade prov täcker webbläsarens externa avslut och saknat stöd.

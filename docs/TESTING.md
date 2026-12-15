@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+Riktat D02-prov täcker Space och drag med textverktyget valt. Panorering ändrar vyn utan textplacering eller historik.
+
 Det riktade D02-provet kontrollerar Ctrl och mushjul utan historikändring. Modulprov täcker pekarankare, gränser, hjulens enheter och vanlig scroll.
 
 Det riktade D02-provet kontrollerar helskärm, extern avslutning, bevarad historik och lokaliserat besked när stöd saknas. Node-proven täcker även nekad begäran och avregistrering.

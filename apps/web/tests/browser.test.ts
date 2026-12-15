@@ -362,6 +362,39 @@ test("D02 Ctrl wheel zooms the canvas without changing drawing history", async (
   assert.equal(await page.locator("#zoom").inputValue(), "100");
 });
 
+test("D02 Space drag pans without activating the selected text tool", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL("/studio/en", url).href);
+  await page.locator(".paper canvas").waitFor({ state: "visible" });
+  await page.locator("#zoomIn").click();
+  assert.equal(await page.locator("#panLeft").isEnabled(), true);
+  await page.locator("#tool").selectOption("text");
+  await page.locator("#caption").fill("Hello");
+  const canvas = page.locator(".paper canvas");
+  await canvas.focus();
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5);
+  await page.keyboard.down("Space");
+  try {
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5, { steps: 4 });
+    await page.mouse.up();
+  } finally {
+    await page.keyboard.up("Space");
+  }
+  await page.waitForFunction(() => document.querySelector<HTMLButtonElement>("#panLeft")?.disabled);
+  assert.equal(await page.locator("#undo").isEnabled(), false);
+  await page.locator("#tool").selectOption("pen");
+  await canvas.click();
+  assert.equal(await page.locator("#undo").isEnabled(), true);
+});
+
 test("D07 exports the visible drawing as a localized PNG download", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());

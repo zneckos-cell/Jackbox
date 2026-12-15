@@ -6,6 +6,8 @@ Ritytan kan växlas till helskärm med knappen under bilden. Webbläsarens eget 
 
 Håll Ctrl och rulla över ritytan för att zooma kring pekaren. Vanlig scroll och Ctrl utanför ritytan lämnas åt webbläsaren.
 
+Fokusera ritytan och håll mellanslag medan du drar för att panorera. Vyknapparna fungerar också med tangentbord utan drag.
+
 ## Lokal ritstudio
 
 Öppna **Ritstudio** på provets startsida eller gå till `/studio/sv` eller `/studio/en`. Studion använder samma editor och ritmotor som ritprovet. Ritning, historik och läge bevaras vid språkbyte. PNG kan laddas ned utan nätverkstjänster.

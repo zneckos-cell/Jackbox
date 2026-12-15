@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Panorering med mellanslag
+
+En fokuserad rityta kan panoreras med mellanslag och drag. Verktyget och dokumenthistoriken bevaras.
+
 ## 2026-12-15 | Fas 2 · Hjulzoom
 
 Ctrl och mushjul zoomar kring pekaren över ritytan. Vanlig scroll lämnas åt webbläsaren.

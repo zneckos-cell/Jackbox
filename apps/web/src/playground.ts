@@ -3,6 +3,7 @@ import { createPenDocument, bindPenCanvas } from "@jackbox/drawing-engine";
 import { loadPenJournal, savePenJournal } from "@jackbox/drawing-engine/journal";
 import { bindEditorShortcuts } from "@jackbox/drawing-ui/shortcuts";
 import { bindEditorSession } from "@jackbox/drawing-ui/session";
+import { bindCanvasPan } from "@jackbox/drawing-ui/canvas-pan";
 import type { EditorDocumentHistory } from "@jackbox/drawing-ui/document";
 import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
 import type { EditorControlState } from "@jackbox/drawing-ui/controls";
@@ -228,6 +229,10 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   };
   const session = studio ? bindStudioEditor(canvas, studio, sessionOptions) : bindEditorSession(sessionOptions);
   const { surface } = session;
+  const pan = bindCanvasPan({
+    wrapper: element(".paper"), canvas, viewport: surface.view,
+    onChange: () => surface.viewport?.refresh(),
+  });
   clear.disabled = !session.document.getHistory().canUndo;
   const view = surface.view;
   if (!session.controls) throw Error("missingControls");
@@ -441,6 +446,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     controls.setAttribute("aria-label", t.viewControls);
     element("#zoomLabel").textContent = t.zoom;
     element("#wheelZoomHint").textContent = t.wheelZoomHint;
+    element("#spacePanHint").textContent = t.spacePanHint;
     zoom.setAttribute("aria-label", t.zoom);
     for (const key of ["zoomOut", "zoomIn", "panUp", "panLeft", "panRight", "panDown"] as const) {
       const button = element<HTMLButtonElement>(`#${key}`);
@@ -738,6 +744,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     if (!e.persisted) {
       navigation?.destroy();
       fullscreen.destroy();
+      pan.destroy();
       shortcuts.destroy();
       session.destroy();
       readonlyView?.destroy();

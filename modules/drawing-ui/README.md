@@ -40,3 +40,7 @@ Kör `pnpm --filter @jackbox/drawing-ui run check:module` för lint, typkontroll
 ## Hjulzoom
 
 `bindEditorViewport` kan få `wheelTarget` som canvas. Ctrl och mushjul zoomar kring pekaren inom 100–400 procent. Vanlig scroll och modifierare med Alt eller Cmd lämnas åt webbläsaren. Bindningen avregistreras med `destroy()`.
+
+## Panorering med mellanslag
+
+`@jackbox/drawing-ui/canvas-pan` binder Space och primärt drag till en viewport. Ge canvas fokus och använd dess förälder som `wrapper` så att panorering fångas före ritverktygen. `onChange` kan uppdatera vyreglagen. Anropa `destroy()` när vyn stängs.

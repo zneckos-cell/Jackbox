@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Reusable drawing editor UI primitives",
   "exports": {
+    "./canvas-pan": "./dist/canvas-pan.js",
     "./color": "./dist/editor-color.js",
     "./controls": "./dist/editor-controls.js",
     "./document": "./dist/editor-document.js",
