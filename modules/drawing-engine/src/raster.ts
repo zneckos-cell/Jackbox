@@ -105,6 +105,31 @@ export class Raster {
     return result;
   }
 
+  // Composite a straight RGBA source over this raster, rounding once per output channel.
+  over(source: Raster) {
+    if (source.width !== this.width || source.height !== this.height || source === this) throw new RangeError("invalidRaster");
+    const bytes = source.#raw;
+    for (let i = 0; i < this.#raw.length; i += 4) {
+      const sa = (bytes[i + 3] ?? 0) / 255;
+      if (!sa) continue;
+      const da = (this.#raw[i + 3] ?? 0) / 255 * (1 - sa);
+      const alpha = sa + da;
+      for (let c = 0; c < 3; c++)
+        this.#raw[i + c] = ((bytes[i + c] ?? 0) * sa + (this.#raw[i + c] ?? 0) * da) / alpha;
+      this.#raw[i + 3] = 255 * alpha;
+    }
+    this.hasContent ||= source.hasContent;
+    this.#edits = undefined;
+    this.#mayHaveManyEditedColors = true;
+    this.filledAlpha = undefined;
+    this.firstWrite = 0;
+    this.endWrite = this.#raw.length;
+    this.mayHaveMixedAlpha = true;
+    if (this.#raw !== this.composite)
+      for (let i = 0; i < this.#raw.length; i += 4) this.updateComposite(i);
+    this.dirty = { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
+  }
+
   transform(center: { x: number; y: number }, degrees: number, scale: number) {
     const pixels = transformLayer(this.#raw, this.width, this.height, center, degrees, scale);
     this.#raw.set(pixels);

@@ -584,3 +584,5 @@ Blur använder ett radie 3 stort boxfilter med klippta bildkanter och alfaviktat
 ## Lokal neon
 
 Neon beräknar färgskillnader mellan motsatta grannar och blandar en cyan kantbild med originalet. Alfa bevaras och genomskinliga grannar viktas bort. Intensiteten styr blandningen. Neon körs i samma spatiala filterkedja som oskärpa och pixelate, med samma cachegräns. Förhandsvisning, historik och journal använder samma ordning.
+
+Lokal lagersammanfogning kräver intilliggande synliga och olåsta lager med normal blandning och full lageropacitet. Lager med riktade filter avvisas. Källans råa RGBA läggs över destinationen med avrundning till byte. Mellanliggande avrundning kan påverka halvtransparenta pixlar med en byte vid fortsatt sammansättning. Historik och journal återspelar operationen.
