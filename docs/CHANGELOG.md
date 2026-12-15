@@ -1,5 +1,13 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Helskärm
+
+Webbeditorn erbjuder helskärm med status för stöd och fel. Historiken behålls när läget växlas.
+
+## 2026-12-15 | Fas 2 · Tangentbord och förhandsvisning
+
+Escape avbryter ett aktivt drag. Den skrivskyddade förhandsvisningen återför fokus till öppningsknappen vid stängning.
+
 ## 2026-12-15 | Fas 2 · Storleksgenvägar
 
 Webbeditorn kan ändra verktygsstorlek med plus och minus. Den valfria genvägsbindningen lämnar textfält samt Ctrl-, Cmd- och Alt-kombinationer orörda.

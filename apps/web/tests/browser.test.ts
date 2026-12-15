@@ -261,6 +261,82 @@ test("D02 readonly preview displays the drawing and cannot edit its history", as
   assert.deepEqual(errors, []);
 });
 
+test("D02 readonly preview restores keyboard focus after Escape and reopening", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL("/studio/sv", url).href);
+  await page.locator("#workspace").waitFor({ state: "visible" });
+  await page.locator(".paper canvas").click();
+  const opener = page.locator("#openReadonly");
+  const close = page.locator("#closeReadonly");
+  const focused = (selector: string) => page.locator(selector).evaluate((node) => document.activeElement === node);
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await focused("#closeReadonly"), true);
+  assert.equal(await page.locator("#readonlyCanvas").count(), 1);
+  await page.keyboard.press("Escape");
+  await page.locator("#readonlyCanvas").waitFor({ state: "detached" });
+  assert.equal(await focused("#openReadonly"), true);
+  await page.keyboard.press("Enter");
+  assert.equal(await focused("#closeReadonly"), true);
+  assert.equal(await page.locator("#readonlyCanvas").count(), 1);
+  await close.press("Enter");
+  await page.locator("#readonlyCanvas").waitFor({ state: "detached" });
+  assert.equal(await focused("#openReadonly"), true);
+  assert.equal(await page.locator("#undo").isEnabled(), true);
+});
+
+test("D01 Escape cancels an active studio stroke without adding history", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL("/studio/en", url).href);
+  const canvas = page.locator(".paper canvas");
+  await canvas.waitFor({ state: "visible" });
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.3);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 4 });
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  assert.equal(await page.locator("#undo").isEnabled(), false);
+  await canvas.click();
+  assert.equal(await page.locator("#undo").isEnabled(), true);
+});
+
+test("D02 fullscreen preserves the editor and follows external exit", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL("/studio/en", url).href);
+  await page.locator(".paper canvas").waitFor({ state: "visible" });
+  await page.locator(".paper canvas").click();
+  const button = page.locator("#fullscreen");
+  await button.click();
+  await page.waitForFunction(() => document.fullscreenElement?.id === "workspace");
+  assert.equal(await button.getAttribute("aria-pressed"), "true");
+  await page.evaluate(() => document.exitFullscreen());
+  await page.waitForFunction(() => !document.fullscreenElement);
+  await page.waitForFunction(() => document.querySelector("#fullscreen")?.getAttribute("aria-pressed") === "false");
+  assert.equal(await page.locator("#undo").isEnabled(), true);
+
+  const unsupported = await browser.newPage();
+  await unsupported.addInitScript(() => Object.defineProperty(document, "fullscreenEnabled", { value: false }));
+  await unsupported.goto(new URL("/studio/sv", url).href);
+  await unsupported.locator("#workspace").waitFor({ state: "visible" });
+  assert.equal(await unsupported.locator("#fullscreen").isDisabled(), true);
+  assert.match(await unsupported.locator("#fullscreenStatus").innerText(), /stöds inte/);
+});
+
 test("D07 exports the visible drawing as a localized PNG download", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());

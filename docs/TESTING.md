@@ -1,5 +1,9 @@
 # Testning och acceptanskriterier
 
+Det riktade D02-provet kontrollerar helskärm, extern avslutning, bevarad historik och lokaliserat besked när stöd saknas. Node-proven täcker även nekad begäran och avregistrering.
+
+Riktade Edge-prov för D01 och D02 kontrollerar Escape under ritning, nytt drag efter avbrott samt fokusretur och återöppning av skrivskyddad förhandsvisning.
+
 Studioruttens lokala Edge-prov ingår i `pnpm --filter @jackbox/web run test:browser`. Det kontrollerar ritning, språkbyte, historik och exporterade pixlar samt att IndexedDB inte öppnas. Beständig studio och fysisk mobil ingår inte.
 Ett separat prov kontrollerar att avbryt bevarar historiken och att bekräftad ny ritning återställer den.
 Edge-provet för storleksgenvägar kontrollerar reglage, gränser och att textinmatning och ritningshistorik lämnas orörda.

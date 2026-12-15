@@ -2,6 +2,10 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* Webbeditorn kan växla helskärm med Fullscreen API och visar stöd eller fel på båda språken. Dokumentet behålls vid växling. Riktade prov täcker webbläsarens externa avslut och saknat stöd.
+
+* Escape avbryter ett pågående drag utan historikändring. Skrivskyddad förhandsvisning har tangentbordsfokus vid öppning och återför fokus vid stängning. Lokala Edge-prov täcker avbrott och återöppning.
+
 * Lokal studiorutt använder studions dokumentvärd och gemensam editorsession. Webbläsarprovet kontrollerar ritning, språkbyte, läge, historik och PNG-pixlar utan IndexedDB-anrop. Bilden finns endast i minnet. Projektformat, projektlista och automatisk återställning återstår.
 * Studions nya ritning kräver bekräftelse när den aktuella bilden ersätts. Edge-provet kontrollerar avbryt, ny tom historik och bevarat språk.
 * Storleksgenvägarna plus och minus är kopplade till webbens storleksreglage. De följer gränserna 1–100 och ändrar ingen ritoperation. Genvägar i textfält lämnas åt inmatningen.

@@ -25,6 +25,7 @@ const modules = new Map([
   ["/studio/index.js", new URL(import.meta.resolve("@jackbox/drawing-studio"))],
   ["/studio-size.js", new URL("./studio-size.js", import.meta.url)],
   ["/studio-navigation.js", new URL("./studio-navigation.js", import.meta.url)],
+  ["/fullscreen.js", new URL("./fullscreen.js", import.meta.url)],
   ["/playground.js", new URL("./playground.js", import.meta.url)],
   ["/modules/localization/index.js", new URL("../../../modules/localization/index.js", import.meta.url)],
   ["/engine/index.js", new URL(engine)],
@@ -101,6 +102,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  </div>
  <div class="paper"><canvas aria-label="${t.surface}" width="1920" height="1080"></canvas></div>
  <nav id="viewControls" class="view-controls" aria-label="${t.viewControls}">
+ <button id="fullscreen" type="button" aria-pressed="false">${t.fullscreen}</button>
  <button id="zoomOut" type="button" aria-label="${t.zoomOut}" title="${t.zoomOut}">−</button>
  <label><span id="zoomLabel">${t.zoom}</span><input id="zoom" type="range" min="100" max="400" step="25" value="100" aria-label="${t.zoom}"><output for="zoom">100%</output></label>
  <button id="zoomIn" type="button" aria-label="${t.zoomIn}" title="${t.zoomIn}">+</button>
@@ -110,6 +112,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <button id="panRight" type="button" aria-label="${t.panRight}" title="${t.panRight}">→</button>
  <button id="panDown" type="button" aria-label="${t.panDown}" title="${t.panDown}">↓</button>
  </nav>
+ <p id="fullscreenStatus" role="status" aria-live="polite"></p>
  <fieldset id="layerPanel" class="layer-panel">
  <legend id="layersLegend">${t.layers}</legend>
  <button id="addLayer" type="button" aria-describedby="layerLimitHint">${t.addLayer}</button>
@@ -161,7 +164,7 @@ ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</optio
  <dialog id="readonlyDialog" aria-labelledby="readonlyTitle">
  <h2 id="readonlyTitle">${t.readonlyTitle}</h2>
  <div id="readonlyContent"></div>
- <button id="closeReadonly" type="button">${t.readonlyClose}</button>
+ <button id="closeReadonly" type="button" autofocus>${t.readonlyClose}</button>
  </dialog>
  <p id="exportPngStatus" role="status" aria-live="polite"></p>
  <dialog id="clearDialog" aria-labelledby="clearQuestion" aria-describedby="clearHint">

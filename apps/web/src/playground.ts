@@ -21,6 +21,7 @@ import type { Locale } from "@jackbox/types";
 import { drawingMessages, drawingPalette, drawingTools, studioMessages } from "../../../modules/localization/index.ts";
 import { parseStudioSize } from "./studio-size.js";
 import { bindStudioNavigation } from "./studio-navigation.js";
+import { bindFullscreen, type FullscreenState } from "./fullscreen.js";
 
 function element<T extends HTMLElement>(selector: string) {
   const node = document.querySelector<T>(selector);
@@ -79,6 +80,26 @@ function newDocument(): Draft {
 
 function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?: ReturnType<typeof createStudioDocument>) {
   const navigation = studio ? bindStudioNavigation(window) : undefined;
+  const fullscreenButton = element<HTMLButtonElement>("#fullscreen");
+  const fullscreenStatus = element("#fullscreenStatus");
+  let fullscreenState: FullscreenState = { active: false, available: false, pending: false };
+  let fullscreenFailed = false;
+  function renderFullscreen() {
+    const t = drawingMessages[locale];
+    fullscreenButton.textContent = t.fullscreen;
+    fullscreenButton.disabled = !fullscreenState.available || fullscreenState.pending;
+    fullscreenButton.setAttribute("aria-pressed", String(fullscreenState.active));
+    fullscreenStatus.textContent = !fullscreenState.available ? t.fullscreenUnavailable : fullscreenFailed ? t.fullscreenFailed : "";
+  }
+  const fullscreen = bindFullscreen({
+    element: element("#workspace"), button: fullscreenButton,
+    onState(state) {
+      fullscreenState = state;
+      if (state.pending) fullscreenFailed = false;
+      renderFullscreen();
+    },
+    onError() { fullscreenFailed = true; renderFullscreen(); },
+  });
   const tool = element<HTMLSelectElement>("#tool");
   const clear = element<HTMLButtonElement>("#clear");
   const clearDialog = element<HTMLDialogElement>("#clearDialog");
@@ -386,6 +407,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     back.textContent = t.back;
     language.textContent = t.language;
     language.lang = locale === "sv" ? "en" : "sv";
+    renderFullscreen();
     undo.textContent = t.undo;
     redo.textContent = t.redo;
     exportPng.textContent = t.exportPng;
@@ -653,16 +675,21 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     renderFilterControls();
   }
   clear.onclick = () => clearDialog.showModal();
-  element<HTMLButtonElement>("#openReadonly").onclick = () => {
+  const openReadonly = element<HTMLButtonElement>("#openReadonly");
+  openReadonly.onclick = () => {
+    if (readonlyDialog.open) return;
+    readonlyView?.destroy();
     element("#readonlyContent").append(readonlyCanvas);
     readonlyView = bindReadonlyCanvas(readonlyCanvas, engine);
     readonlyDialog.showModal();
   };
   element<HTMLButtonElement>("#closeReadonly").onclick = () => readonlyDialog.close();
   readonlyDialog.addEventListener("close", () => {
+    if (readonlyDialog.open) return;
     readonlyView?.destroy();
     readonlyView = undefined;
     readonlyCanvas.remove();
+    openReadonly.focus({ preventScroll: true });
   });
   element("#cancel").onclick = () => clearDialog.close();
   element("#confirmClear").onclick = () => {
@@ -708,6 +735,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   window.addEventListener("pagehide", (e) => {
     if (!e.persisted) {
       navigation?.destroy();
+      fullscreen.destroy();
       shortcuts.destroy();
       session.destroy();
       readonlyView?.destroy();
