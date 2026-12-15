@@ -24,6 +24,7 @@ const zod = pathToFileURL(createRequire(types).resolve("zod"));
 const modules = new Map([
   ["/studio/index.js", new URL(import.meta.resolve("@jackbox/drawing-studio"))],
   ["/studio-size.js", new URL("./studio-size.js", import.meta.url)],
+  ["/studio-navigation.js", new URL("./studio-navigation.js", import.meta.url)],
   ["/playground.js", new URL("./playground.js", import.meta.url)],
   ["/modules/localization/index.js", new URL("../../../modules/localization/index.js", import.meta.url)],
   ["/engine/index.js", new URL(engine)],

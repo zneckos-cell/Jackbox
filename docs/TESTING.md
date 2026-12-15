@@ -4,6 +4,7 @@ Studioruttens lokala Edge-prov ingår i `pnpm --filter @jackbox/web run test:bro
 Ett separat prov kontrollerar att avbryt bevarar historiken och att bekräftad ny ritning återställer den.
 Edge-provet för storleksgenvägar kontrollerar reglage, gränser och att textinmatning och ritningshistorik lämnas orörda.
 Storleksvalet i studion provas med ogiltig bildyta och export av 640×480. Enhetstester täcker dimensionsgränserna.
+Navigeringsvakten provas med rena och ändrade dokument. Edge kontrollerar att avbruten navigering bevarar bilden.
 
 Det lokala webbläsarprovet `pnpm --filter @jackbox/web run test:browser` bygger även värdarna för ritstudio och Rita & rösta. Provet kontrollerar PNG-signatur, dimensioner och att den stängda lokala editorn inte längre reagerar på historikknappen. Serverbehörighet och deadline ingår inte.
 

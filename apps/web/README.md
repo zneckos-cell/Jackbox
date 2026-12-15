@@ -8,6 +8,8 @@
 
 I dialogen kan bredd och höjd anges i hela pixlar. Varje mått får vara 1–4096 och bildytan högst 8 847 360 pixlar enligt dokumentkontraktet. Ogiltiga mått lämnar den befintliga ritningen kvar. PNG får den valda storleken.
 
+När ritningen har ändrats begär webbläsaren bekräftelse vid omladdning eller navigering bort. Bekräftad ny ritning använder studions egen dialog. PNG-export sparar en slutbild och bevarar inte redigerbar historik.
+
 Studions bild finns endast i minnet och försvinner när sidan lämnas eller laddas om. Projektlista, redigerbart projektformat och automatisk återställning återstår. Ritprovets separata IndexedDB-journal påverkas inte.
 
 Fas 1, första lokala provet. Kör från projektroten efter installation enligt rotens README.

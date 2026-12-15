@@ -20,6 +20,7 @@ import {
 import type { Locale } from "@jackbox/types";
 import { drawingMessages, drawingPalette, drawingTools, studioMessages } from "../../../modules/localization/index.ts";
 import { parseStudioSize } from "./studio-size.js";
+import { bindStudioNavigation } from "./studio-navigation.js";
 
 function element<T extends HTMLElement>(selector: string) {
   const node = document.querySelector<T>(selector);
@@ -77,6 +78,7 @@ function newDocument(): Draft {
 }
 
 function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?: ReturnType<typeof createStudioDocument>) {
+  const navigation = studio ? bindStudioNavigation(window) : undefined;
   const tool = element<HTMLSelectElement>("#tool");
   const clear = element<HTMLButtonElement>("#clear");
   const clearDialog = element<HTMLDialogElement>("#clearDialog");
@@ -99,6 +101,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
         return;
       }
       const query = new URLSearchParams({ width: String(dimensions.width), height: String(dimensions.height) });
+      navigation?.allowNavigation();
       window.location.replace(`/studio/${locale}?${query}`);
     };
   }
@@ -622,6 +625,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     canvas.addEventListener(event, updateTool);
 
   function handleOperation(op: DrawingOperation) {
+    navigation?.markDirty();
     readonlyView?.refresh();
     operations.push(op);
     notice.dataset.revision = String(engine.getDocumentMeta().revision);
@@ -703,6 +707,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   });
   window.addEventListener("pagehide", (e) => {
     if (!e.persisted) {
+      navigation?.destroy();
       shortcuts.destroy();
       session.destroy();
       readonlyView?.destroy();

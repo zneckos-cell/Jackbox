@@ -1760,3 +1760,27 @@ test("D07 studio validates custom dimensions and exports the new size", async (t
   assert.equal(png.readUInt32BE(16), 640);
   assert.equal(png.readUInt32BE(20), 480);
 });
+
+test("D07 dirty studio warns on leaving and preserves the drawing when dismissed", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL("/studio/sv", url).href);
+  await page.locator("#workspace").waitFor({ state: "visible" });
+  await page.locator("canvas").click();
+  assert.equal(await page.locator("#undo").isEnabled(), true);
+  const pending = page.waitForEvent("dialog");
+  const reload = page.reload({ waitUntil: "commit", timeout: 5000 }).catch(() => null);
+  const dialog = await pending;
+  assert.equal(dialog.type(), "beforeunload");
+  await dialog.dismiss();
+  await reload;
+  assert.equal(page.isClosed(), false);
+  assert.equal(await page.locator("#undo").isEnabled(), true);
+  await page.locator("#newDrawing").click();
+  await page.locator("#confirmNew").click();
+  await page.locator("#workspace").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#undo").isEnabled(), false);
+});
