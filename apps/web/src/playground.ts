@@ -21,6 +21,7 @@ import { bindPanelPreferences, setPanelVisibility, type PanelVisibility } from "
 import { bindPanelOrder } from "@jackbox/drawing-ui/panel-order";
 import { bindPanelSize, type PanelSize } from "@jackbox/drawing-ui/panel-size";
 import { bindEditableLayer } from "@jackbox/drawing-ui/editable-layer";
+import { bindExternalInputGuard } from "@jackbox/drawing-ui/external-input-guard";
 import {
   DrawingId,
   LayerId,
@@ -92,6 +93,7 @@ function newDocument(): Draft {
 }
 
 function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?: ReturnType<typeof createStudioDocument>) {
+  const externalInputGuard = bindExternalInputGuard(document.documentElement);
   const textDraftInput = element<HTMLInputElement>("#textDraftInput");
   const textDraft = bindTextDraft({
     dialog: element("#textDraftDialog"), form: element("#textDraftForm"), input: textDraftInput,
@@ -1099,6 +1101,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       panelOrder.destroy();
       panelSize.destroy();
       editableLayer?.destroy();
+      externalInputGuard.destroy();
     }
   });
 }

@@ -2,6 +2,8 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* D09 har lokalt skydd mot externa filer och bilder via klippbord och släpp. Edge provar skyddet och intern lagerdragning. Tävlingsserverns behörighetskontroll återstår.
+
 * Enkelt läge väljer ett synligt olåst lager när det finns. Annars visas en uttrycklig åtgärd för att skapa lager eller öppna avancerat läge vid lagergränsen. Lägesbyte ändrar inte dokumentet.
 
 * Oskärpa stöds lokalt i engine 0.9 med alfaviktat boxfilter. Modul- och Edge-prov täcker filterordning, förhandsvisning, historik och återläsning. Målutrustning är fortsatt öppen.

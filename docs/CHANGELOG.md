@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Extern bildinmatning
+
+Webbeditorn blockerar externa filer och bilder vid klistring och släpp. Textinmatning och intern lagerdragning fungerar fortsatt.
+
 ## 2026-12-15 | Fas 2 · Säkert enkelt läge
 
 Enkel editor visar hur spelaren väljer eller skapar ett synligt olåst lager när aktivt lager inte går att använda.

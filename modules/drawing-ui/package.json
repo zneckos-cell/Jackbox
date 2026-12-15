@@ -11,6 +11,7 @@
     "./controls": "./dist/editor-controls.js",
     "./document": "./dist/editor-document.js",
     "./editable-layer": "./dist/editable-layer.js",
+    "./external-input-guard": "./dist/external-input-guard.js",
     "./filter-panel": "./dist/filter-panel.js",
     "./filter-removal": "./dist/filter-removal.js",
     "./panel-preferences": "./dist/panel-preferences.js",

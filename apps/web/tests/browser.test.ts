@@ -2853,6 +2853,34 @@ test("D04 layer transform rotates and preserves history on cancel undo and redo"
   assert.deepEqual(await pixel(0.5, 0.7), original);
 });
 
+test("D09 external images are blocked while text input remains available", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL("/studio/sv?width=640&height=480", url).href);
+  await page.locator("#workspace").waitFor({ state: "visible" });
+  const result = await page.evaluate(() => {
+    const canvas = document.querySelector("canvas");
+    const input = document.querySelector<HTMLInputElement>("#caption");
+    if (!canvas || !input) throw Error("missingEditor");
+    const image = new DataTransfer();
+    image.items.add(new File([new Uint8Array([137, 80, 78, 71])], "image.png", { type: "image/png" }));
+    const paste = new ClipboardEvent("paste", { clipboardData: image, bubbles: true, cancelable: true });
+    const drop = new DragEvent("drop", { dataTransfer: image, bubbles: true, cancelable: true });
+    canvas.dispatchEvent(paste);
+    canvas.dispatchEvent(drop);
+    const text = new DataTransfer();
+    text.setData("text/plain", "hello");
+    const textPaste = new ClipboardEvent("paste", { clipboardData: text, bubbles: true, cancelable: true });
+    input.dispatchEvent(textPaste);
+    return { paste: paste.defaultPrevented, drop: drop.defaultPrevented, text: textPaste.defaultPrevented };
+  });
+  assert.deepEqual(result, { paste: true, drop: true, text: false });
+  assert.equal(await page.locator("#notice").getAttribute("data-revision"), "0");
+});
+
 test("D02 simple mode protects hidden and locked layers", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());
