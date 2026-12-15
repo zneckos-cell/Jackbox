@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [switch]$SkipBuild,
     [switch]$Accounts,
@@ -185,9 +185,10 @@ try {
         $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $webPort)
         try { $probe.Start() } finally { $probe.Stop() }
         # Capture local credentials without printing them or writing them to disk.
-        $raw = & npx --yes supabase@3.6.0 status --output json 2>$null
-        if ($LASTEXITCODE -ne 0) { throw 'Starta lokal Supabase med npx supabase@3.6.0 start först.' }
-        $status = ($raw -join "`n") | ConvertFrom-Json
+        . (Join-Path $PSScriptRoot 'Local-SupabaseCli.ps1')
+        $result = Invoke-LocalSupabase status
+        if ($result.ExitCode -ne 0) { throw 'Starta lokal Supabase med Start-LocalAccounts.ps1 först.' }
+        $status = $result.Output | ConvertFrom-Json
         if (-not $status.API_URL -or -not $status.DB_URL -or -not $status.PUBLISHABLE_KEY) {
             throw 'Lokala Supabase-uppgifter saknas.'
         }
@@ -198,7 +199,7 @@ try {
         $env:JACKBOX_ACCOUNT_DATABASE_URL = [string]$status.DB_URL
         $env:JACKBOX_SUPABASE_URL = [string]$status.API_URL
         $env:JACKBOX_SUPABASE_PUBLISHABLE_KEY = [string]$status.PUBLISHABLE_KEY
-        $raw = $null
+        $result = $null
         $status = $null
     } else {
         $webPort = Get-LoopbackPort
