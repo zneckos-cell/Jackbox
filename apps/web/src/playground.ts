@@ -11,6 +11,7 @@ import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
 import { bindTextDraft } from "@jackbox/drawing-ui/text-draft";
 import { bindLayerTransformControls, defaultLayerTransform } from "@jackbox/drawing-ui/layer-transform-controls";
 import { bindLayerMergeControls } from "@jackbox/drawing-ui/layer-merge-controls";
+import { bindFilterTarget, filterTargetAvailability } from "@jackbox/drawing-ui/filter-target";
 import type { EditorControlState } from "@jackbox/drawing-ui/controls";
 import type { EditorActionPoint } from "@jackbox/drawing-ui/tool-actions";
 import { renderLayerPanel, type LayerPanelAction } from "@jackbox/drawing-ui/layer-panel";
@@ -133,7 +134,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   transformOpen.onclick = () => {
     const meta = engine.getDocumentMeta();
     const layer = meta.orderedLayers.find((entry) => entry.id === engine.getActiveLayer());
-    if ((meta.engineVersion !== "0.11.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION) || !layer || layer.locked || !layer.visible) return;
+    if ((meta.engineVersion !== "0.11.0" && meta.engineVersion !== "0.12.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION) || !layer || layer.locked || !layer.visible) return;
     if (filterPreviewTarget !== undefined) resetFilterPreview("stale");
     transformLayerId = layer.id;
     transformControls.setValues(defaultLayerTransform);
@@ -144,7 +145,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     confirm: element("#layerMergeConfirm"), cancel: element("#layerMergeCancel"),
     getState() {
       const meta = engine.getDocumentMeta();
-      return { supported: meta.engineVersion === DRAWING_ENGINE_VERSION, layers: meta.orderedLayers,
+      return { supported: meta.engineVersion === "0.12.0" || meta.engineVersion === DRAWING_ENGINE_VERSION, layers: meta.orderedLayers,
         filters: meta.committedFilters, activeId: engine.getActiveLayer() };
     },
     onMerge({ source, destination }) {
@@ -359,12 +360,14 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
 
   function renderFilterControls() {
     const meta = engine.getDocumentMeta();
+    filterTargetControls.refresh();
+    element("#filterTargetHint").hidden = meta.engineVersion !== DRAWING_ENGINE_VERSION;
     element<HTMLOptionElement>("#filterContrastOption").disabled =
-      meta.engineVersion !== "0.4.0" && meta.engineVersion !== "0.5.0" && meta.engineVersion !== "0.6.0" && meta.engineVersion !== "0.7.0" && meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== "0.11.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
-    element<HTMLOptionElement>("#filterVividOption").disabled = meta.engineVersion !== "0.7.0" && meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== "0.11.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
-    element<HTMLOptionElement>("#filterPixelateOption").disabled = meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== "0.11.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
-    element<HTMLOptionElement>("#filterBlurOption").disabled = meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== "0.11.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
-    element<HTMLOptionElement>("#filterNeonOption").disabled = meta.engineVersion !== "0.10.0" && meta.engineVersion !== "0.11.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+      meta.engineVersion !== "0.4.0" && meta.engineVersion !== "0.5.0" && meta.engineVersion !== "0.6.0" && meta.engineVersion !== "0.7.0" && meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== "0.11.0" && meta.engineVersion !== "0.12.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterVividOption").disabled = meta.engineVersion !== "0.7.0" && meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== "0.11.0" && meta.engineVersion !== "0.12.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterPixelateOption").disabled = meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== "0.11.0" && meta.engineVersion !== "0.12.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterBlurOption").disabled = meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== "0.11.0" && meta.engineVersion !== "0.12.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterNeonOption").disabled = meta.engineVersion !== "0.10.0" && meta.engineVersion !== "0.11.0" && meta.engineVersion !== "0.12.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
     element<HTMLOptionElement>("#filterSepiaOption").disabled = meta.engineVersion === "0.1.0" || meta.engineVersion === "0.2.0";
     element<HTMLOptionElement>("#filterGrayscaleOption").disabled = meta.engineVersion === "0.1.0";
     if (filterPreset.selectedOptions[0]?.disabled) filterPreset.value = "invert";
@@ -372,25 +375,28 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     const activeId = engine.getActiveLayer();
     const activeIndex = meta.orderedLayers.findIndex((layer) => layer.id === activeId);
     const activeLayer = meta.orderedLayers[activeIndex];
-    const layerName = activeLayer ? displayLayerName(activeLayer.name) : "";
-    const layerIsAvailable = Boolean(activeLayer && !activeLayer.locked && activeLayer.visible);
+    const target = filterTargetControls.getTarget() === "composite" ? "composite" : activeId;
+    const layerName = target === "composite" ? drawingMessages[locale].filterCompositeName : activeLayer ? displayLayerName(activeLayer.name) : "";
+    const availability = filterTargetAvailability({ supported: meta.engineVersion === DRAWING_ENGINE_VERSION, activeId, layers: meta.orderedLayers });
+    const layerIsAvailable = target === "composite" ? availability.composite : availability.layer;
     if (
       filterPreviewTarget !== undefined &&
-      (!layerIsAvailable || filterPreviewTarget !== activeId || filterPreviewRevision !== meta.revision)
+      (!layerIsAvailable || filterPreviewTarget !== target || filterPreviewRevision !== meta.revision)
     )
       resetFilterPreview("stale");
 
     const previewActive = filterPreviewTarget !== undefined;
 
     let message: FilterMessage;
-    if (!activeLayer?.locked && activeLayer && !activeLayer.visible) message = "hidden";
-    else if (!activeLayer || activeLayer.locked) message = "locked";
+    if (target === "composite" && !availability.composite) message = "locked";
+    else if (target !== "composite" && !activeLayer?.locked && activeLayer && !activeLayer.visible) message = "hidden";
+    else if (!layerIsAvailable) message = "locked";
     else if (previewActive) message = "previewing";
     else if (filterMessage === "cancelled" || filterMessage === "stale" || filterMessage === "failed")
       message = filterMessage;
     else if (
       meta.committedFilters.some(
-        (filter) => filter.target === activeId && filter.preset === preset,
+        (filter) => filter.target === target && filter.preset === preset,
       )
     )
       message = "applied";
@@ -419,11 +425,11 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       sepia: t.filterSepiaName, contrast: t.filterContrastName, vivid: t.filterVividName, pixelate: t.filterPixelateName, blur: t.filterBlurName, neon: t.filterNeonName,
     };
     const entries = meta.committedFilters.flatMap((filter, index) => {
-      if (filter.target !== activeId) return [];
+      if (filter.target !== target) return [];
       const name = names[filter.preset as typeof preset] ?? t.filterHistory;
       return [{ index, label: `${index + 1} · ${name} · ${Math.round(filter.intensity * 100)}%` }];
     });
-    const supportsRemoval = meta.engineVersion === "0.5.0" || meta.engineVersion === "0.6.0" || meta.engineVersion === "0.7.0" || meta.engineVersion === "0.8.0" || meta.engineVersion === "0.9.0" || meta.engineVersion === "0.10.0" || meta.engineVersion === "0.11.0" || meta.engineVersion === DRAWING_ENGINE_VERSION;
+    const supportsRemoval = meta.engineVersion === "0.5.0" || meta.engineVersion === "0.6.0" || meta.engineVersion === "0.7.0" || meta.engineVersion === "0.8.0" || meta.engineVersion === "0.9.0" || meta.engineVersion === "0.10.0" || meta.engineVersion === "0.11.0" || meta.engineVersion === "0.12.0" || meta.engineVersion === DRAWING_ENGINE_VERSION;
     filterRemoval.refresh(entries, supportsRemoval && layerIsAvailable);
     element("#filterRemovalStatus").textContent = !supportsRemoval ? t.filterRemoveUnavailable
       : filterRemovalMessage === "removed" ? t.filterRemoved
@@ -433,10 +439,12 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
 
   function previewFilter() {
     const meta = engine.getDocumentMeta();
-    const target = engine.getActiveLayer();
-    const layer = meta.orderedLayers.find((entry) => entry.id === target);
-    if (!layer || layer.locked || !layer.visible) {
-      filterMessage = layer?.locked ? "locked" : "hidden";
+    const activeId = engine.getActiveLayer();
+    const target = filterTargetControls.getTarget() === "composite" ? "composite" : activeId;
+    const layer = meta.orderedLayers.find((entry) => entry.id === activeId);
+    const availability = filterTargetAvailability({ supported: meta.engineVersion === DRAWING_ENGINE_VERSION, activeId, layers: meta.orderedLayers });
+    if (target === "composite" ? !availability.composite : !availability.layer) {
+      filterMessage = target === "composite" || layer?.locked ? "locked" : "hidden";
       renderFilterControls();
       return;
     }
@@ -465,14 +473,13 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   function commitFilterPreview() {
     const meta = engine.getDocumentMeta();
     const activeId = engine.getActiveLayer();
-    const layer = meta.orderedLayers.find((entry) => entry.id === activeId);
+    const target = filterTargetControls.getTarget() === "composite" ? "composite" : activeId;
+    const availability = filterTargetAvailability({ supported: meta.engineVersion === DRAWING_ENGINE_VERSION, activeId, layers: meta.orderedLayers });
     if (
       filterPreviewTarget === undefined ||
-      filterPreviewTarget !== activeId ||
+      filterPreviewTarget !== target ||
       filterPreviewRevision !== meta.revision ||
-      !layer ||
-      layer.locked ||
-      !layer.visible
+      (target === "composite" ? !availability.composite : !availability.layer)
     ) {
       resetFilterPreview("stale");
       renderFilterControls();
@@ -486,6 +493,17 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   }
 
   const filterIntensity = element<HTMLInputElement>("#filterIntensity");
+  const filterTargetControls = bindFilterTarget({
+    select: element("#filterTarget"), layerOption: element("#filterTargetLayer"), compositeOption: element("#filterTargetComposite"),
+    getState() {
+      const meta = engine.getDocumentMeta();
+      return { supported: meta.engineVersion === DRAWING_ENGINE_VERSION, activeId: engine.getActiveLayer(), layers: meta.orderedLayers };
+    },
+    onChange() {
+      if (filterPreviewTarget !== undefined) resetFilterPreview("cancelled");
+      renderFilterControls();
+    },
+  });
   const filterIntensityOutput = element<HTMLOutputElement>("#filterIntensityOutput");
   const filterControls = bindFilterPanel({
     preset: filterPreset,
@@ -691,6 +709,10 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     element("#layerTransformConfirm").textContent = t.transformConfirm;
     element("#layerLimitHint").textContent = t.layerLimit;
     element("#filterLegend").textContent = t.filterPanel;
+    element("#filterTargetLabel").textContent = t.filterTarget;
+    element("#filterTargetLayer").textContent = t.filterTargetLayer;
+    element("#filterTargetComposite").textContent = t.filterTargetComposite;
+    element("#filterTargetHint").textContent = t.filterCompositeLocked;
     element("#filterPresetLabel").textContent = t.filterPreset;
     element("#filterInvertOption").textContent = t.filterInvert;
     element("#filterGrayscaleOption").textContent = t.filterGrayscale;
@@ -793,13 +815,13 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     mergeControls.refresh();
     const meta = engine.getDocumentMeta();
     const active = meta.orderedLayers.find((layer) => layer.id === engine.getActiveLayer());
-    transformOpen.disabled = meta.engineVersion !== "0.11.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION || !active || active.locked || !active.visible;
+    transformOpen.disabled = meta.engineVersion !== "0.11.0" && meta.engineVersion !== "0.12.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION || !active || active.locked || !active.visible;
     renderLayerPanel({
       layers: engine.getDocumentMeta().orderedLayers,
       activeLayerId: engine.getActiveLayer(),
       labels: t,
       blend: {
-        available: engine.getDocumentMeta().engineVersion === "0.6.0" || engine.getDocumentMeta().engineVersion === "0.7.0" || engine.getDocumentMeta().engineVersion === "0.8.0" || engine.getDocumentMeta().engineVersion === "0.9.0" || engine.getDocumentMeta().engineVersion === "0.10.0" || engine.getDocumentMeta().engineVersion === "0.11.0" || engine.getDocumentMeta().engineVersion === DRAWING_ENGINE_VERSION,
+        available: engine.getDocumentMeta().engineVersion === "0.6.0" || engine.getDocumentMeta().engineVersion === "0.7.0" || engine.getDocumentMeta().engineVersion === "0.8.0" || engine.getDocumentMeta().engineVersion === "0.9.0" || engine.getDocumentMeta().engineVersion === "0.10.0" || engine.getDocumentMeta().engineVersion === "0.11.0" || engine.getDocumentMeta().engineVersion === "0.12.0" || engine.getDocumentMeta().engineVersion === DRAWING_ENGINE_VERSION,
         labels: {
           label: t.blend, forLayer: t.blendForLayer, normal: t.blendNormal,
           multiply: t.blendMultiply, screen: t.blendScreen, overlay: t.blendOverlay,
@@ -1024,6 +1046,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       mergeControls.destroy();
       readonlyView?.destroy();
       filterControls.destroy();
+      filterTargetControls.destroy();
       filterRemoval.destroy();
       panelPreferences.destroy();
       panelOrder.destroy();

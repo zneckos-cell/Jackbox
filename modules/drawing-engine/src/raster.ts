@@ -83,15 +83,20 @@ export class Raster {
     this.clear();
   }
 
+  hasBackground(color: string) {
+    const bytes = rgba(color);
+    return this.background.every((value, index) => value === bytes[index]);
+  }
+
   filteredComposite(filters: readonly FilterOperation["payload"][]) {
-    const source = new Raster(this.width, this.height, "#00000000");
-    source.#raw.set(this.composite);
-    source.hasContent = true;
-    return source.filtered(filters);
+    return this.filterPixels(this.composite.slice(), filters, true);
   }
 
   filtered(filters: readonly FilterOperation["payload"][]) {
-    let pixels = this.#raw.slice();
+    return this.filterPixels(this.#raw.slice(), filters, this.hasContent);
+  }
+
+  private filterPixels(pixels: Uint8ClampedArray<ArrayBuffer>, filters: readonly FilterOperation["payload"][], hasContent: boolean) {
     for (const filter of filters) {
       if (filter.preset === "neon") pixels = neon(pixels, this.width, this.height, filter.intensity);
       else if (filter.preset === "blur") pixels = blur(pixels, this.width, this.height, filter.intensity);
@@ -108,7 +113,7 @@ export class Raster {
     }
     const result = new Raster(this.width, this.height, "#00000000");
     result.#raw.set(pixels);
-    result.hasContent = this.hasContent;
+    result.hasContent = hasContent;
     return result;
   }
 

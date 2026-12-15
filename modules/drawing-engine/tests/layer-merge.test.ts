@@ -21,6 +21,8 @@ test("layer merge requires engine version 0.12", () => {
   assert.ok(engine.applyOperation(operation("layerTransform", {
     layerId: top, center: { x: 0.5, y: 0.5, pressure: 1 }, degrees: 90, scale: 1,
   })).ok);
+  const mergeEngine = createPenDocument({ ...initial, engineVersion: "0.12.0" });
+  assert.ok(mergeEngine.applyOperation(operation("layerMerge", { layerId: top, into: bottom })).ok);
 });
 
 test("layer merge validates adjacency and locks and restores history", async () => {

@@ -2966,4 +2966,23 @@ test("D05 composite filter follows layer filters and preserves history", async (
   await page.locator("#redo").click();
   await waitPixel(0.3, [255, 0, 0, 255]);
   await waitPixel(0.7, [255, 255, 0, 255]);
+  const download = page.waitForEvent("download");
+  await page.locator("#exportPng").click();
+  const stream = await (await download).createReadStream();
+  assert.ok(stream);
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  const pixels = await page.evaluate(async (encoded) => {
+    const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d");
+    if (!context) throw Error("missingContext");
+    context.drawImage(image, 0, 0);
+    image.close();
+    return [0.3, 0.7].map((x) => Array.from(context.getImageData(Math.round(x * (canvas.width - 1)), Math.round(0.5 * (canvas.height - 1)), 1, 1).data));
+  }, Buffer.concat(chunks).toString("base64"));
+  assert.deepEqual(pixels, [[255, 0, 0, 255], [255, 255, 0, 255]]);
 });

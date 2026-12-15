@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Helbildsfilter
+
+Filter kan tillämpas på hela den synliga bilden efter lagerfilter och blandning. Val, förhandsvisning och historik stöds lokalt.
+
 ## 2026-12-15 | Fas 2 · Lagersammanfogning
 
 Två intilliggande kompatibla lager kan sammanfogas lokalt med bekräftelse och historik.

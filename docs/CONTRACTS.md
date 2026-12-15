@@ -1,6 +1,8 @@
-# Samarbetskontrakt · 0.13.0 lokal lagersammanfogning
+# Samarbetskontrakt · 0.14.0 lokala helbildsfilter
 
-Kontrakt 0.13.0 läser engineVersion 0.1–0.12. Lokal sammanfogning kräver 0.12 och använder befintligt layerMerge. Se [ADR 0024](decisions/0024-local-layer-merge.md).
+Kontrakt 0.14.0 läser engineVersion 0.1–0.13. Helbildsfilter kräver 0.13 och använder befintligt filterApply med målet composite. Se [ADR 0025](decisions/0025-local-composite-filters.md).
+
+Lokal sammanfogning kräver 0.12 och använder befintligt layerMerge. Se [ADR 0024](decisions/0024-local-layer-merge.md).
 
 Lagertransform kräver 0.11 och använder befintligt layerTransform. Se [ADR 0023](decisions/0023-local-layer-transform.md).
 

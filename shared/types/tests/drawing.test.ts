@@ -175,6 +175,13 @@ test("D05 neon metadata requires engine version 0.10", () => {
   assert.equal(DrawingDocument.safeParse({ ...doc, engineVersion: DRAWING_ENGINE_VERSION, committedFilters }).success, true);
 });
 
+test("D05 composite filters require engine version 0.13", () => {
+  const committedFilters = [{ target: "composite", preset: "invert", intensity: 1 }];
+  for (const engineVersion of ["0.1.0", "0.9.0", "0.10.0", "0.11.0", "0.12.0"])
+    assert.equal(DrawingDocument.safeParse({ ...doc, engineVersion, committedFilters }).success, false);
+  assert.equal(DrawingDocument.safeParse({ ...doc, engineVersion: DRAWING_ENGINE_VERSION, committedFilters }).success, true);
+});
+
 test("D05 sepia metadata requires engine version 0.3", () => {
   const committedFilters = [{ target: layer.id, preset: "sepia", intensity: 1 }];
   for (const engineVersion of ["0.1.0", "0.2.0"])

@@ -236,13 +236,13 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   function validateFilter(payload: FilterOperation["payload"], trustedReplay: boolean): DrawingResult {
     if (
       !(payload.preset === "invert" ||
-        (payload.preset === "grayscale" && (doc.engineVersion === "0.2.0" || doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === "0.11.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
-        (payload.preset === "sepia" && (doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === "0.11.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
-        (payload.preset === "vivid" && (doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === "0.11.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
-        (payload.preset === "pixelate" && (doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === "0.11.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
-        (payload.preset === "blur" && (doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === "0.11.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
-        (payload.preset === "neon" && (doc.engineVersion === "0.10.0" || doc.engineVersion === "0.11.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
-        (payload.preset === "contrast" && (doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === "0.11.0" || doc.engineVersion === DRAWING_ENGINE_VERSION))) ||
+        (payload.preset === "grayscale" && (doc.engineVersion === "0.2.0" || doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === "0.11.0" || doc.engineVersion === "0.12.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "sepia" && (doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === "0.11.0" || doc.engineVersion === "0.12.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "vivid" && (doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === "0.11.0" || doc.engineVersion === "0.12.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "pixelate" && (doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === "0.11.0" || doc.engineVersion === "0.12.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "blur" && (doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === "0.11.0" || doc.engineVersion === "0.12.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "neon" && (doc.engineVersion === "0.10.0" || doc.engineVersion === "0.11.0" || doc.engineVersion === "0.12.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "contrast" && (doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === "0.9.0" || doc.engineVersion === "0.10.0" || doc.engineVersion === "0.11.0" || doc.engineVersion === "0.12.0" || doc.engineVersion === DRAWING_ENGINE_VERSION))) ||
       unfinishedStroke() ||
       drag
     )
@@ -311,9 +311,9 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       op.kind === "layerReorder" ||
       op.kind === "layerRename"
     ) {
-      if (op.kind === "layerTransform" && doc.engineVersion !== "0.11.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) return invalid;
-      if (op.kind === "layerMerge" && doc.engineVersion !== DRAWING_ENGINE_VERSION) return invalid;
-      if (op.kind === "layerBlend" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== "0.7.0" && doc.engineVersion !== "0.8.0" && doc.engineVersion !== "0.9.0" && doc.engineVersion !== "0.10.0" && doc.engineVersion !== "0.11.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) return invalid;
+      if (op.kind === "layerTransform" && doc.engineVersion !== "0.11.0" && doc.engineVersion !== "0.12.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) return invalid;
+      if (op.kind === "layerMerge" && doc.engineVersion !== "0.12.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) return invalid;
+      if (op.kind === "layerBlend" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== "0.7.0" && doc.engineVersion !== "0.8.0" && doc.engineVersion !== "0.9.0" && doc.engineVersion !== "0.10.0" && doc.engineVersion !== "0.11.0" && doc.engineVersion !== "0.12.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) return invalid;
       if (open || (op.kind === "layerCreate" && doc.orderedLayers.length >= MAX_DRAWING_LAYERS)) return invalid;
       if (op.kind === "layerDuplicate" && (doc.orderedLayers.length >= MAX_DRAWING_LAYERS || doc.orderedLayers.some((entry) => entry.id === op.payload.newLayerId))) return invalid;
       if (op.kind === "layerRemove" && doc.orderedLayers.length <= 1) return invalid;
@@ -381,7 +381,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       done.push(group);
       undone.length = 0;
     } else if (op.kind === "filterRemove") {
-      if ((doc.engineVersion !== "0.5.0" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== "0.7.0" && doc.engineVersion !== "0.8.0" && doc.engineVersion !== "0.9.0" && doc.engineVersion !== "0.10.0" && doc.engineVersion !== "0.11.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) || open) return invalid;
+      if ((doc.engineVersion !== "0.5.0" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== "0.7.0" && doc.engineVersion !== "0.8.0" && doc.engineVersion !== "0.9.0" && doc.engineVersion !== "0.10.0" && doc.engineVersion !== "0.11.0" && doc.engineVersion !== "0.12.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) || open) return invalid;
       const filter = doc.committedFilters[op.payload.index];
       if (!filter) return invalid;
       const target = doc.orderedLayers.find((entry) => entry.id === filter.target);
@@ -477,7 +477,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     const isSingleLayer = doc.orderedLayers.length === 1;
     const onlyLayer = doc.orderedLayers[0];
     const onlyRaster = onlyLayer ? rasters.get(onlyLayer.id) : undefined;
-    if (isSingleLayer && onlyLayer?.blendMode === "normal" && !filterPreview && !doc.committedFilters.length && !previewLayerId && onlyLayer?.visible && onlyLayer.opacity === 1 && onlyRaster) return onlyRaster;
+    if (isSingleLayer && onlyLayer?.blendMode === "normal" && !filterPreview && !doc.committedFilters.length && !previewLayerId && onlyLayer?.visible && onlyLayer.opacity === 1 && onlyRaster?.hasBackground(doc.background)) return onlyRaster;
     const layers = doc.orderedLayers.flatMap((meta) => {
       const raster = rasters.get(meta.id);
       return meta.visible && raster ? [{ ...layerSource(raster, meta.id), opacity: meta.opacity, blendMode: meta.blendMode }] : [];
@@ -571,11 +571,21 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     return compositeRaster;
   }
   // Composite effects operate on the finished visible image, after layer effects and blending.
+  let compositeFilterCache: { revision: number; preview: FilterOperation | undefined; raster: Raster } | undefined;
   function visibleRaster() {
-    const base = baseVisibleRaster();
     const filters = doc.committedFilters.filter((filter) => filter.target === "composite");
     if (filterPreview?.payload.target === "composite") filters.push(filterPreview.payload);
-    return filters.length ? base.filteredComposite(filters) : base;
+    if (!filters.length) {
+      compositeFilterCache = undefined;
+      return baseVisibleRaster();
+    }
+    if (!drag && compositeFilterCache?.revision === doc.revision && compositeFilterCache.preview === filterPreview)
+      return compositeFilterCache.raster;
+    compositeFilterCache = undefined;
+    const raster = baseVisibleRaster().filteredComposite(filters);
+    // A stroke can change pixels without consuming a document revision.
+    if (!drag) compositeFilterCache = { revision: doc.revision, preview: filterPreview, raster };
+    return raster;
   }
   async function exportPNG(): Promise<DrawingResult<Uint8Array>> {
     const exportFailure: DrawingResult<Uint8Array> = { ok: false, code: "invalidOperation" };
