@@ -226,10 +226,11 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   function validateFilter(payload: FilterOperation["payload"], trustedReplay: boolean): DrawingResult {
     if (
       !(payload.preset === "invert" ||
-        (payload.preset === "grayscale" && (doc.engineVersion === "0.2.0" || doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
-        (payload.preset === "sepia" && (doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
-        (payload.preset === "vivid" && doc.engineVersion === DRAWING_ENGINE_VERSION) ||
-        (payload.preset === "contrast" && (doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === DRAWING_ENGINE_VERSION))) ||
+        (payload.preset === "grayscale" && (doc.engineVersion === "0.2.0" || doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "sepia" && (doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "vivid" && (doc.engineVersion === "0.7.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "pixelate" && doc.engineVersion === DRAWING_ENGINE_VERSION) ||
+        (payload.preset === "contrast" && (doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === DRAWING_ENGINE_VERSION))) ||
       unfinishedStroke() ||
       drag
     )
@@ -291,7 +292,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       op.kind === "layerReorder" ||
       op.kind === "layerRename"
     ) {
-      if (op.kind === "layerBlend" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) return invalid;
+      if (op.kind === "layerBlend" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== "0.7.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) return invalid;
       if (open || (op.kind === "layerCreate" && doc.orderedLayers.length >= MAX_DRAWING_LAYERS)) return invalid;
       if (op.kind === "layerDuplicate" && (doc.orderedLayers.length >= MAX_DRAWING_LAYERS || doc.orderedLayers.some((entry) => entry.id === op.payload.newLayerId))) return invalid;
       if (op.kind === "layerRemove" && doc.orderedLayers.length <= 1) return invalid;
@@ -348,7 +349,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       done.push(group);
       undone.length = 0;
     } else if (op.kind === "filterRemove") {
-      if ((doc.engineVersion !== "0.5.0" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) || open) return invalid;
+      if ((doc.engineVersion !== "0.5.0" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== "0.7.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) || open) return invalid;
       const filter = doc.committedFilters[op.payload.index];
       if (!filter) return invalid;
       const target = doc.orderedLayers.find((entry) => entry.id === filter.target);
@@ -384,7 +385,57 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   function history(kind: "undo" | "redo", entry?: Group) {
     return entry ? apply({ ...envelope(), kind, payload: { targetOpId: entry.id } }, true) : invalid;
   }
+  const spatialCache = new Map<LayerId, { source: Raster; preview: FilterOperation | undefined; result: Raster }>();
+  let spatialRevision = -1;
+  let spatialPreview: FilterOperation | undefined;
+  function layerSource(raster: Raster, id: LayerId, preview = true) {
+    const filters = doc.committedFilters.filter((filter) => filter.target === id);
+    if (preview && filterPreview?.payload.target === id) filters.push(filterPreview.payload);
+    if (filters.some((filter) => filter.preset === "pixelate")) {
+      const currentPreview = preview ? filterPreview : undefined;
+      const cached = spatialCache.get(id);
+      if (preview && cached?.source === raster && cached.preview === currentPreview) {
+        spatialCache.delete(id);
+        spatialCache.set(id, cached);
+        return { raster: cached.result, table: undefined };
+      }
+      const result = raster.filtered(filters);
+      if (preview) {
+        const capacity = Math.floor((64 * 1024 * 1024) / (doc.width * doc.height * 4));
+        spatialCache.delete(id);
+        while (spatialCache.size >= capacity && spatialCache.size > 0) {
+          const oldest = spatialCache.keys().next().value;
+          if (oldest === undefined) break;
+          spatialCache.delete(oldest);
+        }
+        if (capacity > 0) spatialCache.set(id, { source: raster, preview: currentPreview, result });
+      }
+      return { raster: result, table: undefined };
+    }
+    return { raster, table: channelTable(id, doc.committedFilters, preview ? filterPreview?.payload : undefined) };
+  }
+  function hasSpatialFilter() {
+    return doc.committedFilters.some((filter) => filter.preset === "pixelate") || filterPreview?.payload.preset === "pixelate";
+  }
   function visibleRaster() {
+    let spatialChanged = false;
+    if (hasSpatialFilter()) {
+      spatialChanged = spatialRevision !== doc.revision || spatialPreview !== filterPreview || compositeDirty;
+      if (spatialChanged) spatialCache.clear();
+      spatialRevision = doc.revision;
+      spatialPreview = filterPreview;
+      for (const raster of rasters.values()) {
+        if (raster.consumeDirtyBounds()) {
+          spatialCache.clear();
+          spatialChanged = true;
+        }
+      }
+    } else {
+      spatialCache.clear();
+      spatialRevision = -1;
+      spatialPreview = undefined;
+    }
+    if (hasSpatialFilter() && !spatialChanged && !drag?.preview) return compositeRaster;
     const previewLayerId = drag?.preview ? style.layerId : undefined;
     const isSingleLayer = doc.orderedLayers.length === 1;
     const onlyLayer = doc.orderedLayers[0];
@@ -392,7 +443,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     if (isSingleLayer && onlyLayer?.blendMode === "normal" && !filterPreview && !doc.committedFilters.length && !previewLayerId && onlyLayer?.visible && onlyLayer.opacity === 1 && onlyRaster) return onlyRaster;
     const layers = doc.orderedLayers.flatMap((meta) => {
       const raster = rasters.get(meta.id);
-      return meta.visible && raster ? [{ raster, opacity: meta.opacity, blendMode: meta.blendMode, table: channelTable(meta.id, doc.committedFilters, filterPreview?.payload) }] : [];
+      return meta.visible && raster ? [{ ...layerSource(raster, meta.id), opacity: meta.opacity, blendMode: meta.blendMode }] : [];
     });
     if (previewLayerId && drag?.preview) {
       previewRaster ??= new Raster(doc.width, doc.height, doc.background);
@@ -403,14 +454,21 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         previewLayer.copyFrom(preview);
         previewCoverage ??= new Uint8Array(doc.width * doc.height);
         renderShape(previewLayer, drag.preview, previewCoverage);
-        const previewLayers = layers.some((entry) => entry.raster === preview)
-          ? layers.map((entry) =>
-          entry.raster === preview ? { ...entry, raster: previewLayer } : entry,
-            )
-          : [...layers, { raster: previewLayer, opacity: meta.opacity, blendMode: meta.blendMode, table: channelTable(meta.id, doc.committedFilters) }];
+        const previewLayers = doc.orderedLayers.flatMap((layer) => {
+          const raster = layer.id === meta.id ? previewLayer : rasters.get(layer.id);
+          return layer.visible && raster ? [{ ...layerSource(raster, layer.id), opacity: layer.opacity, blendMode: layer.blendMode }] : [];
+        });
         previewRaster.recompose(previewLayers);
       }
+      if (hasSpatialFilter()) compositeDirty = true;
       return previewRaster;
+    }
+    // Spatial filters depend on neighboring pixels and require full composition.
+    if (hasSpatialFilter()) {
+      if (spatialChanged) compositeRaster.recompose(layers);
+      compositeDirty = false;
+      resetPreviewCache();
+      return compositeRaster;
     }
     let dirty: RasterBounds | undefined;
     if (!compositeDirty) {
@@ -482,7 +540,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       const exportLayers = doc.orderedLayers.flatMap((meta) => {
         const raster = rasters.get(meta.id);
         return meta.visible && raster
-          ? [{ raster, opacity: meta.opacity, blendMode: meta.blendMode, table: channelTable(meta.id, doc.committedFilters) }]
+          ? [{ ...layerSource(raster, meta.id, false), opacity: meta.opacity, blendMode: meta.blendMode }]
           : [];
       });
       exportRaster.recompose(exportLayers);

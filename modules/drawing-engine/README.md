@@ -571,3 +571,8 @@ Dokumentversion 0.6 stöder normal, multiply, screen och overlay via layerBlend.
 ## Starka färger
 
 Från engineVersion 0.7 ökar vivid mättnaden med faktorn 1 plus intensiteten. Luminansen beräknas som 0,299 R + 0,587 G + 0,114 B. Varje kanal flyttas från luminansen med faktorn, begränsas till 0–255 och avrundas. Alfa bevaras. Förhandsvisning, historik och journal använder samma transform i filterordning. Äldre dokument avvisar vivid.
+## Lokal pixelate
+
+Pixelate använder dokumentankrade block på 8 gånger 8 och alfaviktat RGB-medel. Varje pixel behåller sin alfa. Filterkedjan körs i ordning på en kopia av lagret före blandning. Förhandsvisning, sampling och PNG använder samma kedja.
+
+Spatiala filter kräver helrasterkomposition när källan ändras. Oförändrade lager återanvänds i en begränsad cache på högst 64 MiB pixeldata. Tillfälliga kopior och kompositbuffertar ingår inte i gränsen. Prestanda på målutrustning är ännu inte verifierad.

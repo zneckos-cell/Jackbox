@@ -1,6 +1,7 @@
 import type { DrawingOperation } from "@jackbox/types/drawing";
 import type { UniformBlend } from "./filters/uniform-blend.ts";
-import { transformColor, type ColorTable } from "./filters/invert.ts";
+import { transformColor, type ColorTable, type FilterOperation } from "./filters/invert.ts";
+import { pixelate } from "./filters/pixelate.ts";
 import { floodFill } from "./tools/fill/flood.ts";
 
 export type Stroke = Extract<DrawingOperation, { kind: "stroke" }>["payload"];
@@ -77,6 +78,26 @@ export class Raster {
     // A fully transparent black background needs no extra display buffer.
     this.composite = this.background.some(Boolean) ? new Uint8ClampedArray(this.#raw.length) : this.#raw;
     this.clear();
+  }
+
+  filtered(filters: readonly FilterOperation["payload"][]) {
+    let pixels = this.#raw.slice();
+    for (const filter of filters) {
+      if (filter.preset === "pixelate") pixels = pixelate(pixels, this.width, this.height, filter.intensity);
+      else {
+        const table = { kind: "rgb", filters: [filter] } as const;
+        for (let i = 0; i < pixels.length; i += 4) {
+          const [red, green, blue] = transformColor(table, pixels[i] ?? 0, pixels[i + 1] ?? 0, pixels[i + 2] ?? 0);
+          pixels[i] = red;
+          pixels[i + 1] = green;
+          pixels[i + 2] = blue;
+        }
+      }
+    }
+    const result = new Raster(this.width, this.height, "#00000000");
+    result.#raw.set(pixels);
+    result.hasContent = this.hasContent;
+    return result;
   }
 
   clear() {
