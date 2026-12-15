@@ -6,6 +6,37 @@ import { chromium } from "playwright-core";
 import { roomFixture } from "@jackbox/types/testing";
 import { startPreview } from "../src/preview.ts";
 
+test("D02 touch layout keeps controls usable in portrait and landscape", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(new URL("/studio/sv", url).href);
+    await page.locator("#modeSwitch").click();
+    const layout = await page.evaluate(() => {
+      const height = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().height ?? 0;
+      return {
+        coarse: matchMedia("(pointer: coarse)").matches,
+        width: document.documentElement.scrollWidth,
+        viewport: window.innerWidth,
+        mode: height("#modeSwitch"),
+        add: height("#addLayer"),
+        layerListOverflow: getComputedStyle(document.querySelector("#layerList") as Element).overflowY,
+      };
+    });
+    assert.equal(layout.coarse, true);
+    assert.equal(layout.width, layout.viewport);
+    assert.ok(layout.mode >= 44 && layout.add >= 44);
+    assert.equal(layout.layerListOverflow, "visible");
+  }
+});
+
 test("D07 studio and local game hosts reuse the editor and export PNG", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());
@@ -1681,6 +1712,7 @@ test("D04 layer lock, opacity, reorder and rename are accessible and journaled",
   // Bottom-to-top engine indexes appear top-to-bottom in the list. Move Layer 1 over Layer 2.
   await commit(() => page.getByRole("button", { name: "Flytta Lager 1 uppåt" }).click());
   assert.ok(await layerRadios().nth(1).isChecked(), "reordering does not change the active layer");
+  assert.ok(await layerRadios().nth(0).evaluate((node) => node === document.activeElement), "focus follows the moved layer when its move button becomes disabled");
   assert.equal(await page.locator("#tool").inputValue(), "pen");
   await pixel(0.3, 0.3, red);
   await commit(() => page.locator("#undo").click());

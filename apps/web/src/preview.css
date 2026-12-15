@@ -593,3 +593,31 @@ canvas {
   height: auto;
   cursor: default;
 }
+
+@media (pointer: coarse) {
+  .studio button,
+  .studio select,
+  .studio summary,
+  .studio .tools label,
+  .studio #layerList label,
+  .studio #layerList .layer-actions button {
+    min-height: 44px;
+  }
+  .studio .tools,
+  .studio .view-controls {
+    gap: 0.65rem;
+  }
+  .studio #layerList {
+    max-height: none;
+    overflow: visible;
+  }
+  .studio #layerList .layer-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .studio .layer-opacity,
+  .studio .layer-rename {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+}
