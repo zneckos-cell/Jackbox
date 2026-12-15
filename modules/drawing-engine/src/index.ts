@@ -247,6 +247,11 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       drag
     )
       return invalid;
+    if (payload.target === "composite") {
+      if (doc.engineVersion !== DRAWING_ENGINE_VERSION || !doc.orderedLayers.some((layer) => layer.visible)) return invalid;
+      if (!trustedReplay && doc.orderedLayers.some((layer) => layer.visible && layer.locked)) return { ok: false, code: "locked" };
+      return doc.committedFilters.length >= 64 ? { ok: false, code: "quota" } : ok;
+    }
     const target = doc.orderedLayers.find((entry) => entry.id === payload.target);
     if (!target) return invalid;
     if (target.locked && !trustedReplay) return { ok: false, code: "locked" };
@@ -380,8 +385,12 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       const filter = doc.committedFilters[op.payload.index];
       if (!filter) return invalid;
       const target = doc.orderedLayers.find((entry) => entry.id === filter.target);
-      if (!target) return invalid;
-      if (target.locked && !trustedReplay) return { ok: false, code: "locked" };
+      if (filter.target === "composite") {
+        if (!trustedReplay && doc.orderedLayers.some((layer) => layer.visible && layer.locked)) return { ok: false, code: "locked" };
+      } else {
+        if (!target) return invalid;
+        if (target.locked && !trustedReplay) return { ok: false, code: "locked" };
+      }
       const group = { id: op.opId, operation: op };
       applyGroup(group);
       done.push(group);
@@ -445,7 +454,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     return doc.committedFilters.some((filter) => filter.preset === "pixelate" || filter.preset === "blur" || filter.preset === "neon") ||
       filterPreview?.payload.preset === "pixelate" || filterPreview?.payload.preset === "blur" || filterPreview?.payload.preset === "neon";
   }
-  function visibleRaster() {
+  function baseVisibleRaster() {
     let spatialChanged = false;
     if (hasSpatialFilter()) {
       spatialChanged = spatialRevision !== doc.revision || spatialPreview !== filterPreview || compositeDirty;
@@ -561,6 +570,13 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     compositeDirty = false;
     return compositeRaster;
   }
+  // Composite effects operate on the finished visible image, after layer effects and blending.
+  function visibleRaster() {
+    const base = baseVisibleRaster();
+    const filters = doc.committedFilters.filter((filter) => filter.target === "composite");
+    if (filterPreview?.payload.target === "composite") filters.push(filterPreview.payload);
+    return filters.length ? base.filteredComposite(filters) : base;
+  }
   async function exportPNG(): Promise<DrawingResult<Uint8Array>> {
     const exportFailure: DrawingResult<Uint8Array> = { ok: false, code: "invalidOperation" };
     try {
@@ -576,7 +592,8 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         const surface = new OffscreenCanvas(doc.width, doc.height);
         const context = surface.getContext("2d");
         if (!context) return exportFailure;
-        exportRaster.render(context);
+        const filters = doc.committedFilters.filter((filter) => filter.target === "composite");
+        (filters.length ? exportRaster.filteredComposite(filters) : exportRaster).render(context);
         const blob = await surface.convertToBlob({ type: "image/png" });
         if (blob.type !== "image/png") return exportFailure;
         return { ok: true, value: new Uint8Array(await blob.arrayBuffer()) };
@@ -587,7 +604,8 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         surface.height = doc.height;
         const context = surface.getContext("2d");
         if (!context) return exportFailure;
-        exportRaster.render(context);
+        const filters = doc.committedFilters.filter((filter) => filter.target === "composite");
+        (filters.length ? exportRaster.filteredComposite(filters) : exportRaster).render(context);
         const blob = await new Promise<Blob | null>((resolve) => surface.toBlob(resolve, "image/png"));
         if (blob?.type !== "image/png") return exportFailure;
         return { ok: true, value: new Uint8Array(await blob.arrayBuffer()) };

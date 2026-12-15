@@ -83,6 +83,13 @@ export class Raster {
     this.clear();
   }
 
+  filteredComposite(filters: readonly FilterOperation["payload"][]) {
+    const source = new Raster(this.width, this.height, "#00000000");
+    source.#raw.set(this.composite);
+    source.hasContent = true;
+    return source.filtered(filters);
+  }
+
   filtered(filters: readonly FilterOperation["payload"][]) {
     let pixels = this.#raw.slice();
     for (const filter of filters) {
