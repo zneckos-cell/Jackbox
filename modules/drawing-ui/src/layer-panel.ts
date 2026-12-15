@@ -1,8 +1,9 @@
-import { MAX_DRAWING_LAYERS } from "@jackbox/types/drawing";
+import { MAX_DRAWING_LAYERS, type LayerMeta } from "@jackbox/types/drawing";
 
-export type PanelLayer = { id: string; name: string; visible: boolean; locked: boolean; opacity: number };
+export type PanelLayer = { id: string; name: string; visible: boolean; locked: boolean; opacity: number; blendMode?: LayerMeta["blendMode"] };
+export type LayerBlendLabels = Record<"label" | "forLayer" | "normal" | "multiply" | "screen" | "overlay", string>;
 export type LayerPanelLabels = Record<"duplicateLayerNamed" | "removeLayerNamed" | "removeLayerQuestion" | "confirmRemoveLayer" | "cancelRemoveLayer", string> & Record<"layerLimit" | "activeLayerNamed" | "activeLayerHidden" | "layerVisible" | "layerHidden" | "hideLayerNamed" | "showLayerNamed" | "unlockLayer" | "lockLayer" | "unlockLayerNamed" | "lockLayerNamed" | "opacity" | "opacityForLayer" | "moveLayerUp" | "moveLayerDown" | "renameLayer" | "renameLayerNamed" | "saveLayerName", string>;
-export type LayerPanelAction = "layerLock" | "layerOpacity" | "layerReorder" | "layerRename" | "layerDuplicate" | "layerRemove";
+export type LayerPanelAction = "layerBlend" | "layerLock" | "layerOpacity" | "layerReorder" | "layerRename" | "layerDuplicate" | "layerRemove";
 export function canDuplicatePanelLayer(layers: readonly PanelLayer[], id: string) {
   return layers.length < MAX_DRAWING_LAYERS && Boolean(layers.find((layer) => layer.id === id && !layer.locked));
 }
@@ -18,6 +19,7 @@ export function canMovePanelLayer(layers: readonly PanelLayer[], index: number, 
 }
 export type LayerPanelOptions = {
   layers: readonly PanelLayer[];
+  blend?: { available: boolean; labels: LayerBlendLabels };
   activeLayerId: string;
   labels: LayerPanelLabels;
   list: HTMLUListElement;
@@ -145,6 +147,32 @@ export function renderLayerPanel(options: LayerPanelOptions, statusMessage?: str
     });
     opacityLabel.append(opacityText, opacity, opacityValue);
 
+    const blendLabel = document.createElement("label");
+    if (options.blend) {
+      blendLabel.className = "layer-blend";
+      const caption = document.createElement("span");
+      caption.textContent = options.blend.labels.label;
+      const select = document.createElement("select");
+      select.disabled = layer.locked || !options.blend.available;
+      select.dataset.layerId = layer.id;
+      select.dataset.layerControl = "blend";
+      select.setAttribute("aria-label", options.blend.labels.forLayer.replace("{name}", name));
+      const modes = ["normal", "multiply", "screen", "overlay"] as const;
+      for (const mode of modes) {
+        const option = document.createElement("option");
+        option.value = mode;
+        option.textContent = options.blend.labels[mode];
+        select.append(option);
+      }
+      select.value = layer.blendMode ?? "normal";
+      select.addEventListener("change", () => {
+        const mode = modes.find((entry) => entry === select.value);
+        if (!select.disabled && mode && mode !== (layer.blendMode ?? "normal"))
+          onAction("layerBlend", { layerId: layer.id, blendMode: mode }, layer.id, "blend");
+      });
+      blendLabel.append(caption, select);
+    }
+
     const reorder = document.createElement("div");
     reorder.className = "layer-reorder";
     const canMove = (targetIndex: number) => canMovePanelLayer(layers, index, targetIndex);
@@ -228,7 +256,9 @@ export function renderLayerPanel(options: LayerPanelOptions, statusMessage?: str
       if (canRemovePanelLayer(layers, layer.id)) onAction("layerRemove", { layerId: layer.id }, layer.id, "select");
     });
     confirmation.append(question, cancel, confirm);
-    actions.append(lock, opacityLabel, reorder, renameLabel, renameSave, duplicate, remove, confirmation);
+    actions.append(lock, opacityLabel);
+    if (options.blend) actions.append(blendLabel);
+    actions.append(reorder, renameLabel, renameSave, duplicate, remove, confirmation);
     item.append(selectionLabel, visibilityLabel, actions);
     list.append(item);
   }

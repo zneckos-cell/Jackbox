@@ -66,3 +66,7 @@ bindBrushCursor(canvas, getState) visar en lokal mus- eller pennmarkör. Tillst�
 ## Borttagning av filter
 
 `bindFilterRemoval({ select, remove, onRemove, focusFallback })` binder ett val och en knapp. Anropa `refresh([{ index, label }], available)` när listan eller språket ändras. Index är positionen i hela dokumentets filterlista. Värden validerar och utför operationen samt uppdaterar listan synkront i `onRemove`. Fokus går till väljaren eller reservkontrollen när listan är tom. Anropa `destroy()` vid stängning.
+
+## Lagerblandning
+
+renderLayerPanel tar valfritt blend med available och översatta labels. Lager kan ange blendMode. Val på olåsta lager skickar layerBlend med layerId och blendMode. Värden validerar och återrenderar panelen. Fokus återställs via kontrollnamnet blend.
