@@ -1,5 +1,7 @@
 # Beslutslogg
 
+2026-12-15 · [ADR 0021](decisions/0021-local-blur-filter.md) beskriver förslaget för lokal oskärpa.
+
 2026-12-15 · [ADR 0020](decisions/0020-local-pixelate-filter.md) beskriver förslaget för lokal pixelkonst.
 
 2026-12-15 · [ADR 0019](decisions/0019-local-vivid-filter.md) föreslår en deterministisk mättnadsökning för lokala starka färger.

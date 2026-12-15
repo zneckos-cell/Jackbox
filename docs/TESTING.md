@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+D05 provar oskärpans klippta 7×7 fönster, alfa, filterordning, historik och återläsning.
+
 D05 provar pixelkonstens block, alfa, filterordning, PNG, historik och journalåterläsning. Prestanda på målutrustning är fortsatt öppen.
 
 D05 provar Starka färger vid olika intensiteter och genom historik och återläsning. D04 avkodar exporterad PNG för att jämföra blandade pixlar.

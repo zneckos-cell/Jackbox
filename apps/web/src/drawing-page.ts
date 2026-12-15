@@ -74,6 +74,7 @@ const modules = new Map([
   ["/engine/raster.js", new URL("raster.js", engine)],
   ["/engine/filters/invert.js", new URL("filters/invert.js", engine)],
   ["/engine/filters/pixelate.js", new URL("filters/pixelate.js", engine)],
+  ["/engine/filters/blur.js", new URL("filters/blur.js", engine)],
   ["/engine/filters/uniform-blend.js", new URL("filters/uniform-blend.js", engine)],
   ["/types/drawing.js", new URL(types)],
   ["/types/primitives.js", new URL("primitives.js", types)],
@@ -158,7 +159,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <fieldset id="filterPanel" class="layer-panel filter-panel">
  <legend id="filterLegend">${t.filterPanel}</legend>
  <label><span id="filterPresetLabel">${t.filterPreset}</span>
- <select id="filterPreset"><option id="filterInvertOption" value="invert">${t.filterInvert}</option><option id="filterGrayscaleOption" value="grayscale">${t.filterGrayscale}</option><option id="filterSepiaOption" value="sepia">${t.filterSepia}</option><option id="filterContrastOption" value="contrast">${t.filterContrast}</option><option id="filterVividOption" value="vivid">${t.filterVivid}</option><option id="filterPixelateOption" value="pixelate">${t.filterPixelate}</option></select></label>
+ <select id="filterPreset"><option id="filterInvertOption" value="invert">${t.filterInvert}</option><option id="filterGrayscaleOption" value="grayscale">${t.filterGrayscale}</option><option id="filterSepiaOption" value="sepia">${t.filterSepia}</option><option id="filterContrastOption" value="contrast">${t.filterContrast}</option><option id="filterVividOption" value="vivid">${t.filterVivid}</option><option id="filterPixelateOption" value="pixelate">${t.filterPixelate}</option><option id="filterBlurOption" value="blur">${t.filterBlur}</option></select></label>
  <label><span id="filterIntensityLabel">${t.filterIntensity}</span>
  <input id="filterIntensity" type="range" min="0" max="100" step="1" value="100" aria-describedby="filterHint filterStatus">
  <output id="filterIntensityOutput" for="filterIntensity">100%</output></label>

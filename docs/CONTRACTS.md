@@ -1,4 +1,8 @@
-# Samarbetskontrakt · 0.9.0 lokalt pixelkonstfilter
+# Samarbetskontrakt · 0.10.0 lokal oskärpa
+
+Kontrakt 0.10.0 läser engineVersion 0.1–0.9. Oskärpa kräver 0.9 och använder befintligt filterApply. Se [ADR 0021](decisions/0021-local-blur-filter.md).
+
+## Tidigare lokala kontrakt
 
 Kontrakt 0.9.0 läser engineVersion 0.1–0.8. Pixelkonst kräver 0.8 och använder befintligt filterApply. Se [ADR 0020](decisions/0020-local-pixelate-filter.md).
 

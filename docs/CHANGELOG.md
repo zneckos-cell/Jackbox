@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Oskärpa
+
+Oskärpa använder ett 7×7 boxfilter med justerbar styrka i lokala ritlager.
+
 ## 2026-12-15 | Fas 2 · Pixelkonst
 
 Pixelkonst använder alfaviktade 8×8 block med justerbar styrka. Förhandsvisning och historik använder samma filterordning som export.
