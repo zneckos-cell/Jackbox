@@ -74,6 +74,7 @@ export function renderLayerPanel(options: LayerPanelOptions, statusMessage?: str
     const name = displayName(layer.name);
     const item = document.createElement("li");
     const handle = document.createElement("span");
+    handle.className = "layer-drag-handle";
     handle.textContent = "⠿";
     handle.setAttribute("aria-hidden", "true");
     handle.draggable = !layer.locked;

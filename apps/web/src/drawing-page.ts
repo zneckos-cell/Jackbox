@@ -196,6 +196,9 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <label><span id="transformScaleLabel">${t.transformScale}</span><input id="transformScale" type="number" min="0.01" max="10" step="any" required></label>
  <label><span id="transformCenterXLabel">${t.transformCenterX}</span><input id="transformCenterX" type="number" min="0" max="1" step="any" required></label>
  <label><span id="transformCenterYLabel">${t.transformCenterY}</span><input id="transformCenterY" type="number" min="0" max="1" step="any" required></label>
+ <div id="transformOffsetControls"><label><span id="transformOffsetXLabel">${t.transformOffsetX}</span><input id="transformOffsetX" type="number" min="-1" max="1" step="any" required aria-describedby="transformOffsetHint"></label>
+ <label><span id="transformOffsetYLabel">${t.transformOffsetY}</span><input id="transformOffsetY" type="number" min="-1" max="1" step="any" required aria-describedby="transformOffsetHint"></label>
+ <p id="transformOffsetHint">${t.transformOffsetHint}</p></div>
  <p id="transformHint">${t.transformHint}</p>
  <div class="actions"><button id="layerTransformCancel" type="button">${t.cancel}</button><button id="layerTransformConfirm" type="submit">${t.transformConfirm}</button></div>
  </form></dialog>

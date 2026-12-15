@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Lagerförflyttning
+
+Lager kan förflyttas med numeriska reglage efter rotation och skalning. Lagerordningen kan även ändras genom att dra i handtaget. Tangentbordsstyrda flyttknappar finns kvar.
+
 ## 2026-12-15 | Fas 2 · Helbildsfilter
 
 Filter kan tillämpas på hela den synliga bilden efter lagerfilter och blandning. Val, förhandsvisning och historik stöds lokalt.

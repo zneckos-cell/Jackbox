@@ -2853,6 +2853,59 @@ test("D04 layer transform rotates and preserves history on cancel undo and redo"
   assert.deepEqual(await pixel(0.5, 0.7), original);
 });
 
+test("D04 layer translation and drag preserve local history", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1800, height: 1200 } });
+  await page.goto(new URL("/studio/sv?width=640&height=480", url).href);
+  await page.locator("#modeSwitch").click();
+  await page.locator("#tool").selectOption("pen");
+  await page.locator("#color").fill("#ff0000");
+  const canvas = page.locator(".paper canvas");
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  await page.mouse.click(box.x + box.width * 0.25, box.y + box.height * 0.25);
+  async function waitPixel(x: number, y: number, green: number) {
+    await page.waitForFunction(({ x, y, green }) => {
+      const node = document.querySelector("canvas");
+      const ctx = node?.getContext("2d");
+      return node && ctx && ctx.getImageData(Math.round(x * (node.width - 1)), Math.round(y * (node.height - 1)), 1, 1).data[1] === green;
+    }, { x, y, green });
+  }
+  await waitPixel(0.25, 0.25, 0);
+  await page.locator("#layerTransformOpen").click();
+  await page.locator("#transformOffsetX").fill("0.25");
+  await page.locator("#transformOffsetY").fill("0.25");
+  await page.locator("#layerTransformCancel").click();
+  await waitPixel(0.25, 0.25, 0);
+  await page.locator("#layerTransformOpen").click();
+  await page.locator("#transformOffsetX").fill("0.25");
+  await page.locator("#transformOffsetY").fill("0.25");
+  await page.locator("#layerTransformConfirm").click();
+  await waitPixel(0.5, 0.5, 0);
+  await waitPixel(0.25, 0.25, 255);
+  await page.locator("#undo").click();
+  await waitPixel(0.25, 0.25, 0);
+  await page.locator("#redo").click();
+  await waitPixel(0.5, 0.5, 0);
+  await page.locator("#addLayer").click();
+  const rows = page.locator("#layerList li");
+  const ids = page.locator('#layerList input[type="radio"]');
+  const before = await ids.evaluateAll((nodes: HTMLInputElement[]) => nodes.map((node) => node.value));
+  assert.equal(before.length, 2);
+  await rows.nth(0).locator('[draggable="true"]').dragTo(rows.nth(1).locator('[draggable="true"]'));
+  await page.waitForFunction((previous) => {
+    const first = document.querySelector<HTMLInputElement>('#layerList input[type="radio"]');
+    return first && first.value !== previous;
+  }, before[0]);
+  assert.deepEqual(await ids.evaluateAll((nodes: HTMLInputElement[]) => nodes.map((node) => node.value)), [...before].reverse());
+  await page.locator("#undo").click();
+  assert.deepEqual(await ids.evaluateAll((nodes: HTMLInputElement[]) => nodes.map((node) => node.value)), before);
+});
+
 test("D04 layer merge preserves pixels and history", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());

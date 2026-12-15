@@ -458,6 +458,18 @@ canvas {
   border: 1px solid #494564;
   border-radius: 0.7rem;
 }
+#layerList .layer-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  min-height: 2rem;
+  cursor: grab;
+  user-select: none;
+}
+#layerList .layer-drag-handle[draggable="false"] {
+  cursor: default;
+}
 #layerList label {
   display: inline-flex;
   align-items: center;

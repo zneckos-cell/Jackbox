@@ -1,5 +1,7 @@
 # Beslutslogg
 
+2026-12-15 · [ADR 0026](decisions/0026-local-layer-translation.md) beskriver förslaget för lokal lagerförflyttning. Serversynk kräver separat versionsförhandling.
+
 2026-12-15 · [ADR 0025](decisions/0025-local-composite-filters.md) beskriver förslaget för lokal helbildsfiltrering.
 
 2026-12-15 · [ADR 0024](decisions/0024-local-layer-merge.md) beskriver förslaget för lokal lagersammanfogning.

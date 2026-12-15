@@ -142,8 +142,8 @@ export class Raster {
     this.dirty = { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
   }
 
-  transform(center: { x: number; y: number }, degrees: number, scale: number) {
-    const pixels = transformLayer(this.#raw, this.width, this.height, center, degrees, scale);
+  transform(center: { x: number; y: number }, degrees: number, scale: number, translation?: { x: number; y: number }) {
+    const pixels = transformLayer(this.#raw, this.width, this.height, center, degrees, scale, translation);
     this.#raw.set(pixels);
     this.hasContent = pixels.some((byte, index) => index % 4 === 3 && byte !== 0);
     this.#edits = undefined;

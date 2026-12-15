@@ -1,4 +1,8 @@
-# Samarbetskontrakt · 0.14.0 lokala helbildsfilter
+# Samarbetskontrakt · 0.15.0 lokal lagerförflyttning
+
+Kontrakt 0.15.0 läser engineVersion 0.1–0.14. Lagertransform i 0.14 kan ange valfri normaliserad förflyttning efter rotation och skalning. Se [ADR 0026](decisions/0026-local-layer-translation.md).
+
+## Tidigare lokala helbildsfilter
 
 Kontrakt 0.14.0 läser engineVersion 0.1–0.13. Helbildsfilter kräver 0.13 och använder befintligt filterApply med målet composite. Se [ADR 0025](decisions/0025-local-composite-filters.md).
 
