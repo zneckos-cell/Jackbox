@@ -7,7 +7,9 @@
   "exports": {
     "./history": "./dist/editor-history.js",
     "./mode": "./dist/editor-mode.js",
-    "./shortcuts": "./dist/editor-shortcuts.js"
+    "./shortcuts": "./dist/editor-shortcuts.js",
+    "./tools": "./dist/editor-tools.js",
+    "./viewport": "./dist/editor-viewport.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

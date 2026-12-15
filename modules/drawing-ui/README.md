@@ -1,12 +1,16 @@
 # drawing-ui
 
+`@jackbox/drawing-ui/tools` exporterar `bindEditorTools` för verktygsväljaren. Den validerar tillgängliga alternativ och skickar samma ändringssignal för användarval och programstyrda val. `destroy()` tar bort lyssnaren.
+
+`@jackbox/drawing-ui/viewport` exporterar `bindEditorViewport` för zoom, panorering och återställning. Anroparen ger en viewport med normaliserade koordinater och gränser enligt ritmotorns canvasadapter. Kontrollerna använder zoom 1–4 och behåller mitten vid zoom. Anropa `refresh()` efter externa ändringar och `destroy()` vid stängning.
+
 `@jackbox/drawing-ui/history` exporterar `bindEditorHistory` för ångra- och gör om-knappar. Anroparen skickar handlingar och uppdaterar tillgänglighet med `setAvailability()` när historiken ändras. `destroy()` tar bort lyssnarna. Bindningen lagrar ingen rithistorik och använder ingen motor.
 
 `@jackbox/drawing-ui/mode` exporterar `bindEditorMode`, ett ramverksfritt UI-controller för enkelt/avancerat läge. Den visar eller döljer avancerade paneler, uppdaterar knapp/status med anroparens svenska och engelska labels och tar bort sin click-lyssnare genom `destroy()`. Den tar inte emot canvas eller engine och kan därför inte ändra ritning eller historik.
 
 `@jackbox/drawing-ui/shortcuts` exporterar `bindEditorShortcuts` för den lokala genvägsprototypen enligt [ADR 0010](../../docs/decisions/0010-editor-shortcuts.md). Den översätter verktygsbokstäver och Ctrl/Cmd+Z/Y till callbacks, ignorerar redigerbara fält och har `destroy()` för att ta bort tangentlyssnaren. Den tar inte emot engine, canvas eller användartext.
 
-Webbens lokala rityta använder alla tre bindningarna. Edge-proven kontrollerar att verktygsväxling fungerar, att textinmatning inte fångas och att samma canvas, pixlar, revision och undo/redo består vid lägesbyte. Historikknappar och tangentbord går genom samma handlingar. En full editor med färger, zoom, touch, full layout/paneler och readonly canvas är fortsatt planerad.
+Webbens lokala rityta använder bindningarna för läge, historik, genvägar, verktyg och viewport. Edge-proven kontrollerar verktygsväxling, pipettens återgång, zoomade koordinater, textinmatning och bevarad canvas och historik vid lägesbyte. En full editor med färgpalett, touchlayout, fullständiga paneler och skrivskyddad canvas är fortsatt planerad.
 
 Kör `pnpm --filter @jackbox/drawing-ui run check:module` för lint, typkontroll, bygge och controllerprov.
 

@@ -994,7 +994,11 @@ test("D02 zoom, pan, eyedropper and text use the same document coordinates", asy
   page.setDefaultTimeout(5000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  const bindings = ["tools", "viewport"].map((name) => page.waitForResponse(
+    (response) => new URL(response.url()).pathname === `/drawing-ui/${name}.js`,
+  ));
   await page.goto(new URL("/draw/en", url).href);
+  for (const response of await Promise.all(bindings)) assert.equal(response.status(), 200);
   const canvas = page.locator("canvas");
   const saved = () => page.locator('#notice[data-state="saved"]').waitFor();
   async function clickAt(x: number, y: number) {

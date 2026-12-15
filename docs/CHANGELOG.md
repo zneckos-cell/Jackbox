@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Verktygsval och viewport
+
+* Webbeditorn använder återanvändbara bindningar för verktyg, zoom och panorering. De anropar befintliga verktygs- och canvasfunktioner. Modulprov och Edge kontrollerar val, återställning, zoom och koordinater.
+
 ## 2026-12-15 | Fas 2 · Återanvändbara historikkontroller
 
 * Webbeditorn använder `@jackbox/drawing-ui/history` för ångra och gör om. Bindningen uppdaterar knapparnas tillgänglighet och tar bort lyssnare vid stängning. Modulen äger ingen ritdata. Edge-provet kontrollerar laddad export, tangentbord, knappar och bevarad ritning genom lägesbyte.

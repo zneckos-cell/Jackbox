@@ -1,8 +1,10 @@
 import { createPenDocument, bindPenCanvas } from "@jackbox/drawing-engine";
 import { loadPenJournal, savePenJournal } from "@jackbox/drawing-engine/journal";
 import { bindEditorMode } from "@jackbox/drawing-ui/mode";
-import { bindEditorShortcuts } from "@jackbox/drawing-ui/shortcuts";
+import { bindEditorShortcuts, type ShortcutTool } from "@jackbox/drawing-ui/shortcuts";
 import { bindEditorHistory } from "@jackbox/drawing-ui/history";
+import { bindEditorTools } from "@jackbox/drawing-ui/tools";
+import { bindEditorViewport } from "@jackbox/drawing-ui/viewport";
 import {
   DrawingId,
   LayerId,
@@ -375,55 +377,18 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     renderLayerControls();
   };
 
-  function updateViewControls() {
-    const viewport = view.getViewport();
-    zoom.value = String(Math.round(viewport.zoom * 100));
-    zoomOutput.value = `${zoom.value}%`;
-    element<HTMLButtonElement>("#zoomOut").disabled = viewport.zoom <= 1;
-    element<HTMLButtonElement>("#zoomIn").disabled = viewport.zoom >= 4;
-    const limit = 1 - 1 / viewport.zoom;
-    for (const [id, disabled] of [
-      ["panLeft", viewport.x <= 0],
-      ["panUp", viewport.y <= 0],
-      ["panRight", viewport.x >= limit],
-      ["panDown", viewport.y >= limit],
-    ] as const)
-      element<HTMLButtonElement>(`#${id}`).disabled = viewport.zoom <= 1 || disabled;
-    element<HTMLButtonElement>("#centerView").disabled = viewport.zoom === 1 && viewport.x === 0 && viewport.y === 0;
-  }
-  function setZoom(value: number) {
-    const current = view.getViewport();
-    const nextZoom = Math.min(4, Math.max(1, value));
-    const centerX = current.x + 0.5 / current.zoom;
-    const centerY = current.y + 0.5 / current.zoom;
-    view.setViewport({
-      zoom: nextZoom,
-      x: centerX - 0.5 / nextZoom,
-      y: centerY - 0.5 / nextZoom,
-    });
-    updateViewControls();
-  }
-  function pan(dx: number, dy: number) {
-    const current = view.getViewport();
-    view.setViewport({
-      ...current,
-      x: current.x + dx / current.zoom,
-      y: current.y + dy / current.zoom,
-    });
-    updateViewControls();
-  }
-  zoom.oninput = () => setZoom(zoom.valueAsNumber / 100);
-  element<HTMLButtonElement>("#zoomOut").onclick = () => setZoom(view.getViewport().zoom - 0.25);
-  element<HTMLButtonElement>("#zoomIn").onclick = () => setZoom(view.getViewport().zoom + 0.25);
-  element<HTMLButtonElement>("#panUp").onclick = () => pan(0, -0.1);
-  element<HTMLButtonElement>("#panLeft").onclick = () => pan(-0.1, 0);
-  element<HTMLButtonElement>("#panRight").onclick = () => pan(0.1, 0);
-  element<HTMLButtonElement>("#panDown").onclick = () => pan(0, 0.1);
-  element<HTMLButtonElement>("#centerView").onclick = () => {
-    view.setViewport({ zoom: 1, x: 0, y: 0 });
-    updateViewControls();
-  };
-  updateViewControls();
+  const viewportControls = bindEditorViewport({
+    viewport: view,
+    zoom,
+    output: zoomOutput,
+    zoomIn: element("#zoomIn"),
+    zoomOut: element("#zoomOut"),
+    panUp: element("#panUp"),
+    panDown: element("#panDown"),
+    panLeft: element("#panLeft"),
+    panRight: element("#panRight"),
+    reset: element("#centerView"),
+  });
 
   function updateHint() {
     const t = drawingMessages[locale];
@@ -440,7 +405,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     hint.hidden = !text;
     hint.textContent = text;
   }
-  let previousTool = "pen";
+  let previousTool: ShortcutTool = "pen";
   let alpha = "ff";
   function updateTool() {
     const selected = drawingTools.find((key) => key === tool.value) ?? "pen";
@@ -487,9 +452,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
         const picked = engine.sampleColor(at);
         color.value = picked.slice(0, 7);
         alpha = picked.slice(7);
-        tool.value = previousTool;
-        updateTool();
-        updateHint();
+        toolControls.selectTool(previousTool);
         return;
       }
       const op = DrawingOperation.safeParse({
@@ -518,12 +481,15 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     },
     { capture: true },
   );
-  tool.onchange = () => {
-    textError.hidden = true;
-    caption.removeAttribute("aria-invalid");
-    updateTool();
-    updateHint();
-  };
+  const toolControls = bindEditorTools({
+    select: tool,
+    onChange() {
+      textError.hidden = true;
+      caption.removeAttribute("aria-invalid");
+      updateTool();
+      updateHint();
+    },
+  });
   color.oninput = () => {
     alpha = "ff";
     updateTool();
@@ -857,10 +823,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   const shortcuts = bindEditorShortcuts({
     target: window,
     shouldIgnore: () => clearDialog.open,
-    selectTool(selected) {
-      tool.value = selected;
-      tool.dispatchEvent(new Event("change", { bubbles: true }));
-    },
+    selectTool: (selected) => { toolControls.selectTool(selected); },
     undo: () => undo.click(),
     redo: () => redo.click(),
   });
@@ -869,6 +832,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       shortcuts.destroy();
       history.destroy();
       editorMode.destroy();
+      toolControls.destroy();
+      viewportControls.destroy();
       view.dispose();
     }
   });
