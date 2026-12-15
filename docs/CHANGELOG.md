@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Skydd för osparad ritning
+
+Ritprovet varnar vid navigering under pågående eller misslyckad sparning. Två samtidiga divergerande journaler provas mot lokal IndexedDB.
+
 ## 2026-12-15 | Fas 2 · Kontrast, journal och lobby
 
 Kontrast finns som lokalt versionsmärkt filter. Journalen bevarar poster med skadad hash och upptäcker samtidiga ändringar. Frånkopplade aktörer kan inte styra mocklobbyn eller bekräfta start.

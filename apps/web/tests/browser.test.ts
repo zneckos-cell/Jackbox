@@ -1271,9 +1271,16 @@ test("D08 D03 restore multiple tools and history, preserve canvas when storage f
   }
   await page.goto(new URL("/draw/sv", url).href);
   await state("notice");
+  const warnsOnLeave = () => page.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  assert.equal(await warnsOnLeave(), false);
   const blank = await image();
   await canvas.click();
   await state("saved");
+  assert.equal(await warnsOnLeave(), false);
   const pen = await image();
   assert.ok(pen !== blank);
   await page.locator("#tool").selectOption("brush");
@@ -1308,12 +1315,14 @@ test("D08 D03 restore multiple tools and history, preserve canvas when storage f
   });
   await canvas.click();
   await state("saveError");
+  assert.equal(await warnsOnLeave(), true);
   assert.ok((await page.locator("#notice").innerText()).includes("Could not save"));
   assert.ok((await image()) !== erased);
   await page.locator("#language").click();
   assert.ok((await page.locator("#notice").innerText()).includes("kunde inte sparas"));
   await page.locator("#undo").click();
   assert.ok((await image()) === erased);
+  page.once("dialog", (dialog) => { void dialog.accept(); });
   await page.reload();
   await state("restored");
   assert.ok((await image()) === erased);

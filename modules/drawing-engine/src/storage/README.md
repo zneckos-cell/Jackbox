@@ -13,6 +13,6 @@ encodePenJournal(initial, operations) paketerar det kompletta prefixet. restoreP
 Kör från projektroten efter pnpm build
 
     pnpm --filter @jackbox/drawing-engine run check:module
-    node modules/drawing-engine/tests/journal-browser.ts
+    pnpm --filter @jackbox/drawing-engine run test:journal
 
 D08 har delprov för skadad journal, versionsfel, historik, delat drag, omladdning i Edge 159.0.4402.55, isolerad nyckel och konflikt vid både äldre och avvikande högre revision. Fysisk kvotbrist och processkrasch återstår.
