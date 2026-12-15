@@ -29,7 +29,8 @@
     "./touch-viewport": "./dist/touch-viewport.js",
     "./viewport": "./dist/editor-viewport.js",
     "./text-draft": "./dist/text-draft.js",
-    "./layer-merge-controls": "./dist/layer-merge-controls.js"
+    "./layer-merge-controls": "./dist/layer-merge-controls.js",
+    "./filter-target": "./dist/filter-target.js"
   },
   "dependencies": {
     "@jackbox/types": "workspace:*"
