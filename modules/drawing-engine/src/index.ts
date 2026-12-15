@@ -34,7 +34,7 @@ type Shape = Extract<Mark, { kind: "shape" }>["payload"];
 type Fill = Extract<Mark, { kind: "fill" }>["payload"];
 type LayerOperation = Extract<
   DrawingOperation,
-  { kind: "layerCreate" | "layerDuplicate" | "layerRemove" | "layerVisibility" | "layerLock" | "layerOpacity" | "layerBlend" | "layerReorder" | "layerRename" }
+  { kind: "layerTransform" | "layerCreate" | "layerDuplicate" | "layerRemove" | "layerVisibility" | "layerLock" | "layerOpacity" | "layerBlend" | "layerReorder" | "layerRename" }
 >;
 type Group = { id: OperationId; stroke: Stroke } | { id: OperationId; mark: Mark } | { id: OperationId; operation: LayerOperation | FilterOperation | Extract<DrawingOperation, { kind: "filterRemove" }> };
 type StrokeStyle = Pick<Stroke, "tool" | "color" | "sizePx" | "layerId">;
@@ -194,6 +194,10 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
           const filters = doc.committedFilters.filter((filter) => filter.target === target.id);
           doc.committedFilters.push(...filters.map((filter) => ({ ...filter, target: operation.payload.newLayerId })));
           compositeDirty = true;
+        } else if (operation.kind === "layerTransform") {
+          const { center, degrees, scale } = operation.payload;
+          rasterFor(target.id).transform(center, degrees, scale);
+          compositeDirty = true;
         } else if (operation.kind === "layerRemove") {
           doc.orderedLayers.splice(doc.orderedLayers.indexOf(target), 1);
           rasters.delete(target.id);
@@ -284,6 +288,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       done.push({ id: op.opId, mark: op });
       undone.length = 0;
     } else if (
+      op.kind === "layerTransform" ||
       op.kind === "layerCreate" ||
       op.kind === "layerDuplicate" ||
       op.kind === "layerRemove" ||
@@ -294,6 +299,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       op.kind === "layerReorder" ||
       op.kind === "layerRename"
     ) {
+      if (op.kind === "layerTransform" && doc.engineVersion !== DRAWING_ENGINE_VERSION) return invalid;
       if (op.kind === "layerBlend" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== "0.7.0" && doc.engineVersion !== "0.8.0" && doc.engineVersion !== "0.9.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) return invalid;
       if (open || (op.kind === "layerCreate" && doc.orderedLayers.length >= MAX_DRAWING_LAYERS)) return invalid;
       if (op.kind === "layerDuplicate" && (doc.orderedLayers.length >= MAX_DRAWING_LAYERS || doc.orderedLayers.some((entry) => entry.id === op.payload.newLayerId))) return invalid;

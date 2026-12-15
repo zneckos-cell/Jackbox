@@ -1,3 +1,4 @@
+import { transformLayer } from "./layer-transform.ts";
 import type { DrawingOperation } from "@jackbox/types/drawing";
 import type { UniformBlend } from "./filters/uniform-blend.ts";
 import { transformColor, type ColorTable, type FilterOperation } from "./filters/invert.ts";
@@ -104,6 +105,21 @@ export class Raster {
     return result;
   }
 
+  transform(center: { x: number; y: number }, degrees: number, scale: number) {
+    const pixels = transformLayer(this.#raw, this.width, this.height, center, degrees, scale);
+    this.#raw.set(pixels);
+    this.hasContent = pixels.some((byte, index) => index % 4 === 3 && byte !== 0);
+    this.#edits = undefined;
+    this.#mayHaveManyEditedColors = true;
+    this.filledAlpha = undefined;
+    this.firstWrite = 0;
+    this.endWrite = this.#raw.length;
+    this.mayHaveMixedAlpha = true;
+    if (this.#raw !== this.composite) {
+      for (let i = 0; i < this.#raw.length; i += 4) this.updateComposite(i);
+    }
+    this.dirty = { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
+  }
   clear() {
     this.#raw.fill(0);
     this.hasContent = false;
