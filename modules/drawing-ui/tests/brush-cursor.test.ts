@@ -13,6 +13,7 @@ test("brush cursor hides on leave and touch and removes listeners on disposal", 
   const overlay = { style: {} as Record<string, string>, setAttribute() {}, remove() {} };
   const host = new EventTarget();
   const canvas = Object.assign(new EventTarget(), {
+    style: { cursor: "" },
     ownerDocument: { createElement: () => overlay, body: { append() {} }, defaultView: host },
     getBoundingClientRect: () => ({ left: 10, top: 10, right: 510, bottom: 260, width: 500, height: 250 }),
   });

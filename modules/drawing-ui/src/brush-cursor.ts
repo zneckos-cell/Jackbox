@@ -18,20 +18,24 @@ export function bindBrushCursor(canvas: HTMLCanvasElement, getState: () => Brush
   const doc = canvas.ownerDocument;
   const cursor = doc.createElement("div");
   cursor.setAttribute("aria-hidden", "true");
+  cursor.className = "brush-cursor";
   Object.assign(cursor.style, {
     position: "fixed", pointerEvents: "none", zIndex: "10", borderRadius: "50%",
     boxSizing: "border-box", border: "1px solid white", boxShadow: "0 0 0 1px #111",
     transform: "translate(-50%, -50%)", display: "none",
   });
-  doc.body.append(cursor);
+  (canvas.parentElement ?? doc.body).append(cursor);
+  const previousCursor = canvas.style.cursor;
   let point: { x: number; y: number } | undefined;
   function refresh() {
     const rect = canvas.getBoundingClientRect();
     const size = brushCursorSize(getState(), rect);
     if (!point || !size || point.x < rect.left || point.x > rect.right || point.y < rect.top || point.y > rect.bottom) {
       cursor.style.display = "none";
+      canvas.style.cursor = previousCursor;
       return;
     }
+    canvas.style.cursor = "none";
     Object.assign(cursor.style, { display: "block", left: `${point.x}px`, top: `${point.y}px`, width: `${size.width}px`, height: `${size.height}px` });
   }
   function move(event: PointerEvent) {
@@ -39,7 +43,7 @@ export function bindBrushCursor(canvas: HTMLCanvasElement, getState: () => Brush
     point = { x: event.clientX, y: event.clientY };
     refresh();
   }
-  function hide() { point = undefined; cursor.style.display = "none"; }
+  function hide() { point = undefined; cursor.style.display = "none"; canvas.style.cursor = previousCursor; }
   canvas.addEventListener("pointermove", move);
   canvas.addEventListener("pointerenter", move);
   canvas.addEventListener("pointerleave", hide);
@@ -56,6 +60,7 @@ export function bindBrushCursor(canvas: HTMLCanvasElement, getState: () => Brush
     host?.removeEventListener("blur", hide);
     host?.removeEventListener("resize", refresh);
     host?.removeEventListener("scroll", refresh, true);
+    canvas.style.cursor = previousCursor;
     cursor.remove();
   } };
 }

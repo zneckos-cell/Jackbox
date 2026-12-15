@@ -5,6 +5,7 @@ import { bindEditorShortcuts } from "@jackbox/drawing-ui/shortcuts";
 import { bindEditorSession } from "@jackbox/drawing-ui/session";
 import { bindCanvasPan } from "@jackbox/drawing-ui/canvas-pan";
 import { bindTouchViewport } from "@jackbox/drawing-ui/touch-viewport";
+import { bindBrushCursor } from "@jackbox/drawing-ui/brush-cursor";
 import type { EditorDocumentHistory } from "@jackbox/drawing-ui/document";
 import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
 import type { EditorControlState } from "@jackbox/drawing-ui/controls";
@@ -233,17 +234,28 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   const { surface } = session;
   const pan = bindCanvasPan({
     wrapper: element(".paper"), canvas, viewport: surface.view,
-    onChange: () => surface.viewport?.refresh(),
+    onChange: () => { surface.viewport?.refresh(); brushCursor.refresh(); },
   });
   const touchViewport = bindTouchViewport({
     wrapper: element(".paper"), canvas, viewport: surface.view,
     cancelStroke: () => surface.view.cancelInput(),
-    onChange: () => surface.viewport?.refresh(),
+    onChange: () => { surface.viewport?.refresh(); brushCursor.refresh(); },
   });
   clear.disabled = !session.document.getHistory().canUndo;
   const view = surface.view;
   if (!session.controls) throw Error("missingControls");
   const editorControls = session.controls;
+  const brushCursor = bindBrushCursor(canvas, () => ({
+    documentWidth: initial.width, documentHeight: initial.height,
+    sizePx: editorControls.getState().settings.sizePx, zoom: view.getViewport().zoom,
+    enabled: ["pen", "brush", "eraser", "line", "rectangle", "ellipse"].includes(tool.value),
+  }));
+  const cursorEvents = new AbortController();
+  const cursorRefresh = () => brushCursor.refresh();
+  canvas.addEventListener("wheel", cursorRefresh, { signal: cursorEvents.signal });
+  const viewControls = element("#viewControls");
+  viewControls.addEventListener("input", cursorRefresh, { signal: cursorEvents.signal });
+  viewControls.addEventListener("click", cursorRefresh, { signal: cursorEvents.signal });
   function handleControlChange(state: EditorControlState) {
     if (state.tool !== lastTool) {
       lastTool = state.tool;
@@ -495,6 +507,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     hint.textContent = text;
   }
   function updateTool() {
+    brushCursor.refresh();
     const selected = drawingTools.find((key) => key === tool.value) ?? "pen";
     const canFill = selected === "rectangle" || selected === "ellipse";
     element("#filledControl").hidden = !canFill;
@@ -769,6 +782,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       fullscreen.destroy();
       pan.destroy();
       touchViewport.destroy();
+      cursorEvents.abort();
+      brushCursor.destroy();
       shortcuts.destroy();
       session.destroy();
       readonlyView?.destroy();

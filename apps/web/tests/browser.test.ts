@@ -6,6 +6,39 @@ import { chromium } from "playwright-core";
 import { roomFixture } from "@jackbox/types/testing";
 import { startPreview } from "../src/preview.ts";
 
+test("D01 brush cursor follows size zoom and tool selection", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+  await page.goto(new URL("/studio/sv?width=640&height=480", url).href);
+  const canvas = page.locator(".paper canvas");
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const cursor = page.locator(".brush-cursor");
+  await cursor.waitFor({ state: "visible" });
+  const initial = await cursor.boundingBox();
+  assert.ok(initial);
+  await page.locator("#size").evaluate((node: HTMLInputElement) => {
+    node.value = "40";
+    node.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const larger = await cursor.boundingBox();
+  assert.ok(larger && larger.width > initial.width);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up("Control");
+  await page.waitForFunction((width) => (document.querySelector(".brush-cursor")?.getBoundingClientRect().width ?? 0) > width, larger.width);
+  await page.locator("#tool").selectOption("fill");
+  await cursor.waitFor({ state: "hidden" });
+  assert.equal(await page.locator("#notice").getAttribute("data-revision"), "0");
+});
+
 test("D02 two touches zoom without committing the interrupted stroke", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());

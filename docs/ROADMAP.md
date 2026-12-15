@@ -2,6 +2,8 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* En lokal penselmarkör visar storleken i dokumentets skala och följer zoom och verktygsval. Modulprov och riktat Edge-prov täcker markörens beteende utan dokumentändring.
+
 * Tvåfingers zoom och panorering är kopplade till webbeditorn. Ett lokalt Edge-prov kontrollerar att ett avbrutet streck inte sparas och att nästa enskilda pekdrag fungerar. Peklayout provas i porträtt och landskap. Lagerflytt återför fokus till lagerväljaren när flyttknappen spärras. Fysisk pekskärm är fortsatt öppen.
 
 * Roberts beslut sätter högst 10 lager per dokument. Schema, motor och editor tillämpar gränsen. Duplicering och borttagning är journalförda och har modul- och Edge-prov. Nya prestandamål omfattar högst 10 lager. Äldre dokument med fler lager avvisas utan ändring. Fysisk mobil och stabila 60 FPS är fortsatt öppna.

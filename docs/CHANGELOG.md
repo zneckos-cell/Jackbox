@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Penselmarkör
+
+Ritytan visar en storleksanpassad markör för mus och penna. Markören följer zoom och döljs när ett verktyg utan storlekskontroll väljs.
+
 ## 2026-12-15 | Fas 2 · Pekstyrning och fokus
 
 Webbeditorn stöder tvåfingers zoom och panorering. Pågående ritdrag avbryts vid geststart. Lagerpanelen behåller tangentbordsfokus efter flytt till listans kant. Peklayout har större kontroller och anpassad lagerlista.
