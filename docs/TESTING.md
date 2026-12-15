@@ -43,7 +43,7 @@ Krav kopplat till test-ID eller dokumenterat manuellt test. Funktionell test tä
 | D03 | 100 historikoperationer inklusive fill, text, filter, lager, clear | Ångra/redo återställer korrekt eller dokumenterad minnespolicy vid stress |
 | D04 | Skapa/dölj/lås/reorder/opacity/sammanfoga lager | Rätt komposit, skyddade lager kan inte manipuleras, undo fungerar |
 | D05 | Varje filter preview/commit på lager/hela bilden | Rätt effekt i fysiska pixlar; avbryt bevarar original |
-| D06 | Byta editorläge mitt i drag mellan färdiga operationer | Inget tappat dokument eller tid, aktiva lager säkert |
+| D06 | Byta editorläge mitt i drag och mellan färdiga operationer | Samma drag committas exakt en gång; dokument, pixlar, aktivt lager och historik bevaras |
 | D07 | Lokal studio, spara/öppna redigerbart, PNG | Lager bevaras, final sammansättning korrekt, nätverk onödigt |
 | D08 | Refresh, offline, crash under ritning | Rimlig senaste checkpoint och journal återställs; kvotfel tydligt |
 | D09 | Försök importera extern PNG/SVG/clipboard under match | Nekas; endast intern bilddel där tillåtet |

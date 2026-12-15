@@ -116,6 +116,27 @@ test("D02 simple and advanced modes preserve the same drawing and undo history",
       throw new Error(`expected ${expected.join(",")}, got ${actual.join(",")}`, { cause: error });
     }
   }
+  async function pixelAt(x: number, y: number, expected: number[]) {
+    try {
+      await page.waitForFunction(
+        ({ x, y, values }) => {
+          const target = document.querySelector("canvas");
+          const actual = target?.getContext("2d")?.getImageData(x, y, 1, 1).data;
+          return values.every((value, i) => value === actual?.[i]);
+        },
+        { x, y, values: expected },
+      );
+    } catch (error) {
+      const actual = await page.evaluate(
+        ({ x, y }) => {
+          const target = document.querySelector("canvas");
+          return [...(target?.getContext("2d")?.getImageData(x, y, 1, 1).data ?? [])];
+        },
+        { x, y },
+      );
+      throw new Error(`expected ${expected.join(",")}, got ${actual.join(",")}`, { cause: error });
+    }
+  }
   await page.locator("#color").fill("#ff0000");
   await page.locator("#tool").selectOption("pen");
   const box = await canvas.boundingBox();
@@ -150,6 +171,37 @@ test("D02 simple and advanced modes preserve the same drawing and undo history",
   assert.ok(await page.locator("#redo").isEnabled());
   await commit(() => page.locator("#redo").click());
   await pixel([0, 255, 255, 255]);
+  const activeLayer = await page.locator('input[name="activeLayer"]:checked').getAttribute("value");
+  assert.ok(activeLayer);
+  await page.getByRole("button", { name: "Enkelt läge" }).click();
+  const activeBox = await canvas.boundingBox();
+  assert.ok(activeBox);
+  const beforeMidStroke = await revision();
+  const sample = await canvasHandle.evaluate((original) => ({
+    x: Math.round((original as HTMLCanvasElement).width * 0.5),
+    y: Math.round((original as HTMLCanvasElement).height * 0.25),
+  }));
+  await page.mouse.move(activeBox.x + activeBox.width * 0.2, activeBox.y + activeBox.height * 0.25);
+  await page.mouse.down();
+  await page.mouse.move(activeBox.x + activeBox.width * 0.4, activeBox.y + activeBox.height * 0.25);
+  await page.locator("#modeSwitch").evaluate((element) => (element as HTMLButtonElement).click());
+  assert.equal(await page.locator("#modeStatus").innerText(), "Avancerat läge är aktivt.");
+  assert.ok(await page.locator("#layerPanel").isVisible());
+  assert.equal(await page.locator('input[name="activeLayer"]:checked').getAttribute("value"), activeLayer);
+  assert.equal(await canvasHandle.evaluate((original) => original === document.querySelector("canvas")), true);
+  assert.equal(await revision(), beforeMidStroke);
+  await page.mouse.move(activeBox.x + activeBox.width * 0.8, activeBox.y + activeBox.height * 0.25);
+  await page.mouse.up();
+  await page.waitForFunction(
+    (value) => Number(document.querySelector<HTMLElement>("#notice")?.dataset.revision) > value,
+    beforeMidStroke,
+  );
+  assert.equal(await revision(), beforeMidStroke + 1);
+  await pixelAt(sample.x, sample.y, [0, 255, 255, 255]);
+  await commit(() => page.locator("#undo").click());
+  await pixelAt(sample.x, sample.y, [255, 255, 255, 255]);
+  await commit(() => page.locator("#redo").click());
+  await pixelAt(sample.x, sample.y, [0, 255, 255, 255]);
   assert.deepEqual(errors, []);
 });
 

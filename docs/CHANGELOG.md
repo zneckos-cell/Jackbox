@@ -2,7 +2,7 @@
 
 ## 2026-12-15 | Fas 2 · Lokalt editorlägesprov
 
-* `@jackbox/drawing-ui/mode` tillhandahåller nu den ramverksfria mode-controllern; webbens lokala rityta använder den för enkelt/avancerat läge utan att ersätta canvas eller motordokument. Enkelt läge döljer lager- och filterpanelerna. Controllerprov täcker initialt läge, växling, språklabels och dispose; Edge-provet verifierar bildpixlar, oförändrad revision samt undo/redo efter växlingen. En full editor-komponent är fortsatt öppen.
+* `@jackbox/drawing-ui/mode` tillhandahåller nu den ramverksfria mode-controllern; webbens lokala rityta använder den för enkelt/avancerat läge utan att ersätta canvas eller motordokument. Enkelt läge döljer lager- och filterpanelerna. Controllerprov täcker initialt läge, växling, språklabels och dispose. Edge-provet verifierar samma bild och canvas efter växling mellan operationer samt fortsätter ett aktivt pekardrag över lägesbyte; det skapar exakt en revision och klarar pixelkontroll, undo och redo. En full editor-komponent är fortsatt öppen.
 
 ## 2026-12-15 | Fas 2 · Lokal PNG-export
 
