@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Lokala editorvärdar
+
+* Ritstudion skapar validerade dokument i minnet och binder den gemensamma editorsessionen. Rita & rösta kan stänga en lokal ritomgång och exportera PNG. Ett Edge-prov använder båda värdarna med samma motor. Servern behöver fortfarande validera en inlämning.
+
 ## 2026-12-15 | Fas 2 · Sammansatt editorsession
 
 * Webbeditorn använder `@jackbox/drawing-ui/session` för dokumenthändelser, rityta, historikstatus, verktygsreglage och pekarhandlingar. Värden tillhandahåller motor och lokal lagring.

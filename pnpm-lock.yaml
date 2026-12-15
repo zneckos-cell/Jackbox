@@ -38,11 +38,25 @@ importers:
         specifier: workspace:*
         version: link:../../shared/types
 
-  games/draw-and-vote: {}
+  games/draw-and-vote:
+    dependencies:
+      '@jackbox/drawing-ui':
+        specifier: workspace:*
+        version: link:../../modules/drawing-ui
 
   games/drawing-relay: {}
 
-  games/drawing-studio: {}
+  games/drawing-studio:
+    dependencies:
+      '@jackbox/drawing-engine':
+        specifier: workspace:*
+        version: link:../../modules/drawing-engine
+      '@jackbox/drawing-ui':
+        specifier: workspace:*
+        version: link:../../modules/drawing-ui
+      '@jackbox/types':
+        specifier: workspace:*
+        version: link:../../shared/types
 
   modules/authentication:
     dependencies:

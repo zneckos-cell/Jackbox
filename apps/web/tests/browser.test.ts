@@ -1,8 +1,77 @@
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
 import { roomFixture } from "@jackbox/types/testing";
 import { startPreview } from "../src/preview.ts";
+
+test("D07 studio and local game hosts reuse the editor and export PNG", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  for (const [name, packageName] of [["drawing-studio", "@jackbox/drawing-studio"], ["draw-and-vote", "@jackbox/draw-and-vote"]] as const) {
+    const require = createRequire(resolve(process.cwd(), "../../games", name, "package.json"));
+    const path = require.resolve(packageName);
+    await page.route(`**/__test/${name}.js`, (route) => route.fulfill({ path, contentType: "text/javascript" }));
+  }
+  await page.goto(new URL("/draw/sv", url).href);
+  const result = await page.evaluate(async () => {
+    // @ts-expect-error Browser test module URL.
+    const studioHost = await import("/__test/drawing-studio.js") as typeof import("../../../games/drawing-studio/src/index.ts");
+    // @ts-expect-error Browser test module URL.
+    const gameHost = await import("/__test/draw-and-vote.js") as typeof import("../../../games/draw-and-vote/src/drawing-round.ts");
+    // @ts-expect-error Browser module URL.
+    const { bindPenCanvas } = await import("/engine/index.js") as typeof import("../../../modules/drawing-engine/src/index.ts");
+    const studio = studioHost.createStudioDocument({ width: 32, height: 18, layerName: "Lager 1" });
+    const canvas = document.createElement("canvas");
+    canvas.style.cssText = "position:static;width:320px;height:180px";
+    const undo = document.createElement("button");
+    const redo = document.createElement("button");
+    const host = document.createElement("div");
+    host.append(canvas, undo, redo);
+    document.body.append(host);
+    const history = { undoButton: undo, redoButton: redo, undo: () => { studio.engine.undo(); }, redo: () => { studio.engine.redo(); } };
+    const journal: Parameters<typeof studio.engine.applyOperation>[0][] = [];
+    const onOperation = (operation: Parameters<typeof studio.engine.applyOperation>[0]) => { journal.push(operation); };
+    const session = studioHost.bindStudioEditor(canvas, studio, { surface: { history }, document: { onOperation } });
+    const layerId = studio.engine.getActiveLayer();
+    studio.engine.setTool({ tool: "pen", layerId, color: "#ff0000ff", sizePx: 3 });
+    const point = { x: 0.5, y: 0.5, pressure: 1 };
+    studio.engine.input({ kind: "down", pointerId: 1, point });
+    studio.engine.input({ kind: "up", pointerId: 1, point });
+    const canUndo = !undo.disabled;
+    session.destroy();
+    const png = await studio.exportPNG();
+    const round = gameHost.startLocalDrawingRound({
+      engine: studio.engine,
+      session: {
+        document: { journal, onOperation },
+        surface: { createView: () => bindPenCanvas(canvas, studio.engine), history },
+      },
+    });
+    const revision = studio.engine.getDocumentMeta().revision;
+    const bytes = await round.finish();
+    undo.click();
+    const unchanged = studio.engine.getDocumentMeta().revision === revision;
+    const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const result = {
+      canUndo, png: png.ok, signature: [...bytes.slice(0, 8)],
+      width: header.getUint32(16), height: header.getUint32(20), unchanged, state: round.getState(),
+    };
+    round.destroy();
+    host.remove();
+    return result;
+  });
+  assert.deepEqual(result, {
+    canUndo: true, png: true, signature: [137, 80, 78, 71, 13, 10, 26, 10],
+    width: 32, height: 18, unchanged: true, state: "closed",
+  });
+});
 
 test("D03 standalone editor session remounts against the same document", async (t) => {
   const { server, url } = await startPreview();

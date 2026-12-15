@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+Det lokala webbläsarprovet `pnpm --filter @jackbox/web run test:browser` bygger även värdarna för ritstudio och Rita & rösta. Provet kontrollerar PNG-signatur, dimensioner och att den stängda lokala editorn inte längre reagerar på historikknappen. Serverbehörighet och deadline ingår inte.
+
 ## Lokalt prov i fas 0
 
 Kör i projektroten med versionerna i [ADR 0001](decisions/0001-local-toolchain.md). Ingen .env, tjänst, testdatabas eller nyckel krävs. `pnpm install --frozen-lockfile --ignore-scripts` installerar beroenden. Med redan fyllt paketlager kan `--offline` läggas till.
