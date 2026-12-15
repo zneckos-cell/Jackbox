@@ -36,7 +36,7 @@ try {
     const { createPenDocument }: typeof import("../src/index.ts") = await import(
       `${location.origin}/engine/index.js`
     );
-    const { DrawingDocument } = await import("@jackbox/types/drawing");
+    const { DrawingDocument, DrawingOperation } = await import("@jackbox/types/drawing");
     const initial = DrawingDocument.parse({
       drawingId: crypto.randomUUID(),
       formatVersion: 1,
@@ -82,6 +82,19 @@ try {
         if (e.message !== "revisionConflict") throw e;
       },
     );
+    // Two divergent branches race from the same saved prefix.
+    await journal.savePenJournal("race", initial, []);
+    const results = await Promise.allSettled([
+      journal.savePenJournal("race", initial, ops),
+      journal.savePenJournal("race", initial, altered),
+    ]);
+    const winners = results.flatMap((result, index) => result.status === "fulfilled" ? [index] : []);
+    if (winners.length !== 1) throw Error("race winner count");
+    for (const result of results)
+      if (result.status === "rejected" && result.reason?.message !== "revisionConflict") throw result.reason;
+    const saved = await journal.loadPenJournal("race", initial.drawingId);
+    const expected = winners[0] === 0 ? ops : altered;
+    if (!saved || JSON.stringify(saved.operations) !== JSON.stringify(expected.map((operation) => DrawingOperation.parse(operation)))) throw Error("race branch mismatch");
     await journal.savePenJournal("corrupt", initial, ops);
     async function corruptRecord(change: boolean) {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
