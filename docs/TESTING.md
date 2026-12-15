@@ -1,5 +1,28 @@
 # Testning och acceptanskriterier
 
+## Studions cykelprov · 2026-12-16
+
+`pnpm --config.verify-deps-before-run=false --filter @jackbox/web run test:studio-soak` är ett frivilligt lokalt prov. Aktivera med `$env:JACKBOX_STUDIO_SOAK='1'`. Standardläget kör åtta cykler med 45 sekunders ritning per cykel. Varje cykel verifierar ändrade pixlar, ångrar strecken, jämför pixlar och navigerar via hubben till studion igen. Provet väntar på att det lokala projektet har sparats, kontrollerar att bilden finns kvar efter återöppning och mäter historikens operationer och filstorlek.
+
+Med `JACKBOX_STUDIO_SOAK_IDLE=1` körs en separat kontroll med samma väntetider och navigering utan ritning. `JACKBOX_STUDIO_SOAK_PROBE=1` väljer två korta cykler för att kontrollera testmiljön. Återställ miljövariablerna efter körning.
+
+Provet mäter sidans JS-heap efter GC och, på Windows, privata byte för webbläsarens processer. Samma punkter jämförs efter ångra eller väntan och efter återöppning. Processer och cache kan ändras vid navigering. Canvas- och GPU-allokeringar kan inte isoleras av dessa värden.
+
+## Resultat från långtest · 2026-12-16
+
+Edge 159 passerade åtta cykler med ritning och ångra på 424 sekunder. En separat kontroll utan ritning passerade samma antal återöppningar på 374 sekunder. Båda verifierade pixlar och navigering via hubben. Värdena nedan jämför samma mätpunkter från första till åttonde cykeln. Enheter är byte.
+
+| Körning och mätpunkt | Heap första → sista | Processernas privata minne första → sista |
+| --- | ---: | ---: |
+| Ritning, efter ångra | 4 442 092 → 4 815 080 | 659 419 136 → 661 446 656 |
+| Ritning, efter återöppning | 4 029 604 → 4 374 196 | 562 589 696 → 604 905 472 |
+| Kontroll utan ritning, väntan | 3 630 600 → 3 635 996 | 493 367 296 → 476 200 960 |
+| Kontroll utan ritning, efter återöppning | 3 600 096 → 3 600 532 | 545 132 544 → 523 923 456 |
+
+Kontrollens heap låg i stort sett plant efter första cykeln, medan heapen efter ritning fortsatte uppåt. Detta är en signal att följa upp. Separata körningar och processers livscykel påverkar absoluta tal. Provet fastställer varken orsak, läckage eller läckfrihet. Nästa tekniska undersökning bör isolera editor och projektsparning och upprepa mätningen innan slutsats dras.
+
+En upprepad Edge 159-körning bekräftade samma stigande heap efter ritning. Den mätte `pagehide.persisted=false` och `pageshow.persisted=false` i alla åtta cykler, så BFCache-frysning förklarar inte ökningen i just denna navigeringsväg. Projektformatet behåller avsiktligt ångra/gör om-historik. Journalbudgeten har gränser på 8 MiB och 10 000 operationer. Tillväxten kan bero på sparad redigeringshistorik, men provet skiljer inte det från ineffektiv kvarhållning.
+
 ## Motivbank och språkgranskning · 2026-12-15
 
 `pnpm test:catalog-qa` kontrollerar strukturen och kör fem syntetiska prov. Alla 508 motiv passerade. `node scripts/catalog-qa/audit.mjs --similar` gav inga förslag med verktygets gräns för ordöverlappning. Synonymer och olämpligt innehåll kan fortfarande undgå verktyget.

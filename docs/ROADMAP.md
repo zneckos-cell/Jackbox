@@ -1,5 +1,12 @@
 # Roadmap och leveransgrindar
 
+## Fas 6 · Studio-uthållighet och fysiskt provunderlag · 2026-12-16
+
+* Ett frivilligt lokalt Edge-prov klarade åtta cykler med ritning, ångra och stäng/öppna studio. Samma pixelresultat verifierades efter ångra och återöppning.
+* Ett kontrollprov med samma cykler utan ritning planade ut i sidans heap. Ritprovets heap ökade mellan cyklerna, även i en upprepad körning. BFCache användes inte i den testade navigeringen. Orsak och långsiktig läckfrihet är inte fastställda. Journalen behåller redigeringshistorik inom befintliga storleks- och operationsgränser.
+* [Testloggen](TESTING.md) redovisar mätpunkterna. [Checklistan för fysiskt spelprov](PHYSICAL_PLAY_CHECKLIST.md) förbereder nästa skrivbordsprov, men har inte genomförts.
+* Nästa lokala steg är att följa heapökningen mot återställd journalstorlek och antal historikoperationer. Fysisk inmatning, mobilprov och extern drift inväntar senare tillfälle.
+
 ## Fas 6 · Motivgranskning och språkprov · 2026-12-15
 
 * Ett första agentpass granskade 508 svensk-engelska motiv. Tydliga språkfel rättades och tre gränsfall fick lugnare sammanhang. En separat barnvänlighetsläsning fann inga tydligt olämpliga standardmotiv. ID och kategorier är bevarade.
@@ -11,9 +18,11 @@
 
 * Ett isolerat PostgreSQL- och HTTP-prov verifierade livebilder för 2, 5 och 12 ritare med lika många åskådare. Simulerad fördröjning och HTTP 503 hanterades med återförsök. Slutrevision och återhämtade bilder stämde. Se [testloggen](TESTING.md).
 * Ett treminutersprov mätte privata byte, arbetsmängd och tillgängliga Windows GPU-räknare för isolerad Edge. Räknarna gäller processer och adaptrar och kan ha felvärden. Canvasens egna allokeringar och långsiktig läckfrihet återstår att verifiera.
+* Ett sexminuters cykelprov passerade ritning, ångra och åtta stäng/öppna-cykler. Kontrollprovet utan ritning planade ut i heap, medan ritprovets heap ökade mellan cyklerna. Orsaken behöver undersökas. Se [testloggen](TESTING.md). Ingen läckfrihet fastställs.
 * Byggda klientfiler skannas efter kända mönster för serverhemligheter i arbetsytans kontroller. Syntetiska prov passerade och 76 filer gav inga fynd.
 * [ADR 0040](decisions/0040-account-data-lifecycle.md) beskriver föreslagen kontoexport och radering med spärrar för delade bilder och gamla token. Lagringstider och hantering av gemensamma verk väntar på beslut.
 * Nästa verifiering kräver fysisk inmatning och nätverk mellan enheter. Mobilprov och extern drift återstår enligt tidigare avgränsningar.
+* En checklista för nästa fysiska spelprov är förberedd i [checklistan](PHYSICAL_PLAY_CHECKLIST.md). Ingen fysisk körning har gjorts och ingen brandvägg har ändrats.
 
 ## Fas 6 · Ljud och lokal tillgänglighet · 2026-12-15
 
