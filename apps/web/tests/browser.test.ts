@@ -979,6 +979,60 @@ test("D05 sepia preview, cancel, history and reload preserve exact pixels", asyn
   assert.equal(await page.locator("#filterSepiaOption").textContent(), "Sepia");
 });
 
+test("D05 remove an individual filter preserves remaining effects and history", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  const canvas = page.locator(".paper canvas");
+  await page.locator("#color").fill("#ff0000");
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  await canvas.click({ position: { x: box.width / 2, y: box.height / 2 } });
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  async function pixel(expected: number[]) {
+    await page.waitForFunction((values) => {
+      const target = document.querySelector(".paper canvas") as HTMLCanvasElement;
+      const actual = target.getContext("2d")?.getImageData(Math.round(target.width / 2), Math.round(target.height / 2), 1, 1).data;
+      return values.every((value, i) => value === actual?.[i]);
+    }, expected);
+  }
+  for (const preset of ["grayscale", "sepia"]) {
+    await page.locator("#filterPreset").selectOption(preset);
+    await page.getByRole("button", { name: "Förhandsvisa" }).click();
+    await page.getByRole("button", { name: "Tillämpa filter" }).click();
+  }
+  await pixel([103, 91, 71, 255]);
+  assert.equal(await page.locator("#filterHistory option").count(), 2);
+  await page.locator("#filterHistory").selectOption("0");
+  await page.locator("#filterRemove").click();
+  await pixel([100, 89, 69, 255]);
+  assert.match(await page.locator("#filterRemovalStatus").innerText(), /Filtret togs bort/);
+  assert.equal(await page.locator("#filterHistory option").count(), 1);
+  assert.equal(await page.locator("#filterHistory").evaluate((el) => el === document.activeElement), true);
+  await page.locator("#undo").click();
+  await pixel([103, 91, 71, 255]);
+  assert.equal(await page.locator("#filterHistory option").count(), 2);
+  await page.locator("#redo").click();
+  await pixel([100, 89, 69, 255]);
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  await page.reload();
+  await page.locator('#notice[data-state="restored"]').waitFor();
+  await pixel([100, 89, 69, 255]);
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  assert.equal(await page.locator("#filterHistory option").count(), 1);
+  await page.locator("#filterRemove").click();
+  await pixel([255, 0, 0, 255]);
+  assert.equal(await page.locator("#filterPreview").evaluate((el) => el === document.activeElement), true);
+});
+
 test("D05 grayscale preview, cancel, commit and history are pixel exact", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());
