@@ -1,4 +1,8 @@
-# Samarbetskontrakt · 0.7.0 lokal lagerblandning
+# Samarbetskontrakt · 0.8.0 lokala starka färger
+
+Kontrakt 0.8.0 läser engineVersion 0.1–0.7. Vivid kräver 0.7 och använder befintligt filterApply. Se [ADR 0019](decisions/0019-local-vivid-filter.md).
+
+## Tidigare lokala versioner
 
 Kontrakt 0.7.0 läser engineVersion 0.1–0.6. Blandningslägen utöver normal kräver 0.6. Befintligt layerBlend används. Se [ADR 0016](decisions/0016-local-layer-blending.md).
 

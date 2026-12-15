@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+D05 provar Starka färger vid olika intensiteter och genom historik och återläsning. D04 avkodar exporterad PNG för att jämföra blandade pixlar.
+
 Panelordning och bredd provas efter omladdning och återställning. Pixlar, revision och historik ska vara oförändrade.
 
 D04 provar lagerblandning med alfa, opacitet, historik och journalåterläsning. Panelproven kontrollerar synlighet, återställning och att bild och revision består vid omladdning.

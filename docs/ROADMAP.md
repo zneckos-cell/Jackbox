@@ -2,6 +2,8 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* Starka färger stöds lokalt med engine 0.7. Förhandsvisning, intensitet, historik och journalåterläsning provas. PNG-export använder även lagrens blandningslägen.
+
 * Lokal lagerblandning stöder Normal, Multiply, Screen och Overlay med engine 0.6. Ändrade rasterområden kan omkomponeras separat. Prestanda för blandningslägen på målutrustning är ännu inte mätt.
 * Lager- och filterpaneler kan visas, döljas, ordnas och få fördefinierade bredder i avancerat läge. Valen sparas separat från ritningen. Fri positionering återstår.
 

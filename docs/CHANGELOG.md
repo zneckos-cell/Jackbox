@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Starka färger
+
+Det lokala filtret Starka färger ökar mättnaden med justerbar styrka. PNG-exporten återger också lagerblandning.
+
 ## 2026-12-15 | Fas 2 · Panelordning och bredd
 
 Lager och filter kan flyttas i ordning och få tre lokala bredder. Återställning omfattar även synlighet.

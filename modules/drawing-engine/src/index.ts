@@ -482,7 +482,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       const exportLayers = doc.orderedLayers.flatMap((meta) => {
         const raster = rasters.get(meta.id);
         return meta.visible && raster
-          ? [{ raster, opacity: meta.opacity, table: channelTable(meta.id, doc.committedFilters) }]
+          ? [{ raster, opacity: meta.opacity, blendMode: meta.blendMode, table: channelTable(meta.id, doc.committedFilters) }]
           : [];
       });
       exportRaster.recompose(exportLayers);
