@@ -202,6 +202,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
         labels: modeLabels(),
       },
       viewport: {
+        wheelTarget: canvas,
         zoom, output: zoomOutput,
         zoomIn: element("#zoomIn"), zoomOut: element("#zoomOut"),
         panUp: element("#panUp"), panDown: element("#panDown"),
@@ -439,6 +440,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     const controls = element<HTMLElement>("#viewControls");
     controls.setAttribute("aria-label", t.viewControls);
     element("#zoomLabel").textContent = t.zoom;
+    element("#wheelZoomHint").textContent = t.wheelZoomHint;
     zoom.setAttribute("aria-label", t.zoom);
     for (const key of ["zoomOut", "zoomIn", "panUp", "panLeft", "panRight", "panDown"] as const) {
       const button = element<HTMLButtonElement>(`#${key}`);

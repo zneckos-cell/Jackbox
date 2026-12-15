@@ -101,7 +101,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <p id="modeStatus" role="status" aria-live="polite">${t.modeSimpleActive}</p>
  </div>
  <div class="paper"><canvas aria-label="${t.surface}" width="1920" height="1080"></canvas></div>
- <nav id="viewControls" class="view-controls" aria-label="${t.viewControls}">
+ <nav id="viewControls" class="view-controls" aria-label="${t.viewControls}" aria-describedby="wheelZoomHint">
  <button id="fullscreen" type="button" aria-pressed="false">${t.fullscreen}</button>
  <button id="zoomOut" type="button" aria-label="${t.zoomOut}" title="${t.zoomOut}">−</button>
  <label><span id="zoomLabel">${t.zoom}</span><input id="zoom" type="range" min="100" max="400" step="25" value="100" aria-label="${t.zoom}"><output for="zoom">100%</output></label>
@@ -112,6 +112,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <button id="panRight" type="button" aria-label="${t.panRight}" title="${t.panRight}">→</button>
  <button id="panDown" type="button" aria-label="${t.panDown}" title="${t.panDown}">↓</button>
  </nav>
+ <p id="wheelZoomHint">${t.wheelZoomHint}</p>
  <p id="fullscreenStatus" role="status" aria-live="polite"></p>
  <fieldset id="layerPanel" class="layer-panel">
  <legend id="layersLegend">${t.layers}</legend>

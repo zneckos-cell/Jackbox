@@ -16,6 +16,7 @@ export type BindEditorViewportOptions = {
   panLeft: HTMLButtonElement;
   panRight: HTMLButtonElement;
   reset: HTMLButtonElement;
+  wheelTarget?: HTMLCanvasElement;
 };
 
 export type EditorViewportController = { refresh(): void; destroy(): void };
@@ -67,6 +68,27 @@ export function bindEditorViewport(options: BindEditorViewportOptions): EditorVi
     viewport.setViewport({ zoom: 1, x: 0, y: 0 });
     refresh();
   });
+  const wheelTarget = options.wheelTarget;
+  if (wheelTarget) {
+    const wheel: EventListener = (raw) => {
+      const event = raw as WheelEvent;
+      if (!event.ctrlKey || event.altKey || event.metaKey || event.defaultPrevented || !event.cancelable) return;
+      const rect = wheelTarget.getBoundingClientRect();
+      if (!rect.width || !rect.height || !Number.isFinite(event.deltaY) || !event.deltaY) return;
+      const u = (event.clientX - rect.left) / rect.width;
+      const v = (event.clientY - rect.top) / rect.height;
+      if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1)) return;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
+      const delta = Math.max(-100, Math.min(100, event.deltaY * unit));
+      const current = viewport.getViewport();
+      const next = Math.min(4, Math.max(1, current.zoom * Math.exp(-delta * 0.002)));
+      event.preventDefault();
+      viewport.setViewport({ zoom: next, x: current.x + u / current.zoom - u / next, y: current.y + v / current.zoom - v / next });
+      refresh();
+    };
+    wheelTarget.addEventListener("wheel", wheel, { passive: false });
+    listeners.push([wheelTarget, "wheel", wheel]);
+  }
   try {
     refresh();
   } catch (error) {

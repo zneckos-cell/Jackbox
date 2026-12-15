@@ -4,6 +4,8 @@
 
 Ritytan kan växlas till helskärm med knappen under bilden. Webbläsarens eget helskärmsavslut uppdaterar knappen. Om stöd saknas visas en lokaliserad status. Dokument och historik behålls vid växling. Escape avbryter ett aktivt drag och stänger skrivskyddad förhandsvisning med fokus tillbaka på öppningsknappen.
 
+Håll Ctrl och rulla över ritytan för att zooma kring pekaren. Vanlig scroll och Ctrl utanför ritytan lämnas åt webbläsaren.
+
 ## Lokal ritstudio
 
 Öppna **Ritstudio** på provets startsida eller gå till `/studio/sv` eller `/studio/en`. Studion använder samma editor och ritmotor som ritprovet. Ritning, historik och läge bevaras vid språkbyte. PNG kan laddas ned utan nätverkstjänster.

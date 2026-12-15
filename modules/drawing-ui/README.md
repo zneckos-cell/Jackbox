@@ -37,3 +37,6 @@ Webbens lokala rityta använder bindningarna för läge, historik, genvägar, ve
 Kör `pnpm --filter @jackbox/drawing-ui run check:module` för lint, typkontroll, bygge och controllerprov.
 
 Ägare: drawing-ui. Läs AGENTS.md och dokumentationen i projektroten.
+## Hjulzoom
+
+`bindEditorViewport` kan få `wheelTarget` som canvas. Ctrl och mushjul zoomar kring pekaren inom 100–400 procent. Vanlig scroll och modifierare med Alt eller Cmd lämnas åt webbläsaren. Bindningen avregistreras med `destroy()`.

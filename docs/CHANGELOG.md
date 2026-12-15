@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Hjulzoom
+
+Ctrl och mushjul zoomar kring pekaren över ritytan. Vanlig scroll lämnas åt webbläsaren.
+
 ## 2026-12-15 | Fas 2 · Helskärm
 
 Webbeditorn erbjuder helskärm med status för stöd och fel. Historiken behålls när läget växlas.

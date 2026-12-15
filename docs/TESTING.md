@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+Det riktade D02-provet kontrollerar Ctrl och mushjul utan historikändring. Modulprov täcker pekarankare, gränser, hjulens enheter och vanlig scroll.
+
 Det riktade D02-provet kontrollerar helskärm, extern avslutning, bevarad historik och lokaliserat besked när stöd saknas. Node-proven täcker även nekad begäran och avregistrering.
 
 Riktade Edge-prov för D01 och D02 kontrollerar Escape under ritning, nytt drag efter avbrott samt fokusretur och återöppning av skrivskyddad förhandsvisning.

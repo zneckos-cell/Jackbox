@@ -337,6 +337,31 @@ test("D02 fullscreen preserves the editor and follows external exit", async (t) 
   assert.match(await unsupported.locator("#fullscreenStatus").innerText(), /stöds inte/);
 });
 
+test("D02 Ctrl wheel zooms the canvas without changing drawing history", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL("/studio/en", url).href);
+  const canvas = page.locator(".paper canvas");
+  await canvas.waitFor({ state: "visible" });
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.down("Control");
+  try {
+    await page.mouse.wheel(0, -100);
+    await page.waitForFunction(() => Number(document.querySelector<HTMLInputElement>("#zoom")?.value) > 100);
+  } finally {
+    await page.keyboard.up("Control");
+  }
+  assert.equal(await page.locator("#undo").isEnabled(), false);
+  await page.locator("#centerView").click();
+  assert.equal(await page.locator("#zoom").inputValue(), "100");
+});
+
 test("D07 exports the visible drawing as a localized PNG download", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());
