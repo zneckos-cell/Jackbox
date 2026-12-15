@@ -62,3 +62,7 @@ Filterpanelen erbjuder Invert, gråskala, sepia och kontrast. Värden styr tillg
 ## Penselmarkör
 
 bindBrushCursor(canvas, getState) visar en lokal mus- eller pennmarkör. Tillståndet anger dokumentmått, storlek i dokumentpixlar, zoom och enabled. Anropa refresh vid ändrad storlek, zoom eller verktyg och destroy när vyn stängs. Pekinmatning med fingrar visar ingen markör.
+
+## Borttagning av filter
+
+`bindFilterRemoval({ select, remove, onRemove, focusFallback })` binder ett val och en knapp. Anropa `refresh([{ index, label }], available)` när listan eller språket ändras. Index är positionen i hela dokumentets filterlista. Värden validerar och utför operationen samt uppdaterar listan synkront i `onRemove`. Fokus går till väljaren eller reservkontrollen när listan är tom. Anropa `destroy()` vid stängning.
