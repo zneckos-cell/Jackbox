@@ -37,7 +37,8 @@ test("studio resources across drawing, undo and reopening cycles", {
         const browserSession = await browser.newBrowserCDPSession();
         const cdp = await context.newCDPSession(page);
         const samples: { cycle: number; phase: "opened" | "undone" | "idle"; heapBytes: number; projectOps: number | null;
-          projectBytes: number | null; processCount: number; privateBytes: number | null }[] = [];
+          projectBytes: number | null; projectVersion: number | null; projectKinds: Record<string, number> | null;
+          processCount: number; privateBytes: number | null }[] = [];
         const navigation: { cycle: number; pagehidePersisted: boolean | null; pageshowPersisted: boolean | null }[] = [];
         const probe = process.env.JACKBOX_STUDIO_SOAK_PROBE === "1";
         const idle = process.env.JACKBOX_STUDIO_SOAK_IDLE === "1";
@@ -77,15 +78,27 @@ test("studio resources across drawing, undo and reopening cycles", {
               request.onsuccess = () => resolve(request.result);
             });
             try {
-              return await new Promise<{ operations: number; bytes: number }>((resolve, reject) => {
-                const request = db.transaction("files", "readonly").objectStore("files").get(id);
-                request.onerror = () => reject(request.error);
-                request.onsuccess = () => {
-                  const bytes = request.result as Uint8Array | undefined;
-                  if (!bytes) { resolve({ operations: 0, bytes: 0 }); return; }
+              return await new Promise<{ operations: number; bytes: number; version: number; kinds: Record<string, number> }>((resolve, reject) => {
+                const tx = db.transaction(["info", "files"], "readonly");
+                const fileRequest = tx.objectStore("files").get(id);
+                const infoRequest = tx.objectStore("info").get(id);
+                let bytes: Uint8Array | undefined;
+                let version: number | undefined;
+                const finish = () => {
+                  if (fileRequest.readyState !== "done" || infoRequest.readyState !== "done") return;
+                  if (!bytes || version === undefined) { resolve({ operations: 0, bytes: 0, version: 0, kinds: {} }); return; }
                   const payload = JSON.parse(new TextDecoder().decode(bytes.subarray(76))) as [number, unknown, unknown[]];
-                  resolve({ operations: payload[2].length, bytes: bytes.byteLength });
+                  const kinds: Record<string, number> = {};
+                  for (const raw of payload[2]) {
+                    const kind = typeof raw === "object" && raw !== null && "kind" in raw && typeof raw.kind === "string" ? raw.kind : "unknown";
+                    kinds[kind] = (kinds[kind] ?? 0) + 1;
+                  }
+                  resolve({ operations: payload[2].length, bytes: bytes.byteLength, version, kinds });
                 };
+                fileRequest.onerror = () => reject(fileRequest.error);
+                fileRequest.onsuccess = () => { bytes = fileRequest.result as Uint8Array | undefined; finish(); };
+                infoRequest.onerror = () => reject(infoRequest.error);
+                infoRequest.onsuccess = () => { version = (infoRequest.result as { version?: number } | undefined)?.version; finish(); };
               });
             } finally { db.close(); }
           });
@@ -103,7 +116,8 @@ test("studio resources across drawing, undo and reopening cycles", {
           }
           assert.ok(heap.usedSize > 0);
           samples.push({ cycle, phase, heapBytes: heap.usedSize, projectOps: project?.operations ?? null,
-            projectBytes: project?.bytes ?? null, processCount: ids.length, privateBytes });
+            projectBytes: project?.bytes ?? null, projectVersion: project?.version ?? null, projectKinds: project?.kinds ?? null,
+            processCount: ids.length, privateBytes });
         }
         try {
           await openStudio();
@@ -155,7 +169,10 @@ test("studio resources across drawing, undo and reopening cycles", {
               }
             }
             assert.equal(await checksum(), before, "undo restores pixels");
-            if (!idle) await page.waitForFunction(() => document.querySelector("#projectStatus")?.textContent?.includes("Saved locally."), null, { timeout: 15_000 });
+            if (!idle) {
+              await page.waitForTimeout(650);
+              await page.waitForFunction(() => document.querySelector("#projectStatus")?.textContent?.includes("Saved locally."), null, { timeout: 15_000 });
+            }
             await sample(cycle, idle ? "idle" : "undone");
             await page.goto(url);
             assert.equal(await page.locator("#workspace").count(), 0, "studio is closed at hub");
@@ -164,6 +181,15 @@ test("studio resources across drawing, undo and reopening cycles", {
             navigation[navigation.length - 1] = await readNavigation(cycle);
             assert.equal(await checksum(), before, "reopened studio preserves the post-undo image");
             await sample(cycle, "opened");
+            const afterUndo = samples[samples.length - 2];
+            const afterOpen = samples.at(-1);
+            if (afterUndo?.projectVersion !== null && afterUndo?.projectVersion !== undefined && afterOpen) {
+              assert.deepEqual({ projectVersion: afterOpen.projectVersion, projectOps: afterOpen.projectOps,
+                projectBytes: afterOpen.projectBytes, projectKinds: afterOpen.projectKinds },
+              { projectVersion: afterUndo.projectVersion, projectOps: afterUndo.projectOps,
+                projectBytes: afterUndo.projectBytes, projectKinds: afterUndo.projectKinds },
+              "reopening does not rewrite the saved project journal");
+            }
           }
           assert.equal(samples.length, cycles * 2 + 1);
           console.log("studio soak", JSON.stringify({ mode: idle ? "idle" : "drawing", cycles, drawingMs, browser: browser.version(), samples, navigation,

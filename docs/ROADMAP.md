@@ -2,8 +2,8 @@
 
 ## Fas 6 · Studio-uthållighet och fysiskt provunderlag · 2026-12-16
 
-* Ett frivilligt lokalt Edge-prov klarade åtta cykler med ritning, ångra och stäng/öppna studio. Samma pixelresultat verifierades efter ångra och återöppning.
-* Ett kontrollprov med samma cykler utan ritning planade ut i sidans heap. Ritprovets heap ökade mellan cyklerna, även i en upprepad körning. BFCache användes inte i den testade navigeringen. Orsak och långsiktig läckfrihet är inte fastställda. Journalen behåller redigeringshistorik inom befintliga storleks- och operationsgränser.
+* Ett frivilligt lokalt Edge-prov klarade åtta cykler med ritning, ångra och stäng/öppna studio. Samma pixelresultat, journaloperationer och projektversion verifierades efter återöppning.
+* Ett kontrollprov med samma cykler utan ritning planade ut i sidans heap. Ritprovets heap ökade mellan cyklerna, även i en upprepad körning. BFCache användes inte i den testade navigeringen. Sparad ångra/gör om-historik växte tillsammans med ritaktiviteten och är begränsad av befintlig journalbudget. Provet fastställer inte läckage eller läckfrihet.
 * [Testloggen](TESTING.md) redovisar mätpunkterna. [Checklistan för fysiskt spelprov](PHYSICAL_PLAY_CHECKLIST.md) förbereder nästa skrivbordsprov, men har inte genomförts.
 * Nästa lokala steg är att följa heapökningen mot återställd journalstorlek och antal historikoperationer. Fysisk inmatning, mobilprov och extern drift inväntar senare tillfälle.
 
