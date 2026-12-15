@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Återanvändbar lagerpanel
+
+* Webbeditorns lagerpanel renderas av `@jackbox/drawing-ui/layer-panel`. Värden behåller validering och dokumentändringar. Modulprovet kontrollerar tillåtna lagerflyttar.
+
 ## 2026-12-15 | Fas 2 · Text och pipett
 
 * Webbeditorn använder `@jackbox/drawing-ui/tool-actions` för pekarhantering av text och pipett. Anroparen behåller validering och verktygsbyte.

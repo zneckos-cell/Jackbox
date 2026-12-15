@@ -4,6 +4,43 @@ import { chromium } from "playwright-core";
 import { roomFixture } from "@jackbox/types/testing";
 import { startPreview } from "../src/preview.ts";
 
+test("D04 independent layer panels keep radio groups and descriptions separate", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  const result = await page.evaluate(async () => {
+    // @ts-expect-error The browser resolves this allowlisted module URL.
+    const { renderLayerPanel } = await import("/drawing-ui/layer-panel.js") as typeof import("../../../modules/drawing-ui/src/layer-panel.ts");
+    const labels = new Proxy({}, { get: (_, key) => String(key) }) as import("../../../modules/drawing-ui/src/layer-panel.ts").LayerPanelLabels;
+    const panels = [0, 1].map(() => {
+      const list = document.createElement("ul");
+      document.body.append(list);
+      return list;
+    });
+    for (const list of panels) renderLayerPanel({
+      layers: [{ id: "one", name: "One", visible: true, locked: false, opacity: 1 }],
+      activeLayerId: "one", labels, list,
+      addLayer: document.createElement("button"), limitHint: document.createElement("span"),
+      status: document.createElement("span"), displayName: (name) => name,
+      onSelect() {}, onVisibility() {}, onAction() {},
+    });
+    const radios = panels.map((list) => list.querySelector<HTMLInputElement>('input[type="radio"]'));
+    return {
+      checked: radios.every((radio) => radio?.checked),
+      distinctNames: radios[0]?.name !== radios[1]?.name,
+      distinctDescriptions: radios[0]?.getAttribute("aria-describedby") !== radios[1]?.getAttribute("aria-describedby"),
+    };
+  });
+  assert.deepEqual(result, { checked: true, distinctNames: true, distinctDescriptions: true });
+});
+
 test("D01 color palette, HEX opacity and eyedropper share the drawing color", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());
@@ -265,7 +302,7 @@ test("D02 simple and advanced modes preserve the same drawing and undo history",
   assert.ok(await page.locator("#redo").isEnabled());
   await commit(() => page.locator("#redo").click());
   await pixel([0, 255, 255, 255]);
-  const activeLayer = await page.locator('input[name="activeLayer"]:checked').getAttribute("value");
+  const activeLayer = await page.locator('#layerList input[type="radio"]:checked').getAttribute("value");
   assert.ok(activeLayer);
   await page.getByRole("button", { name: "Enkelt läge" }).click();
   const activeBox = await canvas.boundingBox();
@@ -281,7 +318,7 @@ test("D02 simple and advanced modes preserve the same drawing and undo history",
   await page.locator("#modeSwitch").evaluate((element) => (element as HTMLButtonElement).click());
   assert.equal(await page.locator("#modeStatus").innerText(), "Avancerat läge är aktivt.");
   assert.ok(await page.locator("#layerPanel").isVisible());
-  assert.equal(await page.locator('input[name="activeLayer"]:checked').getAttribute("value"), activeLayer);
+  assert.equal(await page.locator('#layerList input[type="radio"]:checked').getAttribute("value"), activeLayer);
   assert.equal(await canvasHandle.evaluate((original) => original === document.querySelector("canvas")), true);
   assert.equal(await revision(), beforeMidStroke);
   await page.mouse.move(activeBox.x + activeBox.width * 0.8, activeBox.y + activeBox.height * 0.25);

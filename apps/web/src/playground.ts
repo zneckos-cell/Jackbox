@@ -9,6 +9,7 @@ import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
 import { bindEditorColor } from "@jackbox/drawing-ui/color";
 import { bindEditorToolSettings } from "@jackbox/drawing-ui/tool-settings";
 import { bindEditorToolActions } from "@jackbox/drawing-ui/tool-actions";
+import { renderLayerPanel } from "@jackbox/drawing-ui/layer-panel";
 import {
   DrawingId,
   LayerId,
@@ -522,198 +523,41 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   }
 
   function renderLayerControls(statusMessage?: string, focusLayerId?: string, focusControl?: string) {
-    const documentState = engine.getDocumentMeta();
-    const activeLayerId = engine.getActiveLayer();
-    const activeIndex = documentState.orderedLayers.findIndex((layer) => layer.id === activeLayerId);
-    const activeLayer = documentState.orderedLayers[activeIndex];
     const t = drawingMessages[locale];
-    const addLayer = element<HTMLButtonElement>("#addLayer");
-    const atLimit = documentState.orderedLayers.length >= 20;
-    addLayer.disabled = atLimit;
-    element("#layerLimitHint").hidden = !atLimit;
-    element("#layerStatus").textContent =
-      statusMessage ??
-      (atLimit
-        ? t.layerLimit
-        : activeLayer
-          ? (activeLayer.visible ? t.activeLayerNamed : t.activeLayerHidden).replace(
-              "{name}",
-              displayLayerName(activeLayer.name),
-            )
-          : "");
-
-    const list = element<HTMLUListElement>("#layerList");
-    const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const keepFocusId = focusLayerId ?? focused?.dataset.layerId;
-    const keepFocusControl = focusControl ?? focused?.dataset.layerControl ?? (focusLayerId ? "select" : undefined);
-    list.replaceChildren();
-    for (const { layer, index } of documentState.orderedLayers
-      .map((layer, index) => ({ layer, index }))
-      .reverse()) {
-      const name = displayLayerName(layer.name);
-      const item = document.createElement("li");
-      const selectionLabel = document.createElement("label");
-      const selection = document.createElement("input");
-      selection.type = "radio";
-      selection.name = "activeLayer";
-      selection.value = layer.id;
-      selection.checked = layer.id === activeLayerId;
-      selection.disabled = layer.locked;
-      selection.dataset.layerId = layer.id;
-      selection.dataset.layerControl = "select";
-      selection.addEventListener("change", () => {
+    renderLayerPanel({
+      layers: engine.getDocumentMeta().orderedLayers,
+      activeLayerId: engine.getActiveLayer(),
+      labels: t,
+      list: element("#layerList"),
+      addLayer: element("#addLayer"),
+      limitHint: element("#layerLimitHint"),
+      status: element("#layerStatus"),
+      displayName: displayLayerName,
+      onSelect(id) {
         if (filterPreviewTarget !== undefined) resetFilterPreview("stale");
-        const result = engine.selectLayer(layer.id);
-        if (result.ok) {
+        if (engine.selectLayer(LayerId.parse(id)).ok) {
           updateTool();
           renderLayerControls();
         } else renderLayerControls(t.layerActionFailed);
-      });
-      const nameNode = document.createElement("span");
-      nameNode.textContent = name;
-      const visibilityState = document.createElement("span");
-      visibilityState.className = "layer-visibility-state";
-      visibilityState.id = `layer-state-${index}`;
-      visibilityState.textContent = layer.visible ? t.layerVisible : t.layerHidden;
-      selection.setAttribute("aria-describedby", visibilityState.id);
-      selectionLabel.append(selection, nameNode, visibilityState);
-
-      const visibilityLabel = document.createElement("label");
-      visibilityLabel.className = "layer-visibility";
-      const visibility = document.createElement("input");
-      visibility.type = "checkbox";
-      visibility.checked = layer.visible;
-      visibility.disabled = layer.locked;
-      visibility.dataset.layerId = layer.id;
-      visibility.dataset.layerControl = "visibility";
-      visibility.setAttribute(
-        "aria-label",
-        (layer.visible ? t.hideLayerNamed : t.showLayerNamed).replace("{name}", name),
-      );
-      visibility.addEventListener("change", () => {
+      },
+      onVisibility(id, visible) {
         const op = DrawingOperation.safeParse({
           formatVersion: initial.formatVersion,
           drawingId,
           opId: OperationId.parse(crypto.randomUUID()),
           baseRevision: engine.getDocumentMeta().revision,
           kind: "layerVisibility",
-          payload: { layerId: layer.id, visible: visibility.checked },
+          payload: { layerId: id, visible },
         });
         if (op.success && engine.applyOperation(op.data).ok) {
           updateTool();
           view.refresh();
         } else renderLayerControls(t.layerActionFailed);
-      });
-      const visibilityText = document.createElement("span");
-      visibilityText.textContent = layer.visible ? t.layerVisible : t.layerHidden;
-      visibilityLabel.append(visibility, visibilityText);
-
-      const actions = document.createElement("div");
-      actions.className = "layer-actions";
-
-      const lock = document.createElement("button");
-      lock.type = "button";
-      lock.textContent = layer.locked ? t.unlockLayer : t.lockLayer;
-      lock.setAttribute("aria-label", (layer.locked ? t.unlockLayerNamed : t.lockLayerNamed).replace("{name}", name));
-      lock.setAttribute("aria-pressed", String(layer.locked));
-      lock.dataset.layerId = layer.id;
-      lock.dataset.layerControl = "lock";
-      lock.addEventListener("click", () => {
-        commitLayerOperation("layerLock", { layerId: layer.id, locked: !layer.locked }, layer.id, "lock");
-      });
-
-      const opacityLabel = document.createElement("label");
-      opacityLabel.className = "layer-opacity";
-      const opacityText = document.createElement("span");
-      opacityText.textContent = t.opacity;
-      const opacity = document.createElement("input");
-      opacity.type = "range";
-      opacity.min = "0";
-      opacity.max = "100";
-      opacity.step = "1";
-      opacity.value = String(Math.round(layer.opacity * 100));
-      opacity.disabled = layer.locked;
-      opacity.setAttribute("aria-label", t.opacityForLayer.replace("{name}", name));
-      opacity.dataset.layerId = layer.id;
-      opacity.dataset.layerControl = "opacity";
-      const opacityValue = document.createElement("output");
-      opacityValue.value = `${opacity.value}%`;
-      opacityValue.textContent = opacityValue.value;
-      opacity.addEventListener("input", () => {
-        opacityValue.value = `${opacity.value}%`;
-        opacityValue.textContent = opacityValue.value;
-      });
-      opacity.addEventListener("change", () => {
-        const nextOpacity = opacity.valueAsNumber / 100;
-        if (nextOpacity !== layer.opacity)
-          commitLayerOperation("layerOpacity", { layerId: layer.id, opacity: nextOpacity }, layer.id, "opacity");
-      });
-      opacityLabel.append(opacityText, opacity, opacityValue);
-
-      const reorder = document.createElement("div");
-      reorder.className = "layer-reorder";
-      const canMove = (targetIndex: number) => {
-        if (layer.locked || targetIndex < 0 || targetIndex >= documentState.orderedLayers.length) return false;
-        const low = Math.min(index, targetIndex);
-        const high = Math.max(index, targetIndex);
-        return !documentState.orderedLayers.slice(low, high + 1).some((entry) => entry.locked);
-      };
-      for (const direction of ["up", "down"] as const) {
-        const button = document.createElement("button");
-        button.type = "button";
-        const targetIndex = index + (direction === "up" ? 1 : -1);
-        button.textContent = direction === "up" ? "↑" : "↓";
-        button.disabled = !canMove(targetIndex);
-        const label = (direction === "up" ? t.moveLayerUp : t.moveLayerDown).replace("{name}", name);
-        button.setAttribute("aria-label", label);
-        button.title = label;
-        button.dataset.layerId = layer.id;
-        button.dataset.layerControl = `move-${direction}`;
-        button.addEventListener("click", () => {
-          if (canMove(targetIndex))
-            commitLayerOperation("layerReorder", { layerId: layer.id, index: targetIndex }, layer.id, `move-${direction}`);
-        });
-        reorder.append(button);
-      }
-
-      const renameLabel = document.createElement("label");
-      renameLabel.className = "layer-rename";
-      const renameCaption = document.createElement("span");
-      renameCaption.textContent = t.renameLayer;
-      const renameInput = document.createElement("input");
-      renameInput.type = "text";
-      renameInput.maxLength = 64;
-      renameInput.value = displayLayerName(layer.name);
-      renameInput.disabled = layer.locked;
-      renameInput.setAttribute("aria-label", t.renameLayerNamed.replace("{name}", name));
-      renameInput.dataset.layerId = layer.id;
-      renameInput.dataset.layerControl = "rename";
-      const renameSave = document.createElement("button");
-      renameSave.type = "button";
-      renameSave.textContent = t.saveLayerName;
-      renameSave.disabled = layer.locked;
-      renameSave.dataset.layerId = layer.id;
-      renameSave.dataset.layerControl = "save-rename";
-      renameSave.addEventListener("click", () => {
-        commitLayerOperation("layerRename", { layerId: layer.id, name: renameInput.value }, layer.id, "save-rename", "rename");
-      });
-      renameLabel.append(renameCaption, renameInput);
-
-      actions.append(lock, opacityLabel, reorder, renameLabel, renameSave);
-      item.append(selectionLabel, visibilityLabel, actions);
-      list.append(item);
-    }
-    const target = focusLayerId
-      ? [...list.querySelectorAll<HTMLElement>("[data-layer-control]")].find(
-          (control) => control.dataset.layerId === focusLayerId && control.dataset.layerControl === keepFocusControl,
-        )
-      : [...list.querySelectorAll<HTMLElement>("[data-layer-control]")].find(
-          (control) => control.dataset.layerId === keepFocusId && control.dataset.layerControl === keepFocusControl,
-        );
-    target?.focus();
+      },
+      onAction: commitLayerOperation,
+    }, statusMessage, focusLayerId, focusControl);
     renderFilterControls();
   }
-
   function commitLayerOperation(
     kind: "layerLock" | "layerOpacity" | "layerReorder" | "layerRename",
     payload: object,

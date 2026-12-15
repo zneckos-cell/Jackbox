@@ -1,5 +1,7 @@
 # drawing-ui
 
+`@jackbox/drawing-ui/layer-panel` exporterar `renderLayerPanel` för lagerurval, synlighet, lås, opacitet, ordning och namn. Anroparen ger lagerdata, språktexter och handlingar som genomförs av motorn. Renderingen bevarar fokus när det går.
+
 `@jackbox/drawing-ui/tool-actions` binder textplacering och pipett till canvas i fångstfasen. Anroparen tillhandahåller koordinatöversättning, textvalidering och pipetthantering. `destroy()` tar bort lyssnaren.
 
 `@jackbox/drawing-ui/tool-settings` exporterar `bindEditorToolSettings` för bredd, fyllning, tolerans och textstorlek. Bindningen uppdaterar utdata och lämnar tolerans som ett värde mellan 0 och 1. `destroy()` tar bort lyssnarna.

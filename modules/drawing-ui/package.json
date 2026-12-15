@@ -7,6 +7,7 @@
   "exports": {
     "./color": "./dist/editor-color.js",
     "./history": "./dist/editor-history.js",
+    "./layer-panel": "./dist/layer-panel.js",
     "./mode": "./dist/editor-mode.js",
     "./readonly": "./dist/readonly-canvas.js",
     "./shortcuts": "./dist/editor-shortcuts.js",
