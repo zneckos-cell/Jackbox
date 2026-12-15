@@ -1,5 +1,13 @@
 # Testning och acceptanskriterier
 
+## Motivbank och språkgranskning · 2026-12-15
+
+`pnpm test:catalog-qa` kontrollerar strukturen och kör fem syntetiska prov. Alla 508 motiv passerade. `node scripts/catalog-qa/audit.mjs --similar` gav inga förslag med verktygets gräns för ordöverlappning. Synonymer och olämpligt innehåll kan fortfarande undgå verktyget.
+
+Serverns riktade prov kontrollerar barnläge, vuxenval, blandade kategorier, båda språken, unika val och uttömning. Lokaliseringsproven jämför även interpolationsvariablernas namn och antal i sex meddelandegrupper. Se [granskningsprotokollet](CATALOG_REVIEW.md) för kvarvarande mänsklig bedömning.
+
+`pnpm --config.verify-deps-before-run=false check` passerade hela arbetsytan med lint, typkontroll, tester, bygge, prestandakontroll och databasprov.
+
 ## Lokalt nätverk, processminne och klientfiler · 2026-12-15
 
 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\apps\server\tests\real-supabase\Run-LiveNetworkQa.ps1` passerade med lokal Supabase och en separat tillfällig PostgreSQL-databas. Provet använde 2, 5 och 12 ritare och lika många åskådare. Det lade till 25 ms per riktning och simulerade HTTP 503 enligt ett deterministiskt schema på 1, 3 respektive 5 procent. Högst fyra läsningar kördes samtidigt. Median och p95 var 62,35 och 137,21 ms, 62,81 och 303,06 ms samt 77,91 och 365,15 ms. Slutrevision 1 och upprepade bilder stämde. Provet mäter lokal HTTP med simulerade fel, inte verklig paketförlust eller flera fysiska enheter.

@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Motivbank och språkprov
+
+Ett första granskningspass rättade svenska och engelska formuleringar i motivbanken och gav tre gränsfall lugnare sammanhang. Strukturaudit, närdubblettsförslag, serverprov för barnläge och interpolationsprov har lagts till. Mänsklig granskning av ålderslämplighet och språk återstår.
+
 ## 2026-12-15 | Lokala nätverks- och säkerhetsprov
 
 Livevisning har provats med simulerade HTTP-fel och fördröjning mot lokal PostgreSQL. Ett frivilligt Edge-prov mäter processminne. Arbetsytan skannar byggda klientfiler efter kända hemlighetsmönster. En plan för kontoexport och radering dokumenterar öppna beslut.

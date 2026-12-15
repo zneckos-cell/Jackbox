@@ -1,5 +1,12 @@
 # Roadmap och leveransgrindar
 
+## Fas 6 · Motivgranskning och språkprov · 2026-12-15
+
+* Ett första agentpass granskade 508 svensk-engelska motiv. Tydliga språkfel rättades och tre gränsfall fick lugnare sammanhang. En separat barnvänlighetsläsning fann inga tydligt olämpliga standardmotiv. ID och kategorier är bevarade.
+* En lokal strukturaudit och riktade serverprov kontrollerar kategorier, vuxenmarkeringar, språk, unika val och uttömning. Se [granskningsprotokollet](CATALOG_REVIEW.md) och [testloggen](TESTING.md).
+* Ett frivilligt verktyg föreslår möjliga närdubbletter utifrån ordöverlappning. Inga förslag hittades i nuvarande bank. Språkproven kontrollerar även variabler i meddelanden.
+* Mänsklig granskning av ålderslämplighet, kulturell kontext, stereotyper och idiom återstår. Vuxenmotiven bedöms separat före offentlig användning.
+
 ## Fas 6 · Lokala nätverks- och säkerhetsprov · 2026-12-15
 
 * Ett isolerat PostgreSQL- och HTTP-prov verifierade livebilder för 2, 5 och 12 ritare med lika många åskådare. Simulerad fördröjning och HTTP 503 hanterades med återförsök. Slutrevision och återhämtade bilder stämde. Se [testloggen](TESTING.md).

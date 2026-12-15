@@ -14,8 +14,9 @@
     "test:performance": "node scripts/phase-zero/renderer-budget.ts",
     "test:canvas": "node scripts/phase-zero/run-canvas.ts",
     "test:db": "biome lint --error-on-warnings supabase/tests && tsc -p supabase/tests && node --test supabase/tests/*.test.ts",
+    "test:catalog-qa": "biome lint --error-on-warnings scripts/catalog-qa && node --test scripts/catalog-qa/audit.test.mjs scripts/catalog-qa/similarity.test.mjs && node scripts/catalog-qa/audit.mjs",
     "test:browser-assets": "biome lint --error-on-warnings scripts/security-qa && node --test scripts/security-qa/browser-assets.test.mjs && node scripts/security-qa/browser-assets.mjs --web",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:performance && pnpm -r --if-present run check:module && pnpm test:db && pnpm test:browser-assets"
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:performance && pnpm -r --if-present run check:module && pnpm test:db && pnpm test:browser-assets && pnpm test:catalog-qa"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",
