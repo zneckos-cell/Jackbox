@@ -4,6 +4,8 @@
 
 Öppna **Ritstudio** på provets startsida eller gå till `/studio/sv` eller `/studio/en`. Studion använder samma editor och ritmotor som ritprovet. Ritning, historik och läge bevaras vid språkbyte. PNG kan laddas ned utan nätverkstjänster.
 
+**Ny ritning** frågar innan den aktuella bilden och historiken ersätts. Avbryt behåller dokumentet. Bekräftelse öppnar en tom ritning med aktuellt språk.
+
 Studions bild finns endast i minnet och försvinner när sidan lämnas eller laddas om. Projektlista, redigerbart projektformat och automatisk återställning återstår. Ritprovets separata IndexedDB-journal påverkas inte.
 
 Fas 1, första lokala provet. Kör från projektroten efter installation enligt rotens README.

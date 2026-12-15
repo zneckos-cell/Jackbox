@@ -1677,3 +1677,24 @@ test("D07 local studio draws, changes language and exports without browser stora
   assert.deepEqual(pixel, [255, 0, 0, 255]);
   assert.equal(await page.evaluate(() => (window as unknown as { studioStorageOpens: number }).studioStorageOpens), 0);
 });
+
+test("D07 new studio drawing preserves on cancel and resets on confirmation", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL("/studio/sv", url).href);
+  await page.locator("#workspace").waitFor({ state: "visible" });
+  await page.locator("canvas").click();
+  assert.equal(await page.locator("#undo").isEnabled(), true);
+  await page.locator("#newDrawing").click();
+  await page.locator("#cancelNew").click();
+  assert.equal(await page.locator("#undo").isEnabled(), true);
+  await page.locator("#language").click();
+  await page.locator("#newDrawing").click();
+  await page.locator("#confirmNew").click();
+  await page.locator("#workspace").waitFor({ state: "visible" });
+  assert.equal(await page.locator("h1").textContent(), "Drawing studio");
+  assert.equal(await page.locator("#undo").isEnabled(), false);
+});

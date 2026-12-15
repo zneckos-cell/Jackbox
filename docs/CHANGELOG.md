@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Ny lokal studioritning
+
+Studion kan skapa en ny tom ritning efter bekräftelse. Avbryt bevarar bilden och historiken. Aktuellt språk följer med till den nya ritningen.
+
 ## 2026-12-15 | Fas 2 · Lokal studiorutt
 
 Webbprovet har en separat studiorutt med gemensam editor, språkbyte och PNG-export. Studion lagrar ingen bild när sidan stängs. Studions publika typdeklaration använder nu dokumentkontraktets typ.

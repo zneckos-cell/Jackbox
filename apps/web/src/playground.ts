@@ -79,6 +79,12 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   const tool = element<HTMLSelectElement>("#tool");
   const clear = element<HTMLButtonElement>("#clear");
   const clearDialog = element<HTMLDialogElement>("#clearDialog");
+  const newDialog = studio ? element<HTMLDialogElement>("#newDrawingDialog") : undefined;
+  if (newDialog) {
+    element("#newDrawing").onclick = () => newDialog.showModal();
+    element("#cancelNew").onclick = () => newDialog.close();
+    element("#confirmNew").onclick = () => window.location.replace(`/studio/${locale}`);
+  }
   const readonlyDialog = element<HTMLDialogElement>("#readonlyDialog");
   const readonlyCanvas = document.createElement("canvas");
   readonlyCanvas.id = "readonlyCanvas";
@@ -349,6 +355,11 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     document.title = studio ? studioMessages[locale].title : t.title;
     element("h1").textContent = document.title;
     if (studio) element("#studioIntro").textContent = studioMessages[locale].intro;
+    if (studio) {
+      for (const [id, key] of [["newDrawing", "newDrawing"], ["newQuestion", "newQuestion"],
+        ["newWarning", "newWarning"], ["confirmNew", "confirmNew"], ["cancelNew", "cancelNew"]] as const)
+        element(`#${id}`).textContent = studioMessages[locale][key];
+    }
     const back = element<HTMLAnchorElement>("#back");
     back.href = locale === "sv" ? "/" : "/?lang=en";
     back.textContent = t.back;
@@ -661,7 +672,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   };
   const shortcuts = bindEditorShortcuts({
     target: window,
-    shouldIgnore: () => clearDialog.open || readonlyDialog.open,
+    shouldIgnore: () => clearDialog.open || readonlyDialog.open || Boolean(newDialog?.open),
     selectTool: (selected) => { editorControls.selectTool(selected); },
     undo: () => undo.click(),
     redo: () => redo.click(),

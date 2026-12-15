@@ -25,6 +25,11 @@ export type GuestKey = keyof typeof sv;
 const studioSv = {
   title: "Ritstudio",
   intro: "Ritningen finns bara på den här sidan och sparas inte när du lämnar den.",
+  newDrawing: "Ny ritning",
+  newQuestion: "Skapa en ny ritning?",
+  newWarning: "Den nuvarande ritningen och dess historik försvinner.",
+  confirmNew: "Skapa ny ritning",
+  cancelNew: "Avbryt",
 };
 export type StudioKey = keyof typeof studioSv;
 export const studioMessages = {
@@ -32,6 +37,11 @@ export const studioMessages = {
   en: {
     title: "Drawing studio",
     intro: "Your drawing exists only on this page and will be lost when you leave.",
+    newDrawing: "New drawing",
+    newQuestion: "Create a new drawing?",
+    newWarning: "The current drawing and its history will be lost.",
+    confirmNew: "Create new drawing",
+    cancelNew: "Cancel",
   } satisfies Record<StudioKey, string>,
 };
 

@@ -1,6 +1,7 @@
 # Testning och acceptanskriterier
 
 Studioruttens lokala Edge-prov ingår i `pnpm --filter @jackbox/web run test:browser`. Det kontrollerar ritning, språkbyte, historik och exporterade pixlar samt att IndexedDB inte öppnas. Beständig studio och fysisk mobil ingår inte.
+Ett separat prov kontrollerar att avbryt bevarar historiken och att bekräftad ny ritning återställer den.
 
 Det lokala webbläsarprovet `pnpm --filter @jackbox/web run test:browser` bygger även värdarna för ritstudio och Rita & rösta. Provet kontrollerar PNG-signatur, dimensioner och att den stängda lokala editorn inte längre reagerar på historikknappen. Serverbehörighet och deadline ingår inte.
 

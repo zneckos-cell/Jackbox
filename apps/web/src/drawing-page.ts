@@ -82,6 +82,12 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <h1>${studio ? studioMessages[locale].title : t.title}</h1>
  <button class="locale" id="language" lang="${locale === "sv" ? "en" : "sv"}" disabled>${t.language}</button></header>
  ${studio ? `<p id="studioIntro">${studioMessages[locale].intro}</p>` : ""}
+ ${studio ? `<button id="newDrawing" type="button">${studioMessages[locale].newDrawing}</button>
+ <dialog id="newDrawingDialog" aria-labelledby="newQuestion" aria-describedby="newWarning">
+ <h2 id="newQuestion">${studioMessages[locale].newQuestion}</h2>
+ <p id="newWarning">${studioMessages[locale].newWarning}</p>
+ <div class="actions"><button id="cancelNew" type="button" autofocus>${studioMessages[locale].cancelNew}</button>
+ <button id="confirmNew" type="button">${studioMessages[locale].confirmNew}</button></div></dialog>` : ""}
  <p id="unavailable" role="status">${t.unavailable}</p>
  <section id="workspace" hidden>
  <div class="editor-mode">
