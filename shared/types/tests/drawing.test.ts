@@ -116,7 +116,7 @@ function fixture() {
 
 test("D04/D05 document order is unique and filters target known layers", () => {
   assert.deepEqual(DrawingDocument.parse(doc), doc);
-  assert.equal(DrawingDocument.parse({ ...doc, engineVersion: DRAWING_ENGINE_VERSION }).engineVersion, "0.4.0");
+  assert.equal(DrawingDocument.parse({ ...doc, engineVersion: DRAWING_ENGINE_VERSION }).engineVersion, "0.5.0");
   for (const patch of [
     { orderedLayers: [layer, layer] },
     { orderedLayers: [] },
@@ -143,6 +143,7 @@ test("D05 contrast metadata requires engine version 0.4", () => {
   for (const engineVersion of ["0.1.0", "0.2.0", "0.3.0"])
     assert.equal(DrawingDocument.safeParse({ ...doc, engineVersion, committedFilters }).success, false);
   assert.equal(DrawingDocument.safeParse({ ...doc, engineVersion: DRAWING_ENGINE_VERSION, committedFilters }).success, true);
+  assert.equal(DrawingDocument.safeParse({ ...doc, engineVersion: "0.4.0", committedFilters }).success, true);
 });
 
 test("D09/SEC02 reject external images, invalid bytes and out-of-bounds operations", () => {

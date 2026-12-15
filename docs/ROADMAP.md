@@ -2,6 +2,8 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* Enskilda filter kan tas bort på olåsta lager i lokala dokument med engine 0.5. Modul- och riktat Edge-prov täcker historik, kvarvarande filter och återställning. Äldre dokument behåller tidigare funktioner.
+
 * Kontrast och invertering kan dela kanaluppslagning. Byteprov täcker 256 värden och blandad filterordning. Målutrustningens bildfrekvens är fortsatt öppen.
 
 * Webbens lokala ritprov varnar vid navigering när journalen väntar eller sparning misslyckats. Efter lyckad sparning tas varningen bort. IndexedDB-provet täcker två samtidiga divergerande journaler. Studio i minnet fortsätter varna efter ändring.

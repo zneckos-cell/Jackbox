@@ -12,6 +12,7 @@ import type { EditorControlState } from "@jackbox/drawing-ui/controls";
 import type { EditorActionPoint } from "@jackbox/drawing-ui/tool-actions";
 import { renderLayerPanel, type LayerPanelAction } from "@jackbox/drawing-ui/layer-panel";
 import { bindFilterPanel } from "@jackbox/drawing-ui/filter-panel";
+import { bindFilterRemoval } from "@jackbox/drawing-ui/filter-removal";
 import {
   DrawingId,
   LayerId,
@@ -277,6 +278,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   let filterPreviewTarget: string | undefined;
   let filterPreviewRevision: number | undefined;
   let filterMessage: FilterMessage = "ready";
+  let filterRemovalMessage: "removed" | "failed" | undefined;
 
   function resetFilterPreview(message: FilterMessage, cancelEngine = true, refresh = true) {
     const hadPreview = filterPreviewTarget !== undefined;
@@ -289,7 +291,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
 
   function renderFilterControls() {
     const meta = engine.getDocumentMeta();
-    element<HTMLOptionElement>("#filterContrastOption").disabled = meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterContrastOption").disabled =
+      meta.engineVersion !== "0.4.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
     element<HTMLOptionElement>("#filterSepiaOption").disabled = meta.engineVersion === "0.1.0" || meta.engineVersion === "0.2.0";
     element<HTMLOptionElement>("#filterGrayscaleOption").disabled = meta.engineVersion === "0.1.0";
     if (filterPreset.selectedOptions[0]?.disabled) filterPreset.value = "invert";
@@ -339,6 +342,21 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       previewActive,
       statusText: statusText.replace("{name}", layerName).replace("{filter}", presetText),
     });
+    const names: Partial<Record<typeof preset, string>> = {
+      invert: t.filterInvertName, grayscale: t.filterGrayscaleName,
+      sepia: t.filterSepiaName, contrast: t.filterContrastName,
+    };
+    const entries = meta.committedFilters.flatMap((filter, index) => {
+      if (filter.target !== activeId) return [];
+      const name = names[filter.preset as typeof preset] ?? t.filterHistory;
+      return [{ index, label: `${index + 1} · ${name} · ${Math.round(filter.intensity * 100)}%` }];
+    });
+    const supportsRemoval = meta.engineVersion === DRAWING_ENGINE_VERSION;
+    filterRemoval.refresh(entries, supportsRemoval && layerIsAvailable);
+    element("#filterRemovalStatus").textContent = !supportsRemoval ? t.filterRemoveUnavailable
+      : filterRemovalMessage === "removed" ? t.filterRemoved
+      : filterRemovalMessage === "failed" ? t.filterRemoveFailed
+      : !entries.length ? t.filterNone : "";
   }
 
   function previewFilter() {
@@ -420,6 +438,19 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     },
     onApply: commitFilterPreview,
   });
+  const filterRemoval = bindFilterRemoval({
+    select: element<HTMLSelectElement>("#filterHistory"), remove: element<HTMLButtonElement>("#filterRemove"), focusFallback: element("#filterPreview"),
+    onRemove(index) {
+      const op = DrawingOperation.safeParse({
+        formatVersion: initial.formatVersion, drawingId, opId: OperationId.parse(crypto.randomUUID()),
+        baseRevision: engine.getDocumentMeta().revision, kind: "filterRemove", payload: { index },
+      });
+      const result = op.success && engine.applyOperation(op.data).ok;
+      filterRemovalMessage = result ? "removed" : "failed";
+      if (result) view.refresh();
+      renderFilterControls();
+    },
+  });
   renderFilterControls();
 
   language.onclick = () => {
@@ -490,6 +521,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     element("#filterGrayscaleOption").textContent = t.filterGrayscale;
     element("#filterSepiaOption").textContent = t.filterSepia;
     element("#filterContrastOption").textContent = t.filterContrast;
+    element("#filterHistoryLabel").textContent = t.filterHistory;
+    element("#filterRemove").textContent = t.filterRemove;
     element("#filterIntensityLabel").textContent = t.filterIntensity;
     element("#filterHint").textContent = t.filterHint;
     element<HTMLButtonElement>("#filterPreview").textContent = t.filterPreview;
@@ -699,6 +732,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     canvas.addEventListener(event, updateTool);
 
   function handleOperation(op: DrawingOperation) {
+    if (op.kind !== "filterRemove") filterRemovalMessage = undefined;
     navigation?.markDirty();
     readonlyView?.refresh();
     operations.push(op);
@@ -798,6 +832,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       session.destroy();
       readonlyView?.destroy();
       filterControls.destroy();
+      filterRemoval.destroy();
     }
   });
 }

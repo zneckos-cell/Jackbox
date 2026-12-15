@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Borttagning av filter
+
+Enskilda tillämpade filter kan tas bort från aktiva lager. Handlingen kan ångras och återspelas lokalt.
+
 ## 2026-12-15 | Fas 2 · Skydd för osparad ritning
 
 Ritprovet varnar vid navigering under pågående eller misslyckad sparning. Två samtidiga divergerande journaler provas mot lokal IndexedDB.

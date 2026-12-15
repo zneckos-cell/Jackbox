@@ -1,5 +1,7 @@
 # Beslutslogg
 
+2026-12-15 · [ADR 0015](decisions/0015-local-filter-removal.md) föreslår lokal borttagning av enskilda filter med befintligt index. Serversynk är öppen.
+
 2026-12-15 · [ADR 0014](decisions/0014-local-contrast-filter.md) beskriver förslaget för lokal kontrast i engine 0.4. Serversynk är öppen.
 
 2026-12-15 · [ADR 0013](decisions/0013-local-sepia-filter.md) beskriver förslaget för lokal sepia i engine 0.3. Server- och synkstöd är öppet.

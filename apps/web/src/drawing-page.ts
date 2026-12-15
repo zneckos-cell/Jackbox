@@ -11,6 +11,7 @@ const drawingUiTools = import.meta.resolve("@jackbox/drawing-ui/tools");
 const drawingUiViewport = import.meta.resolve("@jackbox/drawing-ui/viewport");
 const drawingUiTouchViewport = import.meta.resolve("@jackbox/drawing-ui/touch-viewport");
 const drawingUiBrushCursor = import.meta.resolve("@jackbox/drawing-ui/brush-cursor");
+const drawingUiFilterRemoval = import.meta.resolve("@jackbox/drawing-ui/filter-removal");
 const drawingUiReadonly = import.meta.resolve("@jackbox/drawing-ui/readonly");
 const drawingUiColor = import.meta.resolve("@jackbox/drawing-ui/color");
 const drawingUiToolSettings = import.meta.resolve("@jackbox/drawing-ui/tool-settings");
@@ -38,6 +39,7 @@ const modules = new Map([
   ["/drawing-ui/viewport.js", new URL(drawingUiViewport)],
   ["/drawing-ui/touch-viewport.js", new URL(drawingUiTouchViewport)],
   ["/drawing-ui/brush-cursor.js", new URL(drawingUiBrushCursor)],
+  ["/drawing-ui/filter-removal.js", new URL(drawingUiFilterRemoval)],
   ["/drawing-ui/canvas-pan.js", new URL("./canvas-pan.js", drawingUiViewport)],
   ["/drawing-ui/readonly.js", new URL(drawingUiReadonly)],
   ["/drawing-ui/color.js", new URL(drawingUiColor)],
@@ -82,7 +84,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
   return `<!doctype html><html lang="${locale}"><head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>${studio ? studioMessages[locale].title : t.title}</title><style nonce="${nonce}">${styles}</style>
- <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-studio":"/studio/index.js","@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/drawing-ui/history":"/drawing-ui/history.js","@jackbox/drawing-ui/tools":"/drawing-ui/tools.js","@jackbox/drawing-ui/brush-cursor":"/drawing-ui/brush-cursor.js","@jackbox/drawing-ui/viewport":"/drawing-ui/viewport.js","@jackbox/drawing-ui/touch-viewport":"/drawing-ui/touch-viewport.js","@jackbox/drawing-ui/canvas-pan":"/drawing-ui/canvas-pan.js","@jackbox/drawing-ui/readonly":"/drawing-ui/readonly.js","@jackbox/drawing-ui/color":"/drawing-ui/color.js","@jackbox/drawing-ui/tool-settings":"/drawing-ui/tool-settings.js","@jackbox/drawing-ui/tool-actions":"/drawing-ui/tool-actions.js","@jackbox/drawing-ui/layer-panel":"/drawing-ui/layer-panel.js","@jackbox/drawing-ui/filter-panel":"/drawing-ui/filter-panel.js","@jackbox/drawing-ui/controls":"/drawing-ui/controls.js","@jackbox/drawing-ui/surface":"/drawing-ui/surface.js","@jackbox/drawing-ui/document":"/drawing-ui/document.js","@jackbox/drawing-ui/session":"/drawing-ui/session.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
+ <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-studio":"/studio/index.js","@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/drawing-ui/history":"/drawing-ui/history.js","@jackbox/drawing-ui/tools":"/drawing-ui/tools.js","@jackbox/drawing-ui/brush-cursor":"/drawing-ui/brush-cursor.js","@jackbox/drawing-ui/filter-removal":"/drawing-ui/filter-removal.js","@jackbox/drawing-ui/viewport":"/drawing-ui/viewport.js","@jackbox/drawing-ui/touch-viewport":"/drawing-ui/touch-viewport.js","@jackbox/drawing-ui/canvas-pan":"/drawing-ui/canvas-pan.js","@jackbox/drawing-ui/readonly":"/drawing-ui/readonly.js","@jackbox/drawing-ui/color":"/drawing-ui/color.js","@jackbox/drawing-ui/tool-settings":"/drawing-ui/tool-settings.js","@jackbox/drawing-ui/tool-actions":"/drawing-ui/tool-actions.js","@jackbox/drawing-ui/layer-panel":"/drawing-ui/layer-panel.js","@jackbox/drawing-ui/filter-panel":"/drawing-ui/filter-panel.js","@jackbox/drawing-ui/controls":"/drawing-ui/controls.js","@jackbox/drawing-ui/surface":"/drawing-ui/surface.js","@jackbox/drawing-ui/document":"/drawing-ui/document.js","@jackbox/drawing-ui/session":"/drawing-ui/session.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
  <script type="module" src="/playground.js"></script>
  </head><body data-studio="${studio}">
  <main class="studio">
@@ -141,6 +143,10 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <button id="filterOriginal" type="button" disabled>${t.filterOriginal}</button>
  <button id="filterApply" type="button" disabled>${t.filterApply}</button>
  </div>
+ <label><span id="filterHistoryLabel">${t.filterHistory}</span>
+ <select id="filterHistory" aria-describedby="filterRemovalStatus"></select></label>
+ <button id="filterRemove" type="button">${t.filterRemove}</button>
+ <p id="filterRemovalStatus" role="status" aria-live="polite"></p>
  </fieldset>
  <div class="tools">
 <label><span id="toolLabel">${t.tool}</span>

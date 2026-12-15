@@ -1,4 +1,6 @@
-# Samarbetskontrakt · 0.5.0 lokal kontrast
+# Samarbetskontrakt · 0.6.0 lokal filterborttagning
+
+Kontrakt 0.6.0 läser engineVersion 0.1–0.5. Borttagning av enskilda filter kräver 0.5 och använder befintligt indexfält. Se [ADR 0015](decisions/0015-local-filter-removal.md). Serversynk kräver separat versionsförhandling.
 
 Kontrakt 0.5.0 läser engineVersion 0.1–0.4. Kontrast kräver 0.4, sepia 0.3 och gråskala 0.2. Se [ADR 0014](decisions/0014-local-contrast-filter.md). Operationsfält och formatversion är oförändrade.
 
