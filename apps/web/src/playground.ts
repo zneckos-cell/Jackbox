@@ -286,6 +286,10 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
 
   function renderFilterControls() {
     const meta = engine.getDocumentMeta();
+    element<HTMLOptionElement>("#filterSepiaOption").disabled = meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterGrayscaleOption").disabled = meta.engineVersion === "0.1.0";
+    if (filterPreset.selectedOptions[0]?.disabled) filterPreset.value = "invert";
+    const preset = filterControls.getPreset();
     const activeId = engine.getActiveLayer();
     const activeIndex = meta.orderedLayers.findIndex((layer) => layer.id === activeId);
     const activeLayer = meta.orderedLayers[activeIndex];
@@ -307,25 +311,25 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       message = filterMessage;
     else if (
       meta.committedFilters.some(
-        (filter) => filter.target === activeId && filter.preset === (filterPreset.value === "grayscale" ? "grayscale" : "invert"),
+        (filter) => filter.target === activeId && filter.preset === preset,
       )
     )
       message = "applied";
     else message = "ready";
 
     const t = drawingMessages[locale];
-    const statusKeys: Record<FilterMessage, "filterReady" | "filterPreviewing" | "filterCancelled" | "filterAppliedInvert" | "filterAppliedGrayscale" | "filterLocked" | "filterHidden" | "filterStale" | "filterFailed"> = {
+    const statusKeys: Record<FilterMessage, "filterReady" | "filterPreviewing" | "filterCancelled" | "filterAppliedInvert" | "filterAppliedGrayscale" | "filterAppliedSepia" | "filterLocked" | "filterHidden" | "filterStale" | "filterFailed"> = {
       ready: "filterReady",
       previewing: "filterPreviewing",
       cancelled: "filterCancelled",
-      applied: filterPreset.value === "grayscale" ? "filterAppliedGrayscale" : "filterAppliedInvert",
+      applied: preset === "sepia" ? "filterAppliedSepia" : preset === "grayscale" ? "filterAppliedGrayscale" : "filterAppliedInvert",
       locked: "filterLocked",
       hidden: "filterHidden",
       stale: "filterStale",
       failed: "filterFailed",
     };
     const statusText = t[statusKeys[message]];
-    const presetText = filterPreset.value === "grayscale" ? t.filterGrayscaleName : t.filterInvertName;
+    const presetText = preset === "sepia" ? t.filterSepiaName : preset === "grayscale" ? t.filterGrayscaleName : t.filterInvertName;
     filterControls.render({
       available: layerIsAvailable,
       previewActive,
@@ -480,6 +484,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     element("#filterPresetLabel").textContent = t.filterPreset;
     element("#filterInvertOption").textContent = t.filterInvert;
     element("#filterGrayscaleOption").textContent = t.filterGrayscale;
+    element("#filterSepiaOption").textContent = t.filterSepia;
     element("#filterIntensityLabel").textContent = t.filterIntensity;
     element("#filterHint").textContent = t.filterHint;
     element<HTMLButtonElement>("#filterPreview").textContent = t.filterPreview;

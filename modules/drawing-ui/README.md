@@ -51,6 +51,10 @@ Lagerpanelen erbjuder duplicering och borttagning på olåsta lager inom dokumen
 
 Om en lagerflytt gör den fokuserade knappen otillgänglig flyttas fokus till lagrets väljare. För låsta lager används låsknappen som reserv.
 
+## Filterpanel
+
+Filterpanelen erbjuder Invert, gråskala och sepia. Värden styr tillgängliga förval enligt dokumentets engineVersion och äger förhandsvisning och commit.
+
 ## Pekarzoom
 
 `@jackbox/drawing-ui/touch-viewport` exporterar `bindTouchViewport` för tvåfingers zoom och panorering. Värden måste sätta `touch-action: none` på ritytan och ge en synkron `cancelStroke` som avbryter pågående ritdrag utan commit. Bind på canvas förälder så att andra fingret fångas före ritlyssnarna. Ett kvarvarande finger efter avbrott konsumeras tills det lyfts. Mus och penna lämnas orörda. Anropa `destroy()` vid stängning. Värden äger uppdatering av reglage via `onChange`.

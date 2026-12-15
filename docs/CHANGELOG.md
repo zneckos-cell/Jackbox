@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Lokal sepia
+
+Sepia kan förhandsvisas och tillämpas på olåsta lager i dokument med engine 0.3. Äldre dokument behåller tidigare filterstöd. Synk är fortsatt öppen.
+
 ## 2026-12-15 | Fas 2 · Penselmarkör
 
 Ritytan visar en storleksanpassad markör för mus och penna. Markören följer zoom och döljs när ett verktyg utan storlekskontroll väljs.

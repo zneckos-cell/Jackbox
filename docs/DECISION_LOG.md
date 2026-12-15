@@ -1,5 +1,7 @@
 # Beslutslogg
 
+2026-12-15 · [ADR 0013](decisions/0013-local-sepia-filter.md) beskriver förslaget för lokal sepia i engine 0.3. Server- och synkstöd är öppet.
+
 2026-12-15 · Robert begränsar ritdokument till högst 10 lager. [ADR 0012](decisions/0012-ten-layer-limit.md) ersätter det tidigare mätmålet på 20 lager.
 
 2026-12-13 · Robert godkände [fas 0](PHASE_0.md), ADR 0001–0005, kontrakt 0.1.0 och lokal bascommit. D01–D12 står kvar. Mätmål ska verifieras i fas 1 och senare. Drift och publicering kräver separat beslut.

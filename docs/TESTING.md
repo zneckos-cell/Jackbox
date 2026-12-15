@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+D05 sepia provas med exakta färgbyte, versionsspärr, förhandsvisning, avbryt, historik och återställning. Riktade Edge-prov täcker även språkbyte.
+
 D01 har ett riktat Edge-prov för markörens storlek, zoom och verktygsbyte utan historikändring. Modulprov kontrollerar även pekaravslut och städning.
 
 Riktade D02 Edge-prov använder simulerad pekinmatning för tvåfingerszoom, avbrutet streck och nytt streck. Porträtt och landskap kontrolleras för pekytor och horisontell överströmning. D04 kontrollerar fokus efter lagerflytt. Fysisk mobil ingår inte.

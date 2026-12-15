@@ -62,9 +62,11 @@ En A/B-baslinje utan `ImageData`-återanvändning kördes med samma 100-provs-ha
 
 Serien omfattar input, commit och render för små penseldrag, inte kontinuerliga långa drag eller stora ändrade områden. I separata mus-/pekar-/storleksprov varierade bildruteintervallets p95 mellan 16,8 och 33,4 ms; en femlagers mussekvens gav 33,4 ms. Det provet använder statiska visningsöverlägg och är inte ett rent mått på redigerbara lager. Trots stabilare aktiva mätserier är 60 FPS inte verifierat för hela editorn eller på mobil. Renderingen kopierar och presenterar fortfarande hela pixelbufferten.
 
-### D05 · Lokal gråskala och invertering (ADR 0007 och 0011)
+### D05 · Lokala filter (ADR 0007, 0011 och 0013)
 
-`previewFilter({target: layerId, preset: "invert" | "grayscale", intensity})` ersätter förhandsvisningen. Intensiteten är 0–1. `cancelFilterPreview()` återgår till senast sparade filter och `commitFilter()` skapar en ångringsbar `filterApply`. Ett nytt drag eller en godkänd operation avbryter förhandsvisningen. Anropa Canvas-bindningens `refresh()` efter ändring så att flera ändringar samlas till en rendering per bildruta. Ett direkt anrop till `render` eller `sampleColor` beräknar den aktuella bilden synkront.
+Sepia kräver engineVersion 0.3. Den använder en RGB-matris med avrundat och klippt mål före intensitetsblandning. Alfa bevaras. Gråskala fortsätter stödjas från 0.2 och Invert från 0.1. Filterkedjor följer journalordning.
+
+`previewFilter({target: layerId, preset, intensity})` ersätter förhandsvisningen. Tillgängliga förval är `invert`, `grayscale` och `sepia` enligt dokumentets version. Intensiteten är 0–1. `cancelFilterPreview()` återgår till senast sparade filter och `commitFilter()` skapar en ångringsbar `filterApply`. Ett nytt drag eller en godkänd operation avbryter förhandsvisningen. Anropa Canvas-bindningens `refresh()` efter ändring så att flera ändringar samlas till en rendering per bildruta. Ett direkt anrop till `render` eller `sampleColor` beräknar den aktuella bilden synkront.
 
 Invertkedjor använder en uppslagstabell på 256 byte per mållager. Gråskala samplar RGB tillsammans med Rec. 601 och lämnar alfa och råa lagerpixlar oförändrade; dess kedja använder en pixelvis transform. Även framtida drag på lagret visas med filtret. Historik och journal v1 återställer listan från operationer med tom startlista. Lokal ändring på låst lager nekas. Gråskala kräver engineVersion 0.2; gamla dokument kan fortfarande använda Invert. Betrodd återspelning förutsätter behörighetskontroll före motorn. Kompositmål, andra förval, borttagning av enskilda filter och produktgränssnitt återstår.
 

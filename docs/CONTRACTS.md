@@ -1,4 +1,6 @@
-# Samarbetskontrakt · 0.3.0 lokal lagergräns
+# Samarbetskontrakt · 0.4.0 lokal sepia
+
+Kontrakt 0.4.0 läser dokument med engineVersion 0.1, 0.2 och 0.3. Sepia kräver 0.3, gråskala 0.2 eller senare. Operationsfält och formatversion är oförändrade. Se [ADR 0013](decisions/0013-local-sepia-filter.md). Serveraktivering kräver separat versionsförhandling.
 
 `DrawingDocument` tillåter högst 10 lager och `layerReorder` index 0–9. Dokument med fler lager avvisas vid validering. Befintliga data skrivs inte om automatiskt. Se [ADR 0012](decisions/0012-ten-layer-limit.md).
 

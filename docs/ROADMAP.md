@@ -2,6 +2,8 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* Lokal sepia är tillagd som förslag i engine 0.3 med versionsspärr för äldre dokument. Modulprov och riktade Edge-prov täcker pixelvärden, historik och återställning. Serversynk och prestanda på målutrustning återstår.
+
 * En lokal penselmarkör visar storleken i dokumentets skala och följer zoom och verktygsval. Modulprov och riktat Edge-prov täcker markörens beteende utan dokumentändring.
 
 * Tvåfingers zoom och panorering är kopplade till webbeditorn. Ett lokalt Edge-prov kontrollerar att ett avbrutet streck inte sparas och att nästa enskilda pekdrag fungerar. Peklayout provas i porträtt och landskap. Lagerflytt återför fokus till lagerväljaren när flyttknappen spärras. Fysisk pekskärm är fortsatt öppen.
