@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Sammansatta editorreglage
+
+* Webbeditorn använder `@jackbox/drawing-ui/controls` för verktygsval, färg och inställningar. Bindningen bevarar föregående verktyg vid pipettval.
+
 ## 2026-12-15 | Fas 2 · Återanvändbar filterpanel
 
 * Webbeditorn använder `@jackbox/drawing-ui/filter-panel` för filterkontroller. Filteroperationer och revisionskontroll ligger kvar hos värden.

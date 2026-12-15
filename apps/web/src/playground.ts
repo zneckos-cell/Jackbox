@@ -1,13 +1,11 @@
 import { createPenDocument, bindPenCanvas } from "@jackbox/drawing-engine";
 import { loadPenJournal, savePenJournal } from "@jackbox/drawing-engine/journal";
 import { bindEditorMode } from "@jackbox/drawing-ui/mode";
-import { bindEditorShortcuts, type ShortcutTool } from "@jackbox/drawing-ui/shortcuts";
+import { bindEditorShortcuts } from "@jackbox/drawing-ui/shortcuts";
 import { bindEditorHistory } from "@jackbox/drawing-ui/history";
-import { bindEditorTools } from "@jackbox/drawing-ui/tools";
 import { bindEditorViewport } from "@jackbox/drawing-ui/viewport";
 import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
-import { bindEditorColor } from "@jackbox/drawing-ui/color";
-import { bindEditorToolSettings } from "@jackbox/drawing-ui/tool-settings";
+import { bindEditorControls } from "@jackbox/drawing-ui/controls";
 import { bindEditorToolActions } from "@jackbox/drawing-ui/tool-actions";
 import { renderLayerPanel } from "@jackbox/drawing-ui/layer-panel";
 import { bindFilterPanel } from "@jackbox/drawing-ui/filter-panel";
@@ -186,23 +184,23 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     canUndo: applied > 0,
     canRedo: reverted > 0,
   });
-  const colorControls = bindEditorColor({
-    color,
-    hex: element("#colorHex"),
-    alpha: element("#colorAlpha"),
-    alphaOutput: element('output[for="colorAlpha"]'),
-    palette: element("#palette"),
-    onChange: () => updateTool(),
-  });
-  const toolSettings = bindEditorToolSettings({
-    size,
-    sizeOutput: output,
-    tolerance,
-    toleranceOutput,
-    filled,
-    textSize,
-    textSizeOutput: element('output[for="textSize"]'),
-    onChange: () => updateTool(),
+  let lastTool = tool.value;
+  const editorControls = bindEditorControls({
+    tools: { select: tool },
+    color: {
+      color, hex: element("#colorHex"), alpha: element("#colorAlpha"),
+      alphaOutput: element('output[for="colorAlpha"]'), palette: element("#palette"),
+    },
+    settings: { size, sizeOutput: output, tolerance, toleranceOutput, filled, textSize, textSizeOutput: element('output[for="textSize"]') },
+    onChange(state) {
+      if (state.tool !== lastTool) {
+        lastTool = state.tool;
+        textError.hidden = true;
+        caption.removeAttribute("aria-invalid");
+        updateHint();
+      }
+      updateTool();
+    },
   });
   element("#workspace").hidden = false;
   element("#unavailable").hidden = true;
@@ -448,7 +446,6 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     hint.hidden = !text;
     hint.textContent = text;
   }
-  let previousTool: ShortcutTool = "pen";
   function updateTool() {
     const selected = drawingTools.find((key) => key === tool.value) ?? "pen";
     const canFill = selected === "rectangle" || selected === "ellipse";
@@ -457,12 +454,11 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     element("#widthControl").hidden = selected === "fill" || selected === "text" || selected === "picker";
     element("#textControl").hidden = selected !== "text";
     element("#textSizeControl").hidden = selected !== "text";
-    colorControls.setDisabled(selected === "eraser");
     if (selected === "picker") return;
-    previousTool = selected === "eraser" ? "pen" : selected;
     if (selected === "text") return;
-    const common = { layerId: engine.getActiveLayer(), color: colorControls.getColor() };
-    const { sizePx, tolerance: fillTolerance, filled: shapeFilled } = toolSettings.getSettings();
+    const state = editorControls.getState();
+    const common = { layerId: engine.getActiveLayer(), color: state.color };
+    const { sizePx, tolerance: fillTolerance, filled: shapeFilled } = state.settings;
     if (selected === "fill") {
       engine.setTool({ tool: selected, ...common, tolerance: fillTolerance });
     } else if (selected === "line" || canFill) {
@@ -480,8 +476,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     getAction: () => tool.value === "text" || tool.value === "picker" ? tool.value : null,
     clientToDocument: (x, y) => view.clientToDocument(x, y),
     onPick(at) {
-      colorControls.setColor(engine.sampleColor(at));
-      toolControls.selectTool(previousTool);
+      editorControls.setColor(engine.sampleColor(at));
+      editorControls.returnFromPicker();
     },
     onText(at) {
       const op = DrawingOperation.safeParse({
@@ -493,8 +489,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
         payload: {
           layerId: engine.getActiveLayer(),
           text: caption.value,
-          color: colorControls.getColor(),
-          sizePx: toolSettings.getSettings().textSizePx,
+          color: editorControls.getState().color,
+          sizePx: editorControls.getState().settings.textSizePx,
           font: "default",
           at,
         },
@@ -507,15 +503,6 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       }
       if (engine.applyOperation(op.data).ok) view.refresh();
       return true;
-    },
-  });
-  const toolControls = bindEditorTools({
-    select: tool,
-    onChange() {
-      textError.hidden = true;
-      caption.removeAttribute("aria-invalid");
-      updateTool();
-      updateHint();
     },
   });
   updateTool();
@@ -701,7 +688,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   const shortcuts = bindEditorShortcuts({
     target: window,
     shouldIgnore: () => clearDialog.open || readonlyDialog.open,
-    selectTool: (selected) => { toolControls.selectTool(selected); },
+    selectTool: (selected) => { editorControls.selectTool(selected); },
     undo: () => undo.click(),
     redo: () => redo.click(),
   });
@@ -710,11 +697,9 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       shortcuts.destroy();
       history.destroy();
       editorMode.destroy();
-      toolControls.destroy();
+      editorControls.destroy();
       viewportControls.destroy();
       readonlyView?.destroy();
-      colorControls.destroy();
-      toolSettings.destroy();
       toolActions.destroy();
       filterControls.destroy();
       view.dispose();

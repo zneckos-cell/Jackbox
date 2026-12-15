@@ -53,7 +53,7 @@ test("D01 color palette, HEX opacity and eyedropper share the drawing color", as
   page.setDefaultTimeout(5000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const module = page.waitForResponse((response) => new URL(response.url()).pathname === "/drawing-ui/color.js");
+  const module = page.waitForResponse((response) => new URL(response.url()).pathname === "/drawing-ui/controls.js");
   await page.goto(new URL("/draw/sv", url).href);
   assert.equal((await module).status(), 200);
   await page.locator('#notice[data-state="notice"]').waitFor();
@@ -1120,7 +1120,7 @@ test("D02 zoom, pan, eyedropper and text use the same document coordinates", asy
   page.setDefaultTimeout(5000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const bindings = ["tools", "viewport"].map((name) => page.waitForResponse(
+  const bindings = ["controls", "viewport"].map((name) => page.waitForResponse(
     (response) => new URL(response.url()).pathname === `/drawing-ui/${name}.js`,
   ));
   await page.goto(new URL("/draw/en", url).href);

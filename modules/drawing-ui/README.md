@@ -1,5 +1,7 @@
 # drawing-ui
 
+`@jackbox/drawing-ui/controls` samlar verktygsval, färg och inställningar i `bindEditorControls`. `getState()` ger aktuella värden, `selectTool()` och `setColor()` ändrar dem och `returnFromPicker()` återgår till föregående verktyg. Anroparen får ändringar via `onChange` och ansvarar för motorn. `destroy()` städar samtliga bindningar.
+
 `@jackbox/drawing-ui/filter-panel` binder filterval, styrka och knappar för förhandsvisning, original och tillämpning. `render()` uppdaterar status och tillgänglighet. Anroparen äger filteroperationerna och `destroy()` tar bort lyssnare.
 
 `@jackbox/drawing-ui/layer-panel` exporterar `renderLayerPanel` för lagerurval, synlighet, lås, opacitet, ordning och namn. Anroparen ger lagerdata, språktexter och handlingar som genomförs av motorn. Renderingen bevarar fokus när det går.
