@@ -8,4 +8,4 @@ Ett exklusivt Web Lock per lokal ritning låter en flik återta ett övergivet u
 
 Låsets livslängd följer [Web Locks API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API).
 
-Stödet omfattar lokala frihandsstreck. Pågående former, fysisk mobil och serversynk är fortsatt öppna. Webbläsaren kan avbryta sista skrivningen vid stängning, så senaste färdiga checkpoint är återställningspunkten.
+Stödet omfattar lokala frihandsstreck samt linjer, rektanglar och ellipser. Fysisk mobil och serversynk är fortsatt öppna. Webbläsaren kan avbryta sista skrivningen vid stängning, så senaste färdiga checkpoint är återställningspunkten.

@@ -1,8 +1,12 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Paneler och journalvarning
+
+Verktyg, färger och historik kan ordnas och döljas i avancerat läge. Ritprovet varnar när den lokala journalen närmar sig sin lagringsgräns.
+
 ## 2026-12-15 | Fas 2 · Återställning av frihandsstreck
 
-Lokala streckutkast sparas under längre drag och kan återställas efter en stängd flik. Ägar- och prefixkontroll skyddar journalen.
+Lokala streck- och formutkast sparas under längre drag och kan återställas efter en stängd flik. Ägar- och prefixkontroll skyddar journalen.
 
 ## 2026-12-15 | Fas 2 · Textvalidering
 

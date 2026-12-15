@@ -1,6 +1,6 @@
 import { createStudioDocument, bindStudioEditor } from "@jackbox/drawing-studio";
 import { createPenDocument, bindPenCanvas, supportsText } from "@jackbox/drawing-engine";
-import { adoptPenJournalCheckpoint, loadPenJournal, savePenJournal, savePenJournalCheckpoint } from "@jackbox/drawing-engine/journal";
+import { adoptPenJournalCheckpoint, loadPenJournal, savePenJournal, savePenJournalCheckpoint, MAX_JOURNAL_OPERATIONS, type JournalBudgetState } from "@jackbox/drawing-engine/journal";
 import { bindEditorShortcuts } from "@jackbox/drawing-ui/shortcuts";
 import { bindEditorSession } from "@jackbox/drawing-ui/session";
 import { bindCanvasPan } from "@jackbox/drawing-ui/canvas-pan";
@@ -69,6 +69,7 @@ type Draft = {
   initial: DrawingDocument;
   engine: ReturnType<typeof createPenDocument>;
   operations: DrawingOperation[];
+  budget?: JournalBudgetState;
 };
 function newDocument(): Draft {
   const initial: DrawingDocument = {
@@ -94,7 +95,7 @@ function newDocument(): Draft {
   return { initial, engine: createPenDocument(initial), operations: [] };
 }
 
-function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?: ReturnType<typeof createStudioDocument>) {
+function mount({ initial, engine, operations, budget = "normal" }: Draft, canSave: boolean, studio?: ReturnType<typeof createStudioDocument>) {
   const externalInputGuard = bindExternalInputGuard(document.documentElement);
   const textDraftInput = element<HTMLInputElement>("#textDraftInput");
   const textDraft = bindTextDraft({
@@ -233,6 +234,14 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   const zoom = element<HTMLInputElement>("#zoom");
   const zoomOutput = element<HTMLOutputElement>('output[for="zoom"]');
   const notice = element("#notice");
+  let journalBudget: JournalBudgetState = budget;
+  function renderJournalBudget() {
+    const node = element("#journalBudgetNotice");
+    node.hidden = journalBudget === "normal";
+    const t = drawingMessages[locale];
+    node.textContent = journalBudget === "full" ? t.journalBudgetFull : journalBudget === "warning" ? t.journalBudgetWarning : "";
+  }
+  renderJournalBudget();
   type Status = "notice" | "restored" | "saving" | "saved" | "saveError" | "saveConflict" | "loadError";
   let currentStatus: Status = "notice";
   function status(value: Status) {
@@ -253,7 +262,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   }
   function checkpointStroke() {
     if (!canSave || !strokeOwner) return;
-    const draft = engine.getLocalStrokeDraft();
+    const draft = engine.getLocalInputDraft();
     if (!draft) return;
     const snapshot = [...operations];
     const owner = strokeOwner.id;
@@ -285,12 +294,18 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       const snapshot = [...operations];
       const owner = strokeOwner?.id;
       const result = await serializeWrite(() => savePenJournal(scope, initial, snapshot, owner));
-      if (!dirty && result.revision === operations.length && !result.discarded && !engine.getLocalStrokeDraft()) {
+      journalBudget = result.budget;
+      renderJournalBudget();
+      if (!dirty && result.revision === operations.length && !result.discarded && !engine.getLocalInputDraft()) {
         checkpointAttempted = false;
         navigation.markClean();
         status("saved");
       }
     } catch (error) {
+      if ((error instanceof Error && error.message === "journalTooLarge") || operations.length > MAX_JOURNAL_OPERATIONS) {
+        journalBudget = "full";
+        renderJournalBudget();
+      }
       status(error instanceof Error && error.message === "revisionConflict" ? "saveConflict" : "saveError");
     } finally {
       running = false;
@@ -609,14 +624,27 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   const panelSizeKey = "jackbox:editor-panel-size:v1";
   const showLayers = element<HTMLInputElement>("#showLayers");
   const showFilters = element<HTMLInputElement>("#showFilters");
+  const extraPanels = ["tools", "colors", "history"] as const;
+  const groupFor = (id: typeof extraPanels[number]) => element(`#${id}Group`);
+  const toggleFor = (id: typeof extraPanels[number]) => element<HTMLInputElement>(`#show${id[0]?.toUpperCase()}${id.slice(1)}`);
+  function applyToolPanels() {
+    const simple = surface.mode?.getMode() !== "advanced";
+    const visibility = panelPreferences.getVisibility();
+    for (const id of extraPanels) setPanelVisibility(groupFor(id), simple || visibility[id] !== false, toggleFor(id));
+  }
   function applyPanelVisibility(visibility: PanelVisibility) {
     if (!visibility.filters && filterPreviewTarget !== undefined) resetFilterPreview("cancelled");
     setPanelVisibility(layerPanel, visibility.layers !== false, showLayers);
     setPanelVisibility(filterPanel, visibility.filters !== false, showFilters);
+    for (const id of extraPanels) {
+      const simple = surface.mode?.getMode() !== "advanced";
+      setPanelVisibility(groupFor(id), simple || visibility[id] !== false, toggleFor(id));
+    }
     renderFilterControls();
   }
   const panelPreferences = bindPanelPreferences({
-    panels: [{ id: "layers", toggle: showLayers }, { id: "filters", toggle: showFilters }],
+    panels: [{ id: "layers", toggle: showLayers }, { id: "filters", toggle: showFilters },
+      ...extraPanels.map((id) => ({ id, toggle: toggleFor(id) }))],
     reset: element<HTMLButtonElement>("#resetPanels"),
     initial: readPanelSetting(panelStorageKey),
     onChange(visibility) {
@@ -626,14 +654,29 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   });
   applyPanelVisibility(panelPreferences.getVisibility());
   const advancedPanels = element("#advancedPanels");
+  const toolBar = element(".tools");
   function applyPanelOrder(order: string[]) {
-    for (const id of order) advancedPanels.append(id === "layers" ? layerPanel : filterPanel);
+    const simple = surface.mode?.getMode() !== "advanced";
+    if (simple) {
+      for (const id of order) {
+        const group = extraPanels.find((entry) => entry === id);
+        if (group) toolBar.insertBefore(groupFor(group), element("#exportPng"));
+      }
+    }
+    for (const id of order) {
+      if (id === "layers" || id === "filters") advancedPanels.append(id === "layers" ? layerPanel : filterPanel);
+      else if (!simple && extraPanels.some((entry) => entry === id)) advancedPanels.append(groupFor(id as typeof extraPanels[number]));
+    }
   }
   const resetPanels = element<HTMLButtonElement>("#resetPanels");
   const panelOrder = bindPanelOrder({
     panels: [
       { id: "layers", up: element("#moveLayersUp"), down: element("#moveLayersDown") },
       { id: "filters", up: element("#moveFiltersUp"), down: element("#moveFiltersDown") },
+      ...extraPanels.map((id) => {
+        const name = id[0]?.toUpperCase() + id.slice(1);
+        return { id, up: element<HTMLButtonElement>(`#move${name}Up`), down: element<HTMLButtonElement>(`#move${name}Down`) };
+      }),
     ],
     reset: resetPanels,
     initial: readPanelSetting(panelOrderKey),
@@ -655,6 +698,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   });
   applyPanelSize(panelSize.getSize());
   modeSwitch.addEventListener("click", () => {
+    applyPanelOrder(panelOrder.getOrder());
+    applyToolPanels();
     refreshEditableLayer();
     if (surface.mode?.getMode() === "simple" && filterPreviewTarget !== undefined) {
       resetFilterPreview("cancelled");
@@ -665,6 +710,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
 
   language.onclick = () => {
     locale = locale === "sv" ? "en" : "sv";
+    renderJournalBudget();
     document.documentElement.lang = locale;
     const t = drawingMessages[locale];
     document.title = studio ? studioMessages[locale].title : t.title;
@@ -733,6 +779,14 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     element("#panelPreferencesLabel").textContent = t.panelPreferences;
     element("#showLayersLabel").textContent = t.showLayers;
     element("#showFiltersLabel").textContent = t.showFilters;
+    element("#showToolsLabel").textContent = t.showTools;
+    element("#showColorsLabel").textContent = t.showColors;
+    element("#showHistoryLabel").textContent = t.showHistory;
+    for (const [prefix, name] of [["Tools", t.tool], ["Colors", t.color], ["History", t.historyPanel]] as const) {
+      element(`#move${prefix}Label`).textContent = name;
+      element(`#move${prefix}Up`).setAttribute("aria-label", t.movePanelUp.replace("{name}", name));
+      element(`#move${prefix}Down`).setAttribute("aria-label", t.movePanelDown.replace("{name}", name));
+    }
     element("#resetPanels").textContent = t.resetPanels;
     element("#panelSizeLabel").textContent = t.panelSize;
     element("#panelCompact").textContent = t.panelCompact;
@@ -996,13 +1050,13 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     }
   }, { capture: true, signal: cursorEvents.signal });
   canvas.addEventListener("pointerdown", () => {
-    if (canSave && engine.getLocalStrokeDraft()) navigation.markDirty();
+    if (canSave && engine.getLocalInputDraft()) navigation.markDirty();
   }, { signal: cursorEvents.signal });
   for (const name of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
     canvas.addEventListener(name, () => {
       queueMicrotask(() => {
         if (!canSave) return;
-        if (engine.getLocalStrokeDraft()) return;
+        if (engine.getLocalInputDraft()) return;
         if (checkpointAttempted) queueSave();
         else if (!running && ["notice", "restored", "saved"].includes(currentStatus)) navigation.markClean();
       });

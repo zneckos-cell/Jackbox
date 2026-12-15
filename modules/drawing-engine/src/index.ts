@@ -25,6 +25,7 @@ type PenDocument = Pick<
   commitFilter(): DrawingResult;
   getActiveLayer(): LayerId;
   getLocalStrokeDraft(): DrawingOperation[] | null;
+  getLocalInputDraft(): DrawingOperation[] | null;
   selectLayer(layerId: LayerId): DrawingResult;
   sampleColor(point: { x: number; y: number; pressure?: number }, source?: "composite" | "activeLayer"): string;
   clear(): DrawingResult;
@@ -628,8 +629,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       return exportFailure;
     }
   }
-  return {
-    getLocalStrokeDraft() {
+  function getLocalStrokeDraft(): DrawingOperation[] | null {
       if (!drag?.points.length || !("sizePx" in style) || "filled" in style) return null;
       const strokeId = nextId();
       const points = drag.points;
@@ -641,6 +641,12 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         });
       }
       return operations;
+  }
+  return {
+    getLocalStrokeDraft,
+    getLocalInputDraft() {
+      if (drag?.preview) return [{ ...envelope(), kind: "shape", payload: structuredClone(drag.preview) }];
+      return getLocalStrokeDraft();
     },
     previewFilter(payload) {
       const parsed = DrawingOperation.safeParse({ ...envelope(), kind: "filterApply", payload });

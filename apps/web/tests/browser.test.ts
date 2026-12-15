@@ -2853,6 +2853,67 @@ test("D04 layer transform rotates and preserves history on cancel undo and redo"
   assert.deepEqual(await pixel(0.5, 0.7), original);
 });
 
+test("D04 tool color and history panels retain advanced layout while simple mode stays usable", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+  await page.goto(new URL("/studio/sv?width=640&height=480", url).href);
+  const mode = page.locator("#modeSwitch");
+  await mode.click();
+  for (const id of ["Tools", "Colors", "History"]) await page.locator(`#show${id}`).uncheck();
+  for (const id of ["tools", "colors", "history"]) assert.equal(await page.locator(`#${id}Group`).isVisible(), false);
+  await page.locator("#moveHistoryUp").click();
+  const order = () => page.locator("#advancedPanels").evaluate((node) =>
+    Array.from(node.children).filter((child) => child.id !== "panelPreferences").map((child) => child.id));
+  const advancedOrder = await order();
+  await mode.click();
+  for (const id of ["#tool", "#color", "#undo"]) assert.equal(await page.locator(id).isVisible(), true);
+  await page.locator(".paper canvas").click();
+  assert.equal(await page.locator("#undo").isEnabled(), true);
+  await mode.click();
+  assert.deepEqual(await order(), advancedOrder);
+  await page.reload();
+  await mode.click();
+  assert.deepEqual(await order(), advancedOrder);
+  assert.equal(await page.locator("#showHistory").isChecked(), false);
+  await page.locator("#resetPanels").click();
+  for (const id of ["tools", "colors", "history"]) assert.equal(await page.locator(`#${id}Group`).isVisible(), true);
+});
+
+test("D03 journal budget warning survives reload and language changes", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.evaluate(async () => {
+    const { DrawingDocument, DrawingOperation } = await import("@jackbox/types/drawing");
+    const { savePenJournal } = await import("@jackbox/drawing-engine/journal");
+    const layerId = crypto.randomUUID();
+    const initial = DrawingDocument.parse({
+      drawingId: "e990b8a8-88e6-40a0-81d0-c11a4d214123", formatVersion: 1, engineVersion: "0.14.0", revision: 0,
+      width: 16, height: 16, background: "#ffffffff", committedFilters: [],
+      orderedLayers: [{ id: layerId, name: "Lager", visible: true, locked: false, opacity: 1, blendMode: "normal" }],
+    });
+    const operations = Array.from({ length: 7500 }, (_, baseRevision) => DrawingOperation.parse({
+      drawingId: initial.drawingId, formatVersion: 1, opId: crypto.randomUUID(), baseRevision,
+      kind: "layerRename", payload: { layerId, name: `Lager ${baseRevision} Å` },
+    }));
+    const result = await savePenJournal("web-playground", initial, operations);
+    if (result.budget !== "warning") throw Error("missingBudgetWarning");
+  });
+  await page.reload();
+  const warning = page.locator("#journalBudgetNotice");
+  await warning.waitFor({ state: "visible", timeout: 60000 });
+  assert.match(await warning.innerText(), /lagringsgränsen/);
+  await page.locator("#language").click();
+  assert.match(await warning.innerText(), /storage limit/);
+});
+
 test("D08 recovers a checkpointed stroke after closing its tab", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());
@@ -2928,6 +2989,27 @@ test("D08 recovers a checkpointed stroke after closing its tab", async (t) => {
   await restored.locator('#notice[data-state="saved"]').waitFor();
   assert.equal(await restored.locator("#notice").getAttribute("data-revision"), beforeCancel);
   assert.equal(await hasCheckpoint(restored), false);
+  await restored.locator("#tool").selectOption("rectangle");
+  await restoredCanvas.scrollIntoViewIfNeeded();
+  const shapeBox = await restoredCanvas.boundingBox();
+  assert.ok(shapeBox);
+  await restored.mouse.move(shapeBox.x + shapeBox.width * 0.3, shapeBox.y + shapeBox.height * 0.3);
+  await restored.mouse.down();
+  await restored.mouse.move(shapeBox.x + shapeBox.width * 0.6, shapeBox.y + shapeBox.height * 0.6, { steps: 6 });
+  await restored.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  checkpointed = false;
+  for (let i = 0; i < 80 && !checkpointed; i++) {
+    checkpointed = await hasCheckpoint(restored);
+    if (!checkpointed) await restored.waitForTimeout(250);
+  }
+  assert.equal(checkpointed, true);
+  await restored.close();
+  const shapeRestored = await context.newPage();
+  await shapeRestored.goto(href);
+  await shapeRestored.locator('#notice[data-state="restored"]').waitFor();
+  assert.notEqual(await shapeRestored.locator("#notice").getAttribute("data-revision"), beforeCancel);
+  await shapeRestored.locator("#undo").click();
+  await shapeRestored.locator('#notice[data-state="saved"]').waitFor();
 });
 
 test("D01 unsupported text is rejected before committing", async (t) => {

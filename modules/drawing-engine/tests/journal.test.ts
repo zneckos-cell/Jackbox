@@ -31,6 +31,7 @@ test("D08 live stroke drafts are detached and do not change history", async () =
   assert.equal(engine.getDocumentMeta().revision, 0);
   assert.equal(operations.length, 0);
   const restored = await restorePenJournal(await encodePenJournal(initial, draft), initial.drawingId);
+  assert.equal(restored.budget, "normal");
   assert.equal(restored.operations.length, 2);
   assert.ok(restored.engine.undo().ok);
   assert.ok(engine.input({ kind: "cancel", pointerId: 1, point: { x: 1, y: 0.5, pressure: 1 } }).ok);

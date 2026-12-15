@@ -1,9 +1,12 @@
 import { DrawingDocument, DrawingOperation, DrawingId } from "@jackbox/types/drawing";
 import { createPenDocument } from "../index.ts";
+import { classifyJournalBudget, MAX_JOURNAL_BYTES, MAX_JOURNAL_OPERATIONS, type JournalBudgetState } from "./journal-budget.ts";
+export type { JournalBudgetState } from "./journal-budget.ts";
+export { MAX_JOURNAL_OPERATIONS } from "./journal-budget.ts";
 
 const VERSION = 1;
-const MAX_BYTES = 8 * 1024 * 1024;
-const MAX_OPERATIONS = 10000;
+const MAX_BYTES = MAX_JOURNAL_BYTES;
+const MAX_OPERATIONS = MAX_JOURNAL_OPERATIONS;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
@@ -67,6 +70,7 @@ export type RestoredJournal = {
   operations: DrawingOperation[];
   discarded: number;
   engine: ReturnType<typeof createPenDocument>;
+  budget: JournalBudgetState;
 };
 
 async function verifiedBody(bytes: Uint8Array) {
@@ -88,7 +92,7 @@ export async function restorePenJournal(bytes: Uint8Array, expected: DrawingId):
     const result = engine.replay({ operation, resultingRevision: operation.baseRevision + 1 });
     if (!result.ok) throw Error(result.code);
   }
-  return { ...checked, engine };
+  return { ...checked, engine, budget: classifyJournalBudget(body.length, checked.operations.length) };
 }
 
 // Scope is an opaque local namespace supplied by the host. Keep room/session logic out of this module.
@@ -114,6 +118,11 @@ function sameDraft(a: RecordValue["draft"], b: RecordValue["draft"]) {
 }
 function checkOwner(owner: string | undefined) {
   if (owner !== undefined && (typeof owner !== "string" || !owner.trim() || owner.length > 128)) throw Error("invalidOwner");
+}
+function isInputDraft(operations: readonly DrawingOperation[]) {
+  return operations.length === 1 && operations[0]?.kind === "shape" ||
+    operations.length > 0 && operations.every((op, index) =>
+      op.kind === "stroke" && op.payload.last === (index === operations.length - 1));
 }
 async function transact(id: string[], update?: RecordValue, snapshot?: ReturnType<typeof validate>, verified?: RecordValue) {
   const db = await openDatabase();
@@ -183,20 +192,19 @@ export async function savePenJournal(
     if (existing.draft) await verifiedBody(existing.draft.bytes);
   }
   await transact(id, { revision, bytes }, snapshot, existing);
-  return { revision, discarded: snapshot.discarded };
+  return { revision, discarded: snapshot.discarded, budget: classifyJournalBudget(bytes.length - 32, revision) };
 }
 export async function savePenJournalCheckpoint(
   scope: string, initial: DrawingDocument, operations: readonly DrawingOperation[],
   draft: readonly DrawingOperation[], owner: string,
 ) {
   checkOwner(owner);
-  if (!owner || !draft.length || draft.some((op) => op.kind !== "stroke")) throw Error("invalidDraft");
+  if (!owner || !isInputDraft(draft)) throw Error("invalidDraft");
   const id = key(scope, initial.drawingId);
   const base = validate(initial, operations, initial.drawingId);
   if (base.discarded) throw Error("invalidDraft");
   const combined = validate(initial, [...base.operations, ...draft], initial.drawingId);
-  if (combined.discarded || combined.operations.length !== base.operations.length + draft.length ||
-      draft.some((op, i) => op.kind !== "stroke" || op.payload.last !== (i === draft.length - 1))) throw Error("invalidDraft");
+  if (combined.discarded || combined.operations.length !== base.operations.length + draft.length) throw Error("invalidDraft");
   const bytes = await encodeChecked(base);
   const draftBytes = await encodeChecked(combined);
   const existing = await transact(id);
@@ -218,7 +226,7 @@ export async function loadPenJournal(scope: string, drawingId: DrawingId, owner?
     if (JSON.stringify(recovered.initial) !== JSON.stringify(result.initial) ||
         recovered.operations.length <= result.operations.length ||
         JSON.stringify(recovered.operations.slice(0, result.operations.length)) !== JSON.stringify(result.operations) ||
-        recovered.operations.slice(result.operations.length).some((op) => op.kind !== "stroke")) throw Error("invalidDraft");
+        !isInputDraft(recovered.operations.slice(result.operations.length))) throw Error("invalidDraft");
     return recovered;
   }
   return result;
@@ -238,7 +246,7 @@ export async function adoptPenJournalCheckpoint(scope: string, drawingId: Drawin
   if (JSON.stringify(recovered.initial) !== JSON.stringify(base.initial) ||
       recovered.operations.length <= base.operations.length ||
       JSON.stringify(recovered.operations.slice(0, base.operations.length)) !== JSON.stringify(base.operations) ||
-      recovered.operations.slice(base.operations.length).some((op) => op.kind !== "stroke")) throw Error("invalidDraft");
+      !isInputDraft(recovered.operations.slice(base.operations.length))) throw Error("invalidDraft");
   const snapshot = validate(base.initial, base.operations, drawingId);
   await transact(id, { ...record, draft: { owner, bytes: record.draft.bytes } }, snapshot, record);
   return recovered;

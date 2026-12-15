@@ -314,6 +314,46 @@ canvas {
   align-items: center;
   gap: 0.5rem;
 }
+.tool-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1rem;
+  min-width: 0;
+}
+#advancedPanels > .tool-group {
+  margin-block: 0.6rem;
+  padding: 0.8rem;
+  border: 1px solid #494564;
+  border-radius: 0.7rem;
+  background: #222238;
+}
+.tool-group[hidden] {
+  display: none;
+}
+.tool-group [hidden] {
+  display: none;
+}
+#journalBudgetNotice:not([hidden]) {
+  margin-block: 0.6rem;
+  padding: 0.6rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  color: #ffe3a2;
+}
+#advancedPanels > .tool-group {
+  margin-inline: auto;
+  max-width: 60rem;
+}
+#advancedPanels[data-panel-size="compact"] > .tool-group {
+  max-width: 34rem;
+}
+#advancedPanels[data-panel-size="wide"] > .tool-group {
+  max-width: none;
+}
+.tools #toolsGroup {
+  flex: 1 1 18rem;
+}
 .tools [hidden] {
   display: none;
 }

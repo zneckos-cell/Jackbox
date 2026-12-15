@@ -2,7 +2,9 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
-* D08 har lokal checkpoint för pågående frihandsstreck med ägarskydd och återställning. Pågående former, fysisk mobil och serversynk är fortsatt öppna. Se [ADR 0027](decisions/0027-local-stroke-checkpoints.md).
+* D03 visar en varning vid 75 procent av journalgränsen. Faktisk RAM-budget och målutrustning återstår att mäta. Avancerat läge kan ordna och dölja verktygs-, färg- och historikpaneler.
+
+* D08 har lokal checkpoint för pågående frihandsstreck och former med ägarskydd och återställning. Fysisk mobil och serversynk är fortsatt öppna. Se [ADR 0027](decisions/0027-local-stroke-checkpoints.md).
 
 * Textdialogen kontrollerar typsnittets tecken före placering och behåller historiken vid avvisning. Befintliga journaler läses enligt tidigare regler.
 

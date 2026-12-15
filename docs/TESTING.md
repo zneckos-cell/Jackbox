@@ -1,6 +1,8 @@
 # Testning och acceptanskriterier
 
-D08 provar streckutkast i IndexedDB med ägarbyte, konflikt, avbrott och fler än 512 punkter. Edge provar tidsstyrd checkpoint, stängd flik, återställning, ångra och rensning vid Escape.
+D03 provar journalbudgetens byte- och operationsgränser samt ogiltiga mätvärden. Journalstorlek mäter inte RAM. D04 provar panelordning och synlighet genom lägesbyte och återställning.
+
+D08 provar streck- och formutkast i IndexedDB med ägarbyte, konflikt, avbrott och fler än 512 punkter. Edge provar tidsstyrd checkpoint, stängd flik, återställning, ångra och rensning vid Escape.
 
 D01 provar typsnittets teckenstöd efter Unicode-normalisering. Edge kontrollerar att okända tecken avvisas före commit och att giltig text kan ångras.
 

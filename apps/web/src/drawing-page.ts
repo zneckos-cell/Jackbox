@@ -79,6 +79,7 @@ const modules = new Map([
   ["/drawing-ui/editor-mode.js", new URL("./editor-mode.js", drawingUiSurface)],
   ["/drawing-ui/editor-viewport.js", new URL("./editor-viewport.js", drawingUiSurface)],
   ["/engine/storage/journal.js", new URL(import.meta.resolve("@jackbox/drawing-engine/journal"))],
+  ["/engine/storage/journal-budget.js", new URL("./journal-budget.js", import.meta.resolve("@jackbox/drawing-engine/journal"))],
   ["/engine/input/canvas.js", new URL("input/canvas.js", engine)],
   ["/engine/tools/shapes/render.js", new URL("tools/shapes/render.js", engine)],
   ["/engine/tools/fill/flood.js", new URL("tools/fill/flood.js", engine)],
@@ -153,6 +154,9 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <legend id="panelPreferencesLabel">${t.panelPreferences}</legend>
  <label><input id="showLayers" type="checkbox" checked> <span id="showLayersLabel">${t.showLayers}</span></label>
  <label><input id="showFilters" type="checkbox" checked> <span id="showFiltersLabel">${t.showFilters}</span></label>
+ <label><input id="showTools" type="checkbox" checked> <span id="showToolsLabel">${t.showTools}</span></label>
+ <label><input id="showColors" type="checkbox" checked> <span id="showColorsLabel">${t.showColors}</span></label>
+ <label><input id="showHistory" type="checkbox" checked> <span id="showHistoryLabel">${t.showHistory}</span></label>
  <div class="panel-order-controls">
  <span id="moveLayersLabel">${t.layers}</span>
  <button id="moveLayersUp" type="button" aria-label="${t.movePanelUp.replace("{name}", t.layers)}">↑</button>
@@ -160,6 +164,8 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <span id="moveFiltersLabel">${t.filterPanel}</span>
  <button id="moveFiltersUp" type="button" aria-label="${t.movePanelUp.replace("{name}", t.filterPanel)}">↑</button>
  <button id="moveFiltersDown" type="button" aria-label="${t.movePanelDown.replace("{name}", t.filterPanel)}">↓</button>
+ ${([["Tools", t.tool], ["Colors", t.color], ["History", t.historyPanel]] as const).map(([id, name]) =>
+   `<span id="move${id}Label">${name}</span><button id="move${id}Up" type="button" aria-label="${t.movePanelUp.replace("{name}", name)}">↑</button><button id="move${id}Down" type="button" aria-label="${t.movePanelDown.replace("{name}", name)}">↓</button>`).join("")}
  </div>
  <label><span id="panelSizeLabel">${t.panelSize}</span>
  <select id="panelSize"><option id="panelCompact" value="compact">${t.panelCompact}</option>
@@ -215,6 +221,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <div class="actions"><button id="layerMergeCancel" type="button">${t.cancel}</button><button id="layerMergeConfirm" type="button">${t.layerMerge}</button></div>
  </dialog>
  <div class="tools">
+ <div id="toolsGroup" class="tool-group">
 <label><span id="toolLabel">${t.tool}</span>
 <select id="tool" aria-describedby="toolHint">
 ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</option>`).join("")}
@@ -223,6 +230,13 @@ ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</optio
  <select id="pickerSource"><option id="pickerComposite" value="composite">${t.pickerComposite}</option><option id="pickerActiveLayer" value="activeLayer">${t.pickerActiveLayer}</option></select></label>
  <label id="textControl" class="adjustment" hidden><span id="textLabel">${t.textLabel}</span><input id="caption" type="text" maxlength="256" autocomplete="off" aria-describedby="toolHint"></label>
  <label id="textSizeControl" class="adjustment" hidden><span id="textSizeLabel">${t.textSize}</span><input id="textSize" type="range" min="1" max="256" value="72"><output for="textSize">72</output></label>
+ <div id="settingsGroup" class="tool-group">
+ <label class="adjustment" id="widthControl"><span id="sizeLabel">${t.width}</span> <input id="size" type="range" min="1" max="100" value="16"><output for="size">16</output></label>
+ <label class="adjustment" id="toleranceControl" hidden><span id="toleranceLabel">${t.tolerance}</span> <input id="tolerance" type="range" min="0" max="100" value="0"><output for="tolerance">0%</output></label>
+ <label id="filledControl" hidden><input type="checkbox" id="filled"><span id="filledLabel">${t.filled}</span></label>
+ </div>
+ </div>
+ <div id="colorsGroup" class="tool-group">
  <label><span id="colorLabel">${t.color}</span> <input type="color" id="color" value="#30204b"></label>
  <label><span id="paletteLabel">${t.paletteLabel}</span><select id="palette">
  <option id="paletteCustom" value="">${t.paletteCustom}</option>
@@ -233,12 +247,12 @@ ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</optio
  <small id="colorHexHint">${t.colorHexHint}</small>
  <label><span id="colorAlphaLabel">${t.colorAlpha}</span><input id="colorAlpha" type="range" min="0" max="100" value="100"><output for="colorAlpha">100%</output></label>
  </details>
- <label class="adjustment" id="widthControl"><span id="sizeLabel">${t.width}</span> <input id="size" type="range" min="1" max="100" value="16"><output for="size">16</output></label>
- <label class="adjustment" id="toleranceControl" hidden><span id="toleranceLabel">${t.tolerance}</span> <input id="tolerance" type="range" min="0" max="100" value="0"><output for="tolerance">0%</output></label>
- <label id="filledControl" hidden><input type="checkbox" id="filled"><span id="filledLabel">${t.filled}</span></label>
+ </div>
+ <div id="historyGroup" class="tool-group">
  <button id="undo" disabled>${t.undo}</button>
  <button id="redo" disabled>${t.redo}</button>
  <button id="clear" disabled>${t.clear}</button>
+ </div>
  <button id="exportPng" type="button">${t.exportPng}</button>
  <button id="openReadonly" type="button">${t.readonlyOpen}</button>
  </div>
@@ -264,6 +278,7 @@ ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</optio
  </form></dialog>
  <p id="toolHint" aria-live="polite" hidden></p>
  <p id="notice" role="status">${t.notice}</p>
+ <p id="journalBudgetNotice" role="status" aria-live="polite" hidden></p>
  </section></main>
  </body></html>`;
 }

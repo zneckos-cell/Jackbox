@@ -154,6 +154,19 @@ try {
     await journal.savePenJournal("cancel", initial, [], "owner-c");
     if ((await journal.adoptPenJournalCheckpoint("cancel", initial.drawingId, "owner-d"))?.operations.length !== 0)
       throw Error("cancel checkpoint");
+    const shape = createPenDocument(initial);
+    const layer = initial.orderedLayers[0];
+    if (!layer || !shape.setTool({ layerId: layer.id, tool: "rectangle", sizePx: 2, color: "#ff0000ff", filled: false }).ok)
+      throw Error("shape setup");
+    shape.input({ kind: "down", pointerId: 9, point: { x: 0.2, y: 0.2, pressure: 1 } });
+    shape.input({ kind: "move", pointerId: 9, point: { x: 0.8, y: 0.8, pressure: 1 } });
+    const shapeDraft = shape.getLocalInputDraft();
+    if (shapeDraft?.[0]?.kind !== "shape") throw Error("shape draft");
+    await journal.savePenJournalCheckpoint("shape", initial, [], shapeDraft, "owner-e");
+    const recoveredShape = await journal.adoptPenJournalCheckpoint("shape", initial.drawingId, "owner-f");
+    if (recoveredShape?.operations[0]?.kind !== "shape" || !recoveredShape.engine.undo().ok)
+      throw Error("shape adoption");
+    await journal.savePenJournal("shape", initial, recoveredShape.operations, "owner-f");
     return initial.drawingId;
   });
   await page.reload();
