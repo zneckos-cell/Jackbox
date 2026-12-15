@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Ritmotor · D05 penselprofil
+
+* Körningen `D05_PROFILE=input pnpm --filter @jackbox/drawing-engine run test:browser` passerade i Edge 159. Vid penselkurva över 1920×1080 och 5/10/20 lager låg fallback-renderns p50 på 9,3/11,0/15,9 ms och p95 på 23,1/36,0/28,8 ms. Den växlande kandidatvägen gav byteidentiska bilder men valde samma exakta radreserv för penseln; p95 varierade 32,2/28,2/37,2 ms. Mätningen isolerar inte en vinst av penselns skanningsguard, så den lämnas oförändrad. Resultatet är en syntetisk desktopserie och visar inte stabila 60 FPS eller mobilprestanda.
+
 ## 2026-12-15 | Fas 2 · Lokalt editorlägesprov
 
 * `@jackbox/drawing-ui/mode` tillhandahåller nu den ramverksfria mode-controllern; webbens lokala rityta använder den för enkelt/avancerat läge utan att ersätta canvas eller motordokument. Enkelt läge döljer lager- och filterpanelerna. Controllerprov täcker initialt läge, växling, språklabels och dispose. Edge-provet verifierar samma bild och canvas efter växling mellan operationer samt fortsätter ett aktivt pekardrag över lägesbyte; det skapar exakt en revision och klarar pixelkontroll, undo och redo. En full editor-komponent är fortsatt öppen.
