@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Lokala studioprojekt och spelfundament
+
+Studion sparar redigerbara projekt i IndexedDB och kan importera fristående kopior. Ritmotorns journaladapter används av den lokala synkmottagaren. Faslogik, bildpriser och spelens lokala valideringshjälpare har separata modulprov. Serverdrift och riktiga konton återstår.
+
 ## 2026-12-15 | Fas 2 · Privat profilpanel
 
 En lokal profilpanel binder privata inställningar till en injicerad profilport.

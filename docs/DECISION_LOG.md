@@ -1,5 +1,9 @@
 # Beslutslogg
 
+2026-12-15 · [ADR 0030](decisions/0030-local-journal-snapshots.md) föreslår journalbaserade lokala snapshots med verifierad längd och hash.
+
+2026-12-15 · [ADR 0029](decisions/0029-local-studio-projects.md) föreslår versionsmärkta lokala studioprojekt med IndexedDB och konfliktkontroll.
+
 2026-12-15 · [ADR 0028](decisions/0028-local-journal-budget.md) beskriver förslaget för lokal journalbudgetvarning.
 
 2026-12-15 · [ADR 0027](decisions/0027-local-stroke-checkpoints.md) beskriver förslaget för lokala streckutkast och ägarskydd.

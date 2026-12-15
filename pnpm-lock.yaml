@@ -46,8 +46,21 @@ importers:
       '@jackbox/drawing-ui':
         specifier: workspace:*
         version: link:../../modules/drawing-ui
+      '@jackbox/game-engine':
+        specifier: workspace:*
+        version: link:../../modules/game-engine
+      '@jackbox/types':
+        specifier: workspace:*
+        version: link:../../shared/types
 
-  games/drawing-relay: {}
+  games/drawing-relay:
+    dependencies:
+      '@jackbox/game-engine':
+        specifier: workspace:*
+        version: link:../../modules/game-engine
+      '@jackbox/types':
+        specifier: workspace:*
+        version: link:../../shared/types
 
   games/drawing-studio:
     dependencies:
@@ -67,7 +80,11 @@ importers:
         specifier: workspace:*
         version: link:../../shared/types
 
-  modules/awards: {}
+  modules/awards:
+    dependencies:
+      '@jackbox/types':
+        specifier: workspace:*
+        version: link:../../shared/types
 
   modules/drawing-engine:
     dependencies:
@@ -75,7 +92,15 @@ importers:
         specifier: workspace:*
         version: link:../../shared/types
 
-  modules/drawing-sync: {}
+  modules/drawing-sync:
+    dependencies:
+      '@jackbox/types':
+        specifier: workspace:*
+        version: link:../../shared/types
+    devDependencies:
+      '@jackbox/drawing-engine':
+        specifier: workspace:*
+        version: link:../drawing-engine
 
   modules/drawing-ui:
     dependencies:
@@ -83,7 +108,11 @@ importers:
         specifier: workspace:*
         version: link:../../shared/types
 
-  modules/game-engine: {}
+  modules/game-engine:
+    dependencies:
+      '@jackbox/types':
+        specifier: workspace:*
+        version: link:../../shared/types
 
   modules/localization: {}
 

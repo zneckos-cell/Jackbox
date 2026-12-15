@@ -2,6 +2,25 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* Nästa beslut från Robert gäller serverdrift enligt [ADR 0003](decisions/0003-server.md). Förslag är en beständig lokal API-process med Postgres och återstartbar deadlinekö. Alternativet är en hanterad schemaläggare som måste klara samma tids- och återställningsprov. Ingen drift eller publicering startas.
+* För full slutpresentation behövs kontrakt för resultat, priser, galleri och stafettens steg. Robert behöver också fastställa poäng vid utebliven bild eller röst, samt avslut för öppet rundantal. Se [spelregler](GAME_RULES.md). Lokala pluginprov bevarar rådata tills reglerna är beslutade.
+
+* Ritstafettens lokala GamePlugin går genom beskrivning, ritning och steg till relayReveal. Modulprov 6/6 passerade. Bildspel, slutomröstning och serverbehörighet återstår. GameView saknar presentationsdata för relayReveal.
+* `pnpm --config.verify-deps-before-run=false check` passerade hela arbetsytans lint, typkontroll, bygge, modulprov och isolerade databasprov. Edge kördes separat med 65/65 godkända webbprov och 1/1 IndexedDB-prov.
+
+* Rita & rösta har en lokal GamePlugin-session med fasta rundantal, rotation och bevarade runddata fram till finalResults. Modulprov 18/18 passerade. Slutrankning, priser, galleri och öppet avslut återstår. Vid saknad fryst bild behöver servervärden återförsöka deadlinejobbet.
+
+* Ritstafettens lokala planering täcker gemensamt och parallellt läge för 2–12 deltagare. Handoff validerar tilldelning, tid och frysta referenser. Modulprov 5/5 passerade. Atomär lagring, lagerlås, serverfaser och presentation återstår.
+* Webbens fulla Edge-serie passerade 65/65 efter korrigerade studioprov. Det separata IndexedDB-provet passerade 1/1.
+
+* Rita & rösta har lokala hjälpare för fryst väljarrotation, tre unika filtrerade motiv, bekräftelse och tidsstyrt reservval. Röster och reaktioner valideras mot betrodd fas och behörighet. Modulprov 14/14 passerade. Atomär lagring, komplett spelplugin och serverkvitton återstår.
+
+* Lokal faslogik i game-engine hanterar paus, återupptagning, revisionsskydd och förfallna övergångar med FakeClock. Modulprov 5/5 passerade. Serverlås, kvitton och beständig schemaläggare återstår.
+* Drawing-sync har en lokal mottagare med behörighetskontroll, hashkontroll, dubblettskydd och återhämtning vid revisionslucka. Motorns journaladapter har verifierats med riktiga pixlar och metadata. Modulprov 5/5 passerade. Livepreview, transport och serverbehörighet återstår.
+* Awards har lokal poängsummering och bildpriser med exakta delade placeringar. Modulprov 2/2 passerade. Personliga priser, sessionsrankning och serverbehörighet återstår.
+
+* Lokala studioprojekt har ett versionsmärkt filformat och IndexedDB-lagring med versionskontroll. Webbstudion har projektlista, autosparning och återöppning i samma flik. Import skapar en självständig kopia. Studiomodulen passerade 9/9 tester, IndexedDB-provet 1/1 i Edge och fem riktade webbläsarprov passerade. Fysisk kvotbrist och processkrasch återstår. Se [ADR 0029](decisions/0029-local-studio-projects.md).
+
 * En privat profilpanel använder befintlig Profiles-port för namn, språk, ljud och ritläge. Riktig kontokoppling återstår.
 
 * Det lokala ritprovet minns gästens enkla eller avancerade läge i webbläsaren. Ett ogiltigt värde återgår till enkelt läge.

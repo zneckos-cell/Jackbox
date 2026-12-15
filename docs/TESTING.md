@@ -1,5 +1,11 @@
 # Testning och acceptanskriterier
 
+D07 provar redigerbara projekt med `pnpm --filter @jackbox/drawing-studio run check:module`. Efter bygge av studio och webb provar `node --test games/drawing-studio/tests/project-store-browser.mjs` IndexedDB i Edge eller Chrome med två flikar, versionskonflikt, korruption och borttagning.
+
+Lokala modulprov för game-engine kontrollerar deadlines, paus, återupptagning och gamla jobb med FakeClock. Drawing-sync provar revisionsluckor, dubbletter, hashfel och återkallelse med testviewer. Awards provar exakta poäng, delade bildpriser och dubbla röster. Kör respektive pakets `check:module`.
+
+Drawing-sync har även ett integrationsprov med motorns journalviewer och pixeljämförelse. Rita & rösta provar motivval, deadline, röster och reaktioner. Ritstafett provar den frysta ringplanen för 2–12 deltagare. Dessa prov använder lokala betrodda adaptrar.
+
 A04 provar profilpanelens validering, omladdning och rensning vid fel konto-ID med en injicerad profilport.
 
 D02 provar att gästens redigeringsläge bevaras vid omladdning och att skadad lokal inställning ger enkelt läge utan ändrad ritning.

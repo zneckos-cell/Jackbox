@@ -1,5 +1,11 @@
-# drawing-sync
+# Ritningssynk
 
-Realtime preview och committed ops, snapshots, journal/outbox, reconnect, revisions, readonly spectators. Ingen ändring av scoring/logik eller room permissions på eget initiativ.
+Den lokala mottagaren använder gemensamma DrawingSnapshot och CommittedOperation. Värden tillhandahåller aktuell läsbehörighet och en fabrik som skapar en isolerad DrawingViewer. Behörighet kontrolleras även efter asynkron laddning. Ingen åtkomst ges innan en giltig snapshot laddats.
 
-Ägare: drawing-sync. Placeholder package, ej implementerat. Läs AGENTS.md och dokumentationen i projektroten.
+Mottagaren verifierar längd, SHA-256, ritnings-ID och revision. Ordnade operationer spelas upp, identiska nyligen mottagna operationer ignoreras och luckor eller motstridiga revisioner kräver en ny snapshot. En snapshot måste täcka högsta observerade revision. Äldre operationer utanför det begränsade minnet rapporteras som inaktuella.
+
+Anropa reset när behörighetskontexten ändras. Värden måste också stänga visningen när behörigheten återkallas och begränsa transportens meddelandestorlek före avkodning. Mottagaren ger ingen skrivbehörighet.
+
+Modulproven använder en uttrycklig testdubbel för DrawingViewer. Ett integrationsprov använder även motorns journalviewer och jämför pixlar och metadata efter återspelning och luckåterhämtning. Serverbehörighet, transport, outbox och livepreview återstår. Inga nätverksanrop ingår.
+
+Kör `pnpm --filter @jackbox/drawing-sync run check:module`.
