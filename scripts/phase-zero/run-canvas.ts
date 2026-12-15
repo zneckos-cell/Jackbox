@@ -14,7 +14,7 @@ try {
   assert.equal(report.ok, true);
   assert.equal(report.runs.length, 3);
   for (const [index, run] of report.runs.entries()) {
-    assert.equal(run.layerCount, [1, 5, 20][index]);
+    assert.equal(run.layerCount, [1, 5, 10][index]);
     assert.equal(run.steps, 100);
     assert.equal(run.historyBytes, 3_276_800);
   }

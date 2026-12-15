@@ -1,6 +1,14 @@
+import { MAX_DRAWING_LAYERS } from "@jackbox/types/drawing";
+
 export type PanelLayer = { id: string; name: string; visible: boolean; locked: boolean; opacity: number };
-export type LayerPanelLabels = Record<"layerLimit" | "activeLayerNamed" | "activeLayerHidden" | "layerVisible" | "layerHidden" | "hideLayerNamed" | "showLayerNamed" | "unlockLayer" | "lockLayer" | "unlockLayerNamed" | "lockLayerNamed" | "opacity" | "opacityForLayer" | "moveLayerUp" | "moveLayerDown" | "renameLayer" | "renameLayerNamed" | "saveLayerName", string>;
-export type LayerPanelAction = "layerLock" | "layerOpacity" | "layerReorder" | "layerRename";
+export type LayerPanelLabels = Record<"duplicateLayerNamed" | "removeLayerNamed" | "removeLayerQuestion" | "confirmRemoveLayer" | "cancelRemoveLayer", string> & Record<"layerLimit" | "activeLayerNamed" | "activeLayerHidden" | "layerVisible" | "layerHidden" | "hideLayerNamed" | "showLayerNamed" | "unlockLayer" | "lockLayer" | "unlockLayerNamed" | "lockLayerNamed" | "opacity" | "opacityForLayer" | "moveLayerUp" | "moveLayerDown" | "renameLayer" | "renameLayerNamed" | "saveLayerName", string>;
+export type LayerPanelAction = "layerLock" | "layerOpacity" | "layerReorder" | "layerRename" | "layerDuplicate" | "layerRemove";
+export function canDuplicatePanelLayer(layers: readonly PanelLayer[], id: string) {
+  return layers.length < MAX_DRAWING_LAYERS && Boolean(layers.find((layer) => layer.id === id && !layer.locked));
+}
+export function canRemovePanelLayer(layers: readonly PanelLayer[], id: string) {
+  return layers.length > 1 && Boolean(layers.find((layer) => layer.id === id && !layer.locked));
+}
 const panelIds = new WeakMap<HTMLUListElement, number>();
 let nextPanelId = 0;
 export function canMovePanelLayer(layers: readonly PanelLayer[], index: number, target: number) {
@@ -32,7 +40,7 @@ export function renderLayerPanel(options: LayerPanelOptions, statusMessage?: str
   }
   const activeIndex = layers.findIndex((layer) => layer.id === activeLayerId);
   const activeLayer = layers[activeIndex];
-  const atLimit = layers.length >= 20;
+  const atLimit = layers.length >= MAX_DRAWING_LAYERS;
   addLayer.disabled = atLimit;
   limitHint.hidden = !atLimit;
   status.textContent =
@@ -181,7 +189,46 @@ export function renderLayerPanel(options: LayerPanelOptions, statusMessage?: str
     });
     renameLabel.append(renameCaption, renameInput);
 
-    actions.append(lock, opacityLabel, reorder, renameLabel, renameSave);
+    const duplicate = document.createElement("button");
+    duplicate.type = "button";
+    duplicate.textContent = t.duplicateLayerNamed.replace("{name}", name);
+    duplicate.disabled = !canDuplicatePanelLayer(layers, layer.id);
+    duplicate.dataset.layerId = layer.id;
+    duplicate.dataset.layerControl = "duplicate";
+    duplicate.addEventListener("click", () => {
+      if (canDuplicatePanelLayer(layers, layer.id)) onAction("layerDuplicate", { layerId: layer.id }, layer.id, "duplicate");
+    });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = t.removeLayerNamed.replace("{name}", name);
+    remove.disabled = !canRemovePanelLayer(layers, layer.id);
+    remove.dataset.layerId = layer.id;
+    remove.dataset.layerControl = "remove";
+    const confirmation = document.createElement("div");
+    confirmation.id = `remove-layer-${panelId}-${index}`;
+    confirmation.setAttribute("role", "group");
+    remove.setAttribute("aria-controls", confirmation.id);
+    remove.setAttribute("aria-expanded", "false");
+    confirmation.hidden = true;
+    const question = document.createElement("p");
+    question.id = `${confirmation.id}-question`;
+    confirmation.setAttribute("aria-labelledby", question.id);
+    question.textContent = t.removeLayerQuestion.replace("{name}", name);
+    const confirm = document.createElement("button");
+    confirm.type = "button";
+    confirm.textContent = t.confirmRemoveLayer;
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = t.cancelRemoveLayer;
+    remove.addEventListener("click", () => { confirmation.hidden = false; remove.setAttribute("aria-expanded", "true"); cancel.focus(); });
+    cancel.addEventListener("click", () => { confirmation.hidden = true; remove.setAttribute("aria-expanded", "false"); remove.focus(); });
+    confirm.addEventListener("click", () => {
+      confirmation.hidden = true;
+      remove.setAttribute("aria-expanded", "false");
+      if (canRemovePanelLayer(layers, layer.id)) onAction("layerRemove", { layerId: layer.id }, layer.id, "select");
+    });
+    confirmation.append(question, cancel, confirm);
+    actions.append(lock, opacityLabel, reorder, renameLabel, renameSave, duplicate, remove, confirmation);
     item.append(selectionLabel, visibilityLabel, actions);
     list.append(item);
   }

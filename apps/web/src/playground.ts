@@ -8,13 +8,14 @@ import type { EditorDocumentHistory } from "@jackbox/drawing-ui/document";
 import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
 import type { EditorControlState } from "@jackbox/drawing-ui/controls";
 import type { EditorActionPoint } from "@jackbox/drawing-ui/tool-actions";
-import { renderLayerPanel } from "@jackbox/drawing-ui/layer-panel";
+import { renderLayerPanel, type LayerPanelAction } from "@jackbox/drawing-ui/layer-panel";
 import { bindFilterPanel } from "@jackbox/drawing-ui/filter-panel";
 import {
   DrawingId,
   LayerId,
   OperationId,
   DrawingOperation,
+  MAX_DRAWING_LAYERS,
   DRAWING_ENGINE_VERSION,
   type DrawingDocument,
 } from "@jackbox/types/drawing";
@@ -581,12 +582,24 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
           view.refresh();
         } else renderLayerControls(t.layerActionFailed);
       },
-      onAction: commitLayerOperation,
+      onAction(kind, payload, layerId, control, failureControl) {
+        if (kind === "layerDuplicate") {
+          const newLayerId = LayerId.parse(crypto.randomUUID());
+          if (commitLayerOperation(kind, { ...payload, newLayerId }, layerId, control, failureControl)) {
+            engine.selectLayer(newLayerId);
+            updateTool();
+            renderLayerControls(undefined, newLayerId, "select");
+          }
+        } else if (kind === "layerRemove") {
+          if (commitLayerOperation(kind, payload, layerId, control, failureControl))
+            renderLayerControls(undefined, engine.getActiveLayer(), "select");
+        } else commitLayerOperation(kind, payload, layerId, control, failureControl);
+      },
     }, statusMessage, focusLayerId, focusControl);
     renderFilterControls();
   }
   function commitLayerOperation(
-    kind: "layerLock" | "layerOpacity" | "layerReorder" | "layerRename",
+    kind: LayerPanelAction,
     payload: object,
     layerId: string,
     control: string,
@@ -604,17 +617,19 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       updateTool();
       view.refresh();
       renderLayerControls(undefined, layerId, control);
+      return true;
     } else if (kind === "layerRename") {
       element("#layerStatus").textContent = drawingMessages[locale].layerActionFailed;
       [...element<HTMLUListElement>("#layerList").querySelectorAll<HTMLInputElement>('input[data-layer-control="rename"]')]
         .find((input) => input.dataset.layerId === layerId)
         ?.focus();
     } else renderLayerControls(drawingMessages[locale].layerActionFailed, layerId, failureControl);
+    return false;
   }
 
   element<HTMLButtonElement>("#addLayer").onclick = () => {
     const documentState = engine.getDocumentMeta();
-    if (documentState.orderedLayers.length >= 20) {
+    if (documentState.orderedLayers.length >= MAX_DRAWING_LAYERS) {
       renderLayerControls(drawingMessages[locale].layerLimit);
       return;
     }
@@ -669,6 +684,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     clear.disabled = !history.canUndo;
     if (
       op.kind === "layerCreate" ||
+      op.kind === "layerDuplicate" ||
+      op.kind === "layerRemove" ||
       op.kind === "layerVisibility" ||
       op.kind === "layerLock" ||
       op.kind === "layerOpacity" ||

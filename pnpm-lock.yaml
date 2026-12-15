@@ -77,7 +77,11 @@ importers:
 
   modules/drawing-sync: {}
 
-  modules/drawing-ui: {}
+  modules/drawing-ui:
+    dependencies:
+      '@jackbox/types':
+        specifier: workspace:*
+        version: link:../../shared/types
 
   modules/game-engine: {}
 

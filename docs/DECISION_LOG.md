@@ -1,5 +1,7 @@
 # Beslutslogg
 
+2026-12-15 · Robert begränsar ritdokument till högst 10 lager. [ADR 0012](decisions/0012-ten-layer-limit.md) ersätter det tidigare mätmålet på 20 lager.
+
 2026-12-13 · Robert godkände [fas 0](PHASE_0.md), ADR 0001–0005, kontrakt 0.1.0 och lokal bascommit. D01–D12 står kvar. Mätmål ska verifieras i fas 1 och senare. Drift och publicering kräver separat beslut.
 
 2026-12-14 · Första filterprototypen avgränsas i [ADR 0007](decisions/0007-local-invert-filter.md): invert på ett enskilt olåst lager med tillfällig preview och journalförd commit. Det är ett tekniskt förslag för motorprovet och uppfyller inte D05.
@@ -25,7 +27,7 @@
 | D12 | Monorepo och tydliga moduler; utvecklingsunderlag för flera Codexagenter i separata worktrees. |
 
 ## Förslag som bevarats (inte fastslagna som absoluta)
-* Fristående ritstudio, ändra/ladda ner redigerbara teckningar, 1920×1080 canvas i spel, max 20 lager och 100 historiksteg som mål.
+* Fristående ritstudio, ändra/ladda ner redigerbara teckningar, 1920×1080 canvas i spel och 100 historiksteg som mål. Det tidigare förslaget om 20 lager ersätts av beslutet om 10.
 * Samtliga föreslagna ytterligare avancerade verktyg och filter, blandningslägen, panelanpassning, GIF, galleri, ZIP-export.
 * 12 aktiva spelare; 500 tvåspråkiga motiv; 200 tecken i eget motiv; omblandning av motiv; tillåtna kategorier, profiler, personlig statistik/utmärkelser.
 * Föreslagen tech stack React/TS/Vite/pnpm, Canvas 2D/WebGL, Supabase, IndexedDB, Vitest/Playwright, GitHub/Vercel. Verifiera aktuella möjligheter och välj efter prototyp. Fabric.js var tidigare förslag, ej låst.

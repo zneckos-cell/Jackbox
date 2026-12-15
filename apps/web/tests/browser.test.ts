@@ -1720,7 +1720,7 @@ test("D04 layer lock, opacity, reorder and rename are accessible and journaled",
   assert.deepEqual(errors, []);
 });
 
-test("D04 layer creation disables at 20 with a localized accessible reason", async (t) => {
+test("D04 layer creation disables at 10 with a localized accessible reason", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => {
     server.close();
@@ -1735,14 +1735,45 @@ test("D04 layer creation disables at 20 with a localized accessible reason", asy
   await page.locator('#notice[data-state="notice"]').waitFor();
   await page.getByRole("button", { name: "Avancerat läge" }).click();
   const add = page.getByRole("button", { name: "Nytt lager" });
-  for (let count = 1; count < 20; count++) await add.click();
+  for (let count = 1; count < 10; count++) await add.click();
   const radios = page.locator('#layerList input[type="radio"]');
-  await page.waitForFunction(() => document.querySelectorAll('#layerList input[type="radio"]').length === 20);
-  assert.equal(await radios.count(), 20);
+  await page.waitForFunction(() => document.querySelectorAll('#layerList input[type="radio"]').length === 10);
+  assert.equal(await radios.count(), 10);
   assert.ok(await add.isDisabled());
   assert.ok(await page.locator("#layerLimitHint").isVisible());
-  assert.ok((await page.locator("#layerStatus").innerText()).includes("20"));
+  assert.ok((await page.locator("#layerStatus").innerText()).includes("10"));
   assert.deepEqual(await page.locator("#layerLimitHint").getAttribute("hidden"), null);
+});
+
+test("D04 duplicate and remove layers with confirmation and restored history", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  const layers = page.locator('#layerList input[type="radio"]');
+  await page.locator('[data-layer-control="duplicate"]').first().click();
+  assert.equal(await layers.count(), 2);
+  await page.locator('[data-layer-control="remove"]').first().click();
+  await page.getByRole("button", { name: "Avbryt", exact: true }).click();
+  assert.equal(await layers.count(), 2);
+  await page.locator('[data-layer-control="remove"]').first().click();
+  await page.getByRole("button", { name: "Ta bort lager", exact: true }).click();
+  assert.equal(await layers.count(), 1);
+  await page.locator("#undo").click();
+  assert.equal(await layers.count(), 2);
+  await page.locator("#redo").click();
+  assert.equal(await layers.count(), 1);
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  await page.reload();
+  await page.locator('#notice[data-state="restored"]').waitFor();
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  assert.equal(await layers.count(), 1);
+  await page.locator("#undo").click();
+  assert.equal(await layers.count(), 2);
 });
 
 test("D07 local studio draws, changes language and exports without browser storage", async (t) => {

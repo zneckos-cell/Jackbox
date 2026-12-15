@@ -387,7 +387,7 @@ export const probe = {
       colorHost.editColorOffsets = originalColorMethod;
     }
   },
-  profileInputPreview(scene: "penCurve" | "brushCurve" | "enclosedFill", layerCount: 5 | 10 | 20 = 10) {
+  profileInputPreview(scene: "penCurve" | "brushCurve" | "enclosedFill", layerCount: 5 | 10 = 10) {
     const width = 1920, height = 1080;
     const surface = document.createElement("canvas");
     surface.width = width;
@@ -549,7 +549,7 @@ export const probe = {
       engine.cancelFilterPreview();
     }
   },
-  profileContinuousInput(colorCount: 1 | 2 | 4 | 8, layerCount: 5 | 10 | 20 = 10, thirdColorAtEnd = false) {
+  profileContinuousInput(colorCount: 1 | 2 | 4 | 8, layerCount: 5 | 10 = 10, thirdColorAtEnd = false) {
     if (thirdColorAtEnd && colorCount !== 2) throw Error("lateThirdColorCount");
     const width = 1920, height = 1080, strokeCount = 20, warmup = 4;
     const surface = document.createElement("canvas");
@@ -780,8 +780,8 @@ export const probe = {
     surface.height = 1080;
     const ctx = surface.getContext("2d");
     if (!ctx) throw Error("context");
-    const ids = Array.from({ length: 20 }, () => LayerId.parse(crypto.randomUUID()));
-    const target = ids[10];
+    const ids = Array.from({ length: 10 }, () => LayerId.parse(crypto.randomUUID()));
+    const target = ids[5];
     if (!target) throw Error("target");
     const initial = DrawingDocument.parse({
       ...documentMeta,

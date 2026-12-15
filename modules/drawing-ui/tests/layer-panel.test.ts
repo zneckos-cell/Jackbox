@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canMovePanelLayer, type PanelLayer } from "../src/layer-panel.ts";
+import { canDuplicatePanelLayer, canMovePanelLayer, canRemovePanelLayer, type PanelLayer } from "../src/layer-panel.ts";
+import { MAX_DRAWING_LAYERS } from "@jackbox/types/drawing";
+
+test("layer duplication and removal respect locks and layer limits", () => {
+  const layers: PanelLayer[] = [false, true].map((locked, i) => ({ id: String(i), name: String(i), visible: true, opacity: 1, locked }));
+  assert.equal(canDuplicatePanelLayer(layers, "0"), true);
+  assert.equal(canDuplicatePanelLayer(layers, "1"), false);
+  assert.equal(canRemovePanelLayer(layers, "0"), true);
+  assert.equal(canRemovePanelLayer(layers, "1"), false);
+  assert.equal(canRemovePanelLayer(layers.slice(0, 1), "0"), false);
+  assert.equal(canDuplicatePanelLayer(Array.from({ length: MAX_DRAWING_LAYERS }, (_, i) => ({ ...layers[0], id: String(i), name: String(i), visible: true, opacity: 1, locked: false })), "0"), false);
+  assert.equal(canRemovePanelLayer(layers, "missing"), false);
+});
 
 test("layer moves respect bounds and locked layers along the path", () => {
   const layers: PanelLayer[] = [false, true, false, false].map((locked, index) => ({

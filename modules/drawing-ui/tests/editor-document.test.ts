@@ -17,6 +17,19 @@ function createPort() {
   };
 }
 
+test("layer duplication and removal each create an undo unit", () => {
+  const port = createPort();
+  const document = bindEditorDocument({ port });
+  port.emit({ kind: "layerDuplicate" });
+  port.emit({ kind: "layerRemove" });
+  assert.deepEqual(document.getHistory(), { applied: 2, reverted: 0, canUndo: true, canRedo: false });
+  port.emit({ kind: "undo" });
+  assert.deepEqual(document.getHistory(), { applied: 1, reverted: 1, canUndo: true, canRedo: true });
+  port.emit({ kind: "redo" });
+  assert.equal(document.getHistory().applied, 2);
+  document.destroy();
+});
+
 test("journal initializes history and partial strokes are forwarded without adding undo units", () => {
   const port = createPort();
   const operations: Operation[] = [];

@@ -2,6 +2,8 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* Roberts beslut sätter högst 10 lager per dokument. Schema, motor och editor tillämpar gränsen. Duplicering och borttagning är journalförda och har modul- och Edge-prov. Nya prestandamål omfattar högst 10 lager. Äldre dokument med fler lager avvisas utan ändring. Fysisk mobil och stabila 60 FPS är fortsatt öppna.
+
 * Space och drag över fokuserad rityta panorerar utan ritoperation. Fokus, pekaravbrott och städning täcks av modulprov och ett riktat Edge-prov.
 
 * Ctrl och mushjul zoomar kring pekaren över ritytan inom 100–400 procent. Vanlig scroll lämnas fri. Riktat Edge-prov kontrollerar att historiken bevaras.

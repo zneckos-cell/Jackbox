@@ -1,5 +1,7 @@
 # Ritmotor · första pennsteget
 
+Lager kan dupliceras och tas bort med befintliga operationer. Duplicering kopierar råpixlar, metadata och lagrets filter i ordning. Kopian placeras ovanför källan med samma namn. Borttagning tar även bort lagrets filter. Låsta lager skyddas och minst ett lager måste finnas kvar. Båda operationerna kan ångras och återspelas. Dokumentet får ha högst tio lager.
+
 Välj `pen`, `brush` eller `eraser` med `setTool`. Penseln har mjuka kanter. Suddgummit tar bort pixlar från ritlagret och visar dokumentets bakgrund. Bredden styrs av valt verktygsvärde. Separat lagerkomposition kan ändra avrundningen för halvtransparenta penndrag på färgad bakgrund jämfört med det första pennprovet.
 
 `@jackbox/drawing-engine/journal` exponerar journalen som ett separat API. Se [lagring och återställning](src/storage/README.md).

@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Tio lager
+
+Dokument, motor och editor begränsas till tio lager. Lager kan dupliceras och tas bort med historik. Äldre dokument över gränsen avvisas utan automatisk omskrivning. Nya lokala prestandaprov använder högst tio lager.
+
 ## 2026-12-15 | Fas 2 · Panorering med mellanslag
 
 En fokuserad rityta kan panoreras med mellanslag och drag. Verktyget och dokumenthistoriken bevaras.

@@ -30,7 +30,7 @@ function fixture() {
     assert.ok(engine.input({ kind: "up", pointerId: 1, point: { x: 0, y: 0, pressure: 1 } }).ok);
   };
   const apply = (
-    kind: "layerCreate" | "layerVisibility" | "layerLock" | "layerOpacity" | "layerReorder" | "layerRename",
+    kind: "layerCreate" | "layerDuplicate" | "layerRemove" | "layerVisibility" | "layerLock" | "layerOpacity" | "layerReorder" | "layerRename",
     payload: Record<string, unknown>,
   ) => {
     const operation = DrawingOperation.parse({
@@ -45,7 +45,7 @@ function fixture() {
     return operation;
   };
   const attempt = (
-    kind: "layerCreate" | "layerVisibility" | "layerLock" | "layerOpacity" | "layerReorder" | "layerRename",
+    kind: "layerCreate" | "layerDuplicate" | "layerRemove" | "layerVisibility" | "layerLock" | "layerOpacity" | "layerReorder" | "layerRename",
     payload: Record<string, unknown>,
   ) => engine.applyOperation(DrawingOperation.parse({
     formatVersion: 1,
@@ -57,6 +57,44 @@ function fixture() {
   }));
   return { engine, operations, drawDot, apply, attempt };
 }
+
+test("duplicate and remove preserve filtered pixels, undo, redo and journal replay", async () => {
+  const { engine, operations, drawDot, apply } = fixture();
+  apply("layerCreate", { id: top, name: "Top" });
+  drawDot(top, "#ff0000ff");
+  assert.ok(engine.previewFilter({ target: top, preset: "invert", intensity: 1 }).ok);
+  assert.ok(engine.commitFilter().ok);
+  const copy = LayerId.parse(crypto.randomUUID());
+  apply("layerDuplicate", { layerId: top, newLayerId: copy });
+  assert.equal(engine.getActiveLayer(), copy);
+  apply("layerVisibility", { layerId: top, visible: false });
+  assert.equal(engine.sampleColor({ x: 0, y: 0 }), "#00ffffff");
+  apply("layerRemove", { layerId: copy });
+  assert.equal(engine.sampleColor({ x: 0, y: 0 }), "#ffffffff");
+  assert.equal(engine.getDocumentMeta().committedFilters.length, 1);
+  assert.ok(engine.undo().ok);
+  assert.equal(engine.sampleColor({ x: 0, y: 0 }), "#00ffffff");
+  assert.equal(engine.getDocumentMeta().committedFilters.length, 2);
+  assert.ok(engine.redo().ok);
+  assert.equal(engine.sampleColor({ x: 0, y: 0 }), "#ffffffff");
+  const restored = await restorePenJournal(await encodePenJournal(initial, operations), initial.drawingId);
+  assert.equal(restored.engine.sampleColor({ x: 0, y: 0 }), "#ffffffff");
+  assert.ok(restored.engine.undo().ok);
+  assert.equal(restored.engine.sampleColor({ x: 0, y: 0 }), "#00ffffff");
+});
+
+test("layer removal and duplication reject locked, missing and boundary layers", () => {
+  const { engine, apply, attempt } = fixture();
+  const copy = LayerId.parse(crypto.randomUUID());
+  assert.equal(attempt("layerRemove", { layerId: bottom }).ok, false);
+  assert.equal(attempt("layerDuplicate", { layerId: top, newLayerId: copy }).ok, false);
+  assert.equal(attempt("layerDuplicate", { layerId: bottom, newLayerId: bottom }).ok, false);
+  apply("layerCreate", { id: top, name: "Top" });
+  apply("layerLock", { layerId: top, locked: true });
+  assert.deepEqual(attempt("layerRemove", { layerId: top }), { ok: false, code: "locked" });
+  assert.deepEqual(attempt("layerDuplicate", { layerId: top, newLayerId: copy }), { ok: false, code: "locked" });
+  assert.equal(engine.getDocumentMeta().orderedLayers.length, 2);
+});
 
 test("layer pixels composite in document order and visibility is undoable", () => {
   const { engine, operations, drawDot, apply } = fixture();
@@ -82,17 +120,19 @@ test("layer pixels composite in document order and visibility is undoable", () =
   assert.equal(operations.map((operation) => operation.kind).join(","), "stroke,layerCreate,stroke,layerVisibility,undo,undo,redo");
 });
 
-test("hidden layers reveal the document background and visibility works at the 20-layer limit", () => {
-  const { engine, apply } = fixture();
+test("hidden layers reveal the document background and visibility works at the 10-layer limit", () => {
+  const { engine, apply, attempt } = fixture();
   apply("layerCreate", { id: top, name: "Top" });
   apply("layerVisibility", { layerId: bottom, visible: false });
   apply("layerVisibility", { layerId: top, visible: false });
   assert.equal(engine.sampleColor({ x: 0, y: 0 }), "#ffffffff");
 
-  const ids = Array.from({ length: 18 }, () => LayerId.parse(crypto.randomUUID()));
+  const ids = Array.from({ length: 8 }, () => LayerId.parse(crypto.randomUUID()));
   for (const [index, id] of ids.entries()) apply("layerCreate", { id, name: `Layer ${index + 3}` });
-  assert.equal(engine.getDocumentMeta().orderedLayers.length, 20);
-  assert.ok(apply("layerVisibility", { layerId: ids[17], visible: false }));
+  assert.equal(engine.getDocumentMeta().orderedLayers.length, 10);
+  assert.ok(apply("layerVisibility", { layerId: ids[7], visible: false }));
+  assert.equal(attempt("layerCreate", { id: LayerId.parse(crypto.randomUUID()), name: "Extra" }).ok, false);
+  assert.equal(attempt("layerDuplicate", { layerId: bottom, newLayerId: LayerId.parse(crypto.randomUUID()) }).ok, false);
 });
 
 test("undoing layer creation restores an editable active tool target", () => {

@@ -1,6 +1,7 @@
 import {
   CommittedOperation,
   DRAWING_ENGINE_VERSION,
+  MAX_DRAWING_LAYERS,
   DrawingDocument,
   DrawingOperation,
   type LayerId,
@@ -33,7 +34,7 @@ type Shape = Extract<Mark, { kind: "shape" }>["payload"];
 type Fill = Extract<Mark, { kind: "fill" }>["payload"];
 type LayerOperation = Extract<
   DrawingOperation,
-  { kind: "layerCreate" | "layerVisibility" | "layerLock" | "layerOpacity" | "layerReorder" | "layerRename" }
+  { kind: "layerCreate" | "layerDuplicate" | "layerRemove" | "layerVisibility" | "layerLock" | "layerOpacity" | "layerReorder" | "layerRename" }
 >;
 type Group = { id: OperationId; stroke: Stroke } | { id: OperationId; mark: Mark } | { id: OperationId; operation: LayerOperation | FilterOperation };
 type StrokeStyle = Pick<Stroke, "tool" | "color" | "sizePx" | "layerId">;
@@ -120,8 +121,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   function rasterFor(layerId: LayerId) {
     let raster = rasters.get(layerId);
     if (!raster) {
-      const isSoleLayer = doc.orderedLayers.length === 1 && doc.orderedLayers[0]?.id === layerId;
-      raster = new Raster(doc.width, doc.height, isSoleLayer ? doc.background : "#00000000");
+      raster = new Raster(doc.width, doc.height, "#00000000");
       rasters.set(layerId, raster);
     }
     return raster;
@@ -183,7 +183,20 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       } else {
         const target = doc.orderedLayers.find((candidate) => candidate.id === operation.payload.layerId);
         if (!target) return;
-        if (operation.kind === "layerVisibility") {
+        if (operation.kind === "layerDuplicate") {
+          const copy = new Raster(doc.width, doc.height, "#00000000");
+          copy.copyFrom(rasterFor(target.id));
+          rasters.set(operation.payload.newLayerId, copy);
+          doc.orderedLayers.splice(doc.orderedLayers.indexOf(target) + 1, 0, { ...target, id: operation.payload.newLayerId });
+          const filters = doc.committedFilters.filter((filter) => filter.target === target.id);
+          doc.committedFilters.push(...filters.map((filter) => ({ ...filter, target: operation.payload.newLayerId })));
+          compositeDirty = true;
+        } else if (operation.kind === "layerRemove") {
+          doc.orderedLayers.splice(doc.orderedLayers.indexOf(target), 1);
+          rasters.delete(target.id);
+          doc.committedFilters = doc.committedFilters.filter((filter) => filter.target !== target.id);
+          compositeDirty = true;
+        } else if (operation.kind === "layerVisibility") {
           target.visible = operation.payload.visible;
           compositeDirty = true;
         } else if (operation.kind === "layerLock") target.locked = operation.payload.locked;
@@ -260,13 +273,17 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       undone.length = 0;
     } else if (
       op.kind === "layerCreate" ||
+      op.kind === "layerDuplicate" ||
+      op.kind === "layerRemove" ||
       op.kind === "layerVisibility" ||
       op.kind === "layerLock" ||
       op.kind === "layerOpacity" ||
       op.kind === "layerReorder" ||
       op.kind === "layerRename"
     ) {
-      if (open || (op.kind === "layerCreate" && doc.orderedLayers.length >= 20)) return invalid;
+      if (open || (op.kind === "layerCreate" && doc.orderedLayers.length >= MAX_DRAWING_LAYERS)) return invalid;
+      if (op.kind === "layerDuplicate" && (doc.orderedLayers.length >= MAX_DRAWING_LAYERS || doc.orderedLayers.some((entry) => entry.id === op.payload.newLayerId))) return invalid;
+      if (op.kind === "layerRemove" && doc.orderedLayers.length <= 1) return invalid;
       let target: DrawingDocument["orderedLayers"][number] | undefined;
       if (op.kind === "layerCreate") {
         if (doc.orderedLayers.some((entry) => entry.id === op.payload.id)) return invalid;
@@ -275,6 +292,8 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         if (!target) return invalid;
         if (op.kind === "layerReorder" && op.payload.index >= doc.orderedLayers.length) return invalid;
         if (op.kind !== "layerLock" && target.locked && !trustedReplay) return { ok: false, code: "locked" };
+        if (op.kind === "layerDuplicate" && doc.committedFilters.length + doc.committedFilters.filter((filter) => filter.target === target?.id).length > 64)
+          return { ok: false, code: "quota" };
         if (op.kind === "layerReorder") {
           const currentIndex = doc.orderedLayers.indexOf(target);
           const from = Math.min(currentIndex, op.payload.index);
@@ -286,6 +305,15 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       applyGroup({ id: op.opId, operation: op });
       if (op.kind === "layerCreate") {
         activeLayerId = op.payload.id;
+        style = { ...style, layerId: activeLayerId };
+      }
+      if (op.kind === "layerDuplicate") {
+        activeLayerId = op.payload.newLayerId;
+        style = { ...style, layerId: activeLayerId };
+      }
+      if (op.kind === "layerRemove" && op.payload.layerId === activeLayerId) {
+        activeLayerId = [...doc.orderedLayers].reverse().find((entry) => entry.visible && !entry.locked)?.id ??
+          [...doc.orderedLayers].reverse().find((entry) => !entry.locked)?.id ?? doc.orderedLayers[0]?.id ?? activeLayerId;
         style = { ...style, layerId: activeLayerId };
       }
       if (op.kind === "layerLock" && op.payload.locked && op.payload.layerId === activeLayerId) {

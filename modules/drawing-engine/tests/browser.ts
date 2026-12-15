@@ -227,7 +227,7 @@ try {
     }
   }
   if (process.env.D05_PROFILE === "input") {
-    for (const layerCount of [5, 10, 20] as const) {
+    for (const layerCount of [5, 10] as const) {
       for (const scene of ["penCurve", "brushCurve", "enclosedFill"] as const) {
         const report = await page.evaluate(
           ([kind, count]) => window.probe.profileInputPreview(kind, count),
@@ -238,7 +238,7 @@ try {
     }
   }
   if (process.env.D05_PROFILE === "continuous") {
-    for (const layerCount of [5, 10, 20] as const) {
+    for (const layerCount of [5, 10] as const) {
       for (const colorCount of [1, 2, 4, 8] as const) {
         const report = await page.evaluate(
           ([colors, layers]) => window.probe.profileContinuousInput(colors, layers),
@@ -247,7 +247,7 @@ try {
         console.log("profile", browser.version(), colorCount, layerCount, JSON.stringify(report));
       }
     }
-    for (const layerCount of [5, 10, 20] as const) {
+    for (const layerCount of [5, 10] as const) {
       const report = await page.evaluate(
         ([colors, layers]) => window.probe.profileContinuousInput(colors, layers, true),
         [2, layerCount] as const,
@@ -261,7 +261,7 @@ try {
       console.log("profile", browser.version(), scene, JSON.stringify(report));
     }
   }
-  for (const count of [1, 5, 20]) {
+  for (const count of [1, 5, 10]) {
     for (let run = 1; run <= 3; run++) {
       const render = await page.evaluate(
         ([n, measure, compare]) => window.probe.benchmarkLayers(n, measure, compare),
@@ -279,7 +279,7 @@ try {
       console.log("engine layers", count, "run", run, "idle cached / active stroke+commit+render ms", render);
     }
   }
-  for (const count of [1, 5, 20]) {
+  for (const count of [1, 5, 10]) {
     await page.evaluate((n) => {
       const surface = document.querySelector("canvas");
       if (!surface) throw Error("canvas");

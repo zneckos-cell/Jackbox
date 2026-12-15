@@ -10,6 +10,7 @@ import {
   DrawingSnapshot,
   FrozenDrawingRef,
   LayerId,
+  MAX_DRAWING_LAYERS,
   MAX_OPERATION_BYTES,
   OperationId,
   parseOperation,
@@ -34,6 +35,16 @@ const doc = {
   committedFilters: [{ target: layerId, preset: "sepia", intensity: 1 }],
 };
 const op = { drawingId, baseRevision: 0, formatVersion: 1, opId: OperationId.parse(randomUUID()) };
+
+test("D04 drawing documents and reorder operations enforce the ten-layer limit", () => {
+  assert.equal(MAX_DRAWING_LAYERS, 10);
+  const layers = Array.from({ length: 11 }, () => ({ ...layer, id: LayerId.parse(randomUUID()) }));
+  assert.equal(DrawingDocument.safeParse({ ...doc, orderedLayers: layers.slice(0, 10), committedFilters: [] }).success, true);
+  assert.equal(DrawingDocument.safeParse({ ...doc, orderedLayers: layers, committedFilters: [] }).success, false);
+  const reorder = (index: number) => DrawingOperation.safeParse({ ...op, kind: "layerReorder", payload: { layerId, index } }).success;
+  assert.equal(reorder(9), true);
+  assert.equal(reorder(10), false);
+});
 const brush = {
   layerId,
   tool: "pen",

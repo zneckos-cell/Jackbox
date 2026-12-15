@@ -44,3 +44,7 @@ Kör `pnpm --filter @jackbox/drawing-ui run check:module` för lint, typkontroll
 ## Panorering med mellanslag
 
 `@jackbox/drawing-ui/canvas-pan` binder Space och primärt drag till en viewport. Ge canvas fokus och använd dess förälder som `wrapper` så att panorering fångas före ritverktygen. `onChange` kan uppdatera vyreglagen. Anropa `destroy()` när vyn stängs.
+
+## Lageråtgärder
+
+Lagerpanelen erbjuder duplicering och borttagning på olåsta lager inom dokumentets lagergräns. Borttagning bekräftas i panelen och sista lagret kan inte tas bort. Värden skapar nytt lager-ID vid duplicering och validerar operationerna.

@@ -48,11 +48,11 @@ Vyreglagen zoomar mellan 100 och 400 procent med zoompunkten centrerad. Fyra rik
 
 ## Lager i det lokala ritprovet
 
-Lagerpanelen visar översta lagret först. Välj aktivt lager med radioknapparna och visa eller dölj det med kryssrutan som anger status i text. **Nytt lager** skapar ett tomt transparent lager ovanpå och väljer det. Upp till 20 lager visas; gränsen anges när knappen stängs av. Lagerbyte är lokalt UI-tillstånd. Skapa, visa/dölj, lås/lås upp, opacitet, ordning och namnbyte är ritoperationer och sparas med historiken, så ångra/gör om och omladdning återställer dem.
+Lagerpanelen visar översta lagret först. Välj aktivt lager med radioknapparna och visa eller dölj det med kryssrutan som anger status i text. **Nytt lager** skapar ett tomt transparent lager ovanpå och väljer det. Upp till 10 lager visas; gränsen anges när knappen stängs av. Lagerbyte är lokalt UI-tillstånd. Skapa, visa/dölj, lås/lås upp, opacitet, ordning och namnbyte är ritoperationer och sparas med historiken, så ångra/gör om och omladdning återställer dem.
 
 Låsta lager kan inte väljas eller ändras. Opacitetens synliga procentvärde följer reglaget och en ändring sparas först när reglaget släpps. Omordningsknappar visas uppifrån och ned och flyttar över låsta lager endast när motorn godkänner flytten. Namn sparas via textfält och en separat knapp; ogiltiga värden visas som lokaliserat statusmeddelande. Fokus och verktygsval bevaras vid panelens uppdatering.
 
-Detta webbprov täcker endast motorns nuvarande lokala lageroperationer. Blandningslägen, duplicering, sammanslagning och fullständig editor ingår inte. Ritverktyg, text och rensa använder det valda olåsta lagret; pipetten provar den synliga kompositionen. Ett dolt aktivt lager anges i statusraden.
+Olåsta lager kan dupliceras och tas bort med bekräftelse. Duplicering spärras vid tio lager och det sista lagret kan inte tas bort. Båda åtgärderna kan ångras. Blandningslägen och sammanslagning återstår. Ritverktyg, text och rensa använder det valda olåsta lagret; pipetten provar den synliga kompositionen. Ett dolt aktivt lager anges i statusraden.
 
 ## Filterförhandsvisning i det lokala ritprovet
 

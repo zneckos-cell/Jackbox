@@ -5,6 +5,7 @@ export { DrawingId, LayerId, OperationId };
 export const FORMAT_VERSION = 1;
 export const DRAWING_ENGINE_VERSION = "0.2.0";
 export const MAX_OPERATION_BYTES = 64 * 1024;
+export const MAX_DRAWING_LAYERS = 10;
 const formatVersion = z.literal(FORMAT_VERSION);
 const color = z.string().regex(/^#[0-9a-f]{8}$/i);
 const unit = z.number().min(0).max(1);
@@ -34,7 +35,7 @@ export const DrawingDocument = z
     height: dimension,
     background: color,
     revision: Revision,
-    orderedLayers: z.array(LayerMeta).min(1).max(20),
+    orderedLayers: z.array(LayerMeta).min(1).max(MAX_DRAWING_LAYERS),
     committedFilters: z.array(filter).max(64),
   })
   .refine((doc) => {
@@ -94,7 +95,7 @@ export const DrawingOperation = z
     change("layerCreate", { id: LayerId, name: plainText(64) }),
     change("layerRemove", layer),
     change("layerDuplicate", { ...layer, newLayerId: LayerId }),
-    change("layerReorder", { ...layer, index: z.int().min(0).max(19) }),
+    change("layerReorder", { ...layer, index: z.int().min(0).max(MAX_DRAWING_LAYERS - 1) }),
     change("layerRename", { ...layer, name: plainText(64) }),
     change("layerVisibility", { ...layer, visible: z.boolean() }),
     change("layerLock", { ...layer, locked: z.boolean() }),

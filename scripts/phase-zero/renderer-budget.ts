@@ -6,7 +6,7 @@ const undoBytes = 100 * 2 * 64 * 64 * 4;
 assert.equal(layer, 8_294_400);
 assert.equal(undoBytes, 3_276_800);
 assert.ok(undoBytes < layer);
-for (const layers of [1, 5, 20]) {
+for (const layers of [1, 5, 10]) {
   console.log({ layers, rawLayerBytes: layers * layer, fullCopies100: 100 * layers * layer, undoBytes });
 }
 for (const artists of [2, 5, 12]) {

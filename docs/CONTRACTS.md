@@ -1,4 +1,6 @@
-# Samarbetskontrakt · 0.2.0 lokal utökning för ritmotorn
+# Samarbetskontrakt · 0.3.0 lokal lagergräns
+
+`DrawingDocument` tillåter högst 10 lager och `layerReorder` index 0–9. Dokument med fler lager avvisas vid validering. Befintliga data skrivs inte om automatiskt. Se [ADR 0012](decisions/0012-ten-layer-limit.md).
 
 Samordnaren äger [källan](../shared/types/src/index.ts). **Fas 0-kontraktet 0.1.0 godkändes av Robert 2026-12-13** med `schemaVersion = 1` och `formatVersion = 1`. Den lokala kompatibilitetsutökningen 0.2.0 lägger till `DrawingDocument.engineVersion = 0.2.0` och bevarar läsning av 0.1.0-dokument. Gråskala finns redan i operationens preset-enum, så payload och `formatVersion` ändras inte. Engine 0.2 skriver gråskala endast i dokument 0.2; engine 0.1 avvisar det nyare dokumentet. Ingen server-/nätverkskapacitet förhandlas ännu. Se [ADR 0011](decisions/0011-local-grayscale-filter.md). Paketet är privat. Inget har skickats till ett paketregister.
 

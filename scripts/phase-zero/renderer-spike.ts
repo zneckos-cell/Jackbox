@@ -54,7 +54,7 @@ function canvasProbe(layerCount: number) {
 const resultNode = document.querySelector("#result");
 if (resultNode) {
   try {
-    resultNode.textContent = JSON.stringify({ ok: true, runs: [1, 5, 20].map(canvasProbe) });
+    resultNode.textContent = JSON.stringify({ ok: true, runs: [1, 5, 10].map(canvasProbe) });
   } catch (error) {
     resultNode.textContent = JSON.stringify({ ok: false, error: String(error) });
   }

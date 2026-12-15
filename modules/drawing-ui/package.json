@@ -22,6 +22,9 @@
     "./tools": "./dist/editor-tools.js",
     "./viewport": "./dist/editor-viewport.js"
   },
+  "dependencies": {
+    "@jackbox/types": "workspace:*"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "node --test \"tests/*.test.ts\"",

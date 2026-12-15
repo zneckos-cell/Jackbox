@@ -8,6 +8,7 @@ export type EditorDocumentHistory = { applied: number; reverted: number; canUndo
 const undoable = new Set([
   "clear", "text", "shape", "fill", "filterApply", "layerCreate",
   "layerVisibility", "layerLock", "layerOpacity", "layerReorder", "layerRename",
+  "layerDuplicate", "layerRemove",
 ]);
 
 function isPartialStroke(operation: EditorDocumentOperation) {
