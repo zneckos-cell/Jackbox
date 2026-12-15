@@ -2912,3 +2912,58 @@ test("D04 layer merge preserves pixels and history", async (t) => {
   await waitPixel(0.65, [0, 0, 255, 255]);
   assert.equal(await merge.isDisabled(), true);
 });
+
+test("D05 composite filter follows layer filters and preserves history", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1800, height: 1200 } });
+  await page.goto(new URL("/studio/sv?width=640&height=480", url).href);
+  await page.locator("#modeSwitch").click();
+  const canvas = page.locator(".paper canvas");
+  async function dot(x: number, color: string) {
+    await page.locator("#color").fill(color);
+    await canvas.scrollIntoViewIfNeeded();
+    const box = await canvas.boundingBox();
+    assert.ok(box);
+    await page.mouse.click(box.x + box.width * x, box.y + box.height * 0.5);
+  }
+  async function waitPixel(x: number, rgb: number[]) {
+    await page.waitForFunction(({ x, rgb }) => {
+      const node = document.querySelector("canvas");
+      const ctx = node?.getContext("2d");
+      if (!node || !ctx) return false;
+      const p = ctx.getImageData(Math.round(x * (node.width - 1)), Math.round(0.5 * (node.height - 1)), 1, 1).data;
+      return rgb.every((value, i) => p[i] === value);
+    }, { x, rgb });
+  }
+  await dot(0.3, "#ff0000");
+  await waitPixel(0.3, [255, 0, 0, 255]);
+  await page.locator("#filterPreset").selectOption("invert");
+  await page.locator("#filterPreview").click();
+  await page.locator("#filterApply").click();
+  await waitPixel(0.3, [0, 255, 255, 255]);
+  await page.locator("#addLayer").click();
+  await dot(0.7, "#0000ff");
+  await waitPixel(0.7, [0, 0, 255, 255]);
+  await page.locator("#filterTarget").selectOption("composite");
+  await page.locator("#filterPreview").click();
+  await waitPixel(0.3, [255, 0, 0, 255]);
+  await waitPixel(0.7, [255, 255, 0, 255]);
+  await page.locator("#filterOriginal").click();
+  await waitPixel(0.3, [0, 255, 255, 255]);
+  await waitPixel(0.7, [0, 0, 255, 255]);
+  await page.locator("#filterPreview").click();
+  await page.locator("#filterApply").click();
+  await waitPixel(0.3, [255, 0, 0, 255]);
+  await waitPixel(0.7, [255, 255, 0, 255]);
+  await page.locator("#undo").click();
+  await waitPixel(0.3, [0, 255, 255, 255]);
+  await waitPixel(0.7, [0, 0, 255, 255]);
+  await page.locator("#redo").click();
+  await waitPixel(0.3, [255, 0, 0, 255]);
+  await waitPixel(0.7, [255, 255, 0, 255]);
+});
