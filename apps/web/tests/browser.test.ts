@@ -2290,3 +2290,50 @@ test("D04 layer blend modes preserve pixels, history and journal recovery", asyn
   await commit(() => blend.selectOption("overlay"));
   await pixel([255, 0, 0, 255]);
 });
+
+test("D04 panel preferences preserve drawing history and survive reload", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.locator("#modeSwitch").click();
+  const canvas = page.locator(".paper canvas");
+  await canvas.click();
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  const revision = await page.locator("#notice").getAttribute("data-revision");
+  const pixel = () => canvas.evaluate((node: HTMLCanvasElement) =>
+    Array.from(node.getContext("2d")?.getImageData(Math.round(node.width / 2), Math.round(node.height / 2), 1, 1).data ?? []));
+  const before = await pixel();
+  await page.locator("#showLayers").uncheck();
+  await page.locator("#layerPanel").waitFor({ state: "hidden" });
+  await page.locator("#showFilters").uncheck();
+  await page.locator("#filterPanel").waitFor({ state: "hidden" });
+  assert.equal(await canvas.isVisible(), true);
+  assert.deepEqual(await pixel(), before);
+  assert.equal(await page.locator("#notice").getAttribute("data-revision"), revision);
+  await page.reload();
+  await page.locator('#notice[data-state="restored"]').waitFor();
+  await page.locator("#modeSwitch").click();
+  await page.locator("#panelPreferences").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#showLayers").isChecked(), false);
+  assert.equal(await page.locator("#showFilters").isChecked(), false);
+  await page.locator("#layerPanel").waitFor({ state: "hidden" });
+  await page.locator("#filterPanel").waitFor({ state: "hidden" });
+  await page.locator("#resetPanels").click();
+  await page.locator("#layerPanel").waitFor({ state: "visible" });
+  await page.locator("#filterPanel").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#showLayers").isChecked(), true);
+  assert.equal(await page.locator("#showFilters").isChecked(), true);
+  assert.equal(await page.locator("#notice").getAttribute("data-revision"), revision);
+  assert.deepEqual(await pixel(), before);
+  await page.locator("#undo").click();
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  await page.locator("#redo").click();
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  assert.deepEqual(await pixel(), before);
+});
