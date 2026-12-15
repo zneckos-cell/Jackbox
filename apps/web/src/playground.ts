@@ -69,6 +69,23 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   const tool = element<HTMLSelectElement>("#tool");
   const clear = element<HTMLButtonElement>("#clear");
   const clearDialog = element<HTMLDialogElement>("#clearDialog");
+  const modeSwitch = element<HTMLButtonElement>("#modeSwitch");
+  const modeStatus = element("#modeStatus");
+  const layerPanel = element<HTMLFieldSetElement>("#layerPanel");
+  const filterPanel = element<HTMLFieldSetElement>("#filterPanel");
+  let simpleMode = true;
+  function updateMode() {
+    const t = drawingMessages[locale];
+    layerPanel.hidden = simpleMode;
+    filterPanel.hidden = simpleMode;
+    modeSwitch.textContent = simpleMode ? t.modeAdvanced : t.modeSimple;
+    modeStatus.textContent = simpleMode ? t.modeSimpleActive : t.modeAdvancedActive;
+  }
+  modeSwitch.onclick = () => {
+    simpleMode = !simpleMode;
+    updateMode();
+  };
+  updateMode();
   const zoom = element<HTMLInputElement>("#zoom");
   const zoomOutput = element<HTMLOutputElement>('output[for="zoom"]');
   const notice = element("#notice");
@@ -326,6 +343,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     element<HTMLButtonElement>("#filterApply").textContent = t.filterApply;
     filterIntensityOutput.value = `${filterIntensity.value}%`;
     filterIntensityOutput.textContent = filterIntensityOutput.value;
+    updateMode();
     renderLayerControls();
   };
 

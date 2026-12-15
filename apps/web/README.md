@@ -59,3 +59,7 @@ Samtidiga flikar kan ge konflikt. Motorn nekar överskrivning av en avvikande hi
 ## PNG-export
 
 **Exportera PNG** laddar ned den aktuella synliga lagerkompositionen som en PNG-fil. Dolda lager följer inte med, medan sparade filter redan ingår i synliga pixlar. Knapp, bekräftelse och felstatus finns på svenska och engelska. Exporten ändrar inte den lokala journalen. Webbprovet kontrollerar nedladdningsnamn, MIME-typ, dimensioner och pixlar i Edge. Redigerbart projektformat, projektlista och öppna/importera projekt ingår inte ännu.
+
+## Lokalt lägesprov
+
+Ritytan öppnas i **Enkelt läge**. Växla till **Avancerat läge** för att visa lager- och filterpanelerna. Växlingen behåller samma rityta och motordokument; pixlar, revision, undo och redo är oförändrade. Detta är ett verifierat beteendeprov i webbens lokala rityta. Den återanvändbara `modules/drawing-ui`-komponenten är fortfarande en tom scaffold.

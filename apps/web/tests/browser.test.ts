@@ -61,6 +61,94 @@ test("D07 exports the visible drawing as a localized PNG download", async (t) =>
   assert.deepEqual(errors, []);
 });
 
+test("D02 simple and advanced modes preserve the same drawing and undo history", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  assert.ok(await page.locator("#layerPanel").isHidden());
+  assert.ok(await page.locator("#filterPanel").isHidden());
+  assert.equal(await page.locator("#modeStatus").innerText(), "Enkelt läge är aktivt.");
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  const canvas = page.locator("canvas");
+  const canvasHandle = await canvas.elementHandle();
+  assert.ok(canvasHandle);
+  const revision = async () => Number(await page.locator("#notice").getAttribute("data-revision"));
+  async function commit(action: () => Promise<unknown>) {
+    const previous = await revision();
+    await action();
+    await page.waitForFunction(
+      (value) => {
+        const notice = document.querySelector<HTMLElement>("#notice");
+        return notice?.dataset.state === "saved" && Number(notice.dataset.revision) > value;
+      },
+      previous,
+    );
+  }
+  async function pixel(expected: number[]) {
+    try {
+      await page.waitForFunction(
+        (values) => {
+          const target = document.querySelector("canvas");
+          const actual = target?.getContext("2d")?.getImageData(Math.round((target?.width ?? 0) / 2), Math.round((target?.height ?? 0) / 2), 1, 1).data;
+          return values.every((value, i) => value === actual?.[i]);
+        },
+        expected,
+      );
+    } catch (error) {
+      const actual = await page.evaluate(() => {
+        const target = document.querySelector("canvas");
+        return [...(target?.getContext("2d")?.getImageData(Math.round((target?.width ?? 0) / 2), Math.round((target?.height ?? 0) / 2), 1, 1).data ?? [])];
+      });
+      throw new Error(`expected ${expected.join(",")}, got ${actual.join(",")}`, { cause: error });
+    }
+  }
+  await page.locator("#color").fill("#ff0000");
+  await page.locator("#tool").selectOption("pen");
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  await commit(() => canvas.click({ position: { x: box.width / 2, y: box.height / 2 } }));
+  await pixel([255, 0, 0, 255]);
+  await page.getByRole("button", { name: "Förhandsvisa" }).click();
+  await commit(() => page.getByRole("button", { name: "Tillämpa filter" }).click());
+  await pixel([0, 255, 255, 255]);
+  const afterFilter = await revision();
+
+  await page.getByRole("button", { name: "Enkelt läge" }).click();
+  assert.ok(await page.locator("#layerPanel").isHidden());
+  assert.ok(await page.locator("#filterPanel").isHidden());
+  assert.equal(await page.locator("#modeStatus").innerText(), "Enkelt läge är aktivt.");
+  assert.equal(await canvasHandle.evaluate((original) => original === document.querySelector("canvas")), true);
+  assert.equal(await revision(), afterFilter);
+  await pixel([0, 255, 255, 255]);
+
+  await page.locator("#language").click();
+  assert.equal(await page.getByRole("button", { name: "Advanced mode" }).count(), 1);
+  assert.equal(await page.locator("#modeStatus").innerText(), "Simple mode is active.");
+  assert.ok(await page.locator("#layerPanel").isHidden());
+  await page.locator("#language").click();
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  assert.ok(await page.locator("#layerPanel").isVisible());
+  assert.ok(await page.locator("#filterPanel").isVisible());
+  assert.equal(await revision(), afterFilter);
+  assert.ok(await page.locator("#undo").isEnabled());
+  await commit(() => page.locator("#undo").click());
+  await pixel([255, 0, 0, 255]);
+  assert.ok(await page.locator("#redo").isEnabled());
+  await commit(() => page.locator("#redo").click());
+  await pixel([0, 255, 255, 255]);
+  assert.deepEqual(errors, []);
+});
+
 test("D05 invert preview, original, commit and history survive journal reload", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());
@@ -75,6 +163,7 @@ test("D05 invert preview, original, commit and history survive journal reload", 
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
   const canvas = page.locator("canvas");
   const revision = async () => Number(await page.locator("#notice").getAttribute("data-revision"));
   async function waitForSavedRevision(previous: number) {
@@ -165,6 +254,7 @@ test("D05 invert preview, original, commit and history survive journal reload", 
   await pixel(0.5, 0.5, [128, 128, 128, 255]);
   await page.reload();
   await page.locator('#notice[data-state="restored"]').waitFor();
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
   await pixel(0.5, 0.5, [128, 128, 128, 255]);
   assert.ok(await page.locator("#undo").isEnabled());
   assert.ok(await page.locator("#redo").isDisabled());
@@ -191,6 +281,7 @@ test("D05 preview follows the selected layer and cancels on edits, locks and hid
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
   const canvas = page.locator("canvas");
   const revision = async () => Number(await page.locator("#notice").getAttribute("data-revision"));
   async function commit(action: () => Promise<unknown>) {
@@ -865,6 +956,7 @@ test("D03 D04 D08 layers create, select, hide, undo and recover through the jour
     blue = [0, 0, 255],
     green = [0, 255, 0];
   await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.getByRole("button", { name: "Advanced mode" }).click();
   const layers = page.locator('#layerList input[type="radio"]');
   assert.equal(await layers.count(), 1);
   assert.ok(await layers.first().isChecked());
@@ -925,6 +1017,7 @@ test("D03 D04 D08 layers create, select, hide, undo and recover through the jour
   await pixel(0.25, 0.25, white);
   await page.reload();
   await page.locator('#notice[data-state="restored"]').waitFor();
+  await page.getByRole("button", { name: "Advanced mode" }).click();
   assert.equal(await layers.count(), 2);
   assert.ok(!(await page.getByRole("checkbox", { name: "Show Layer 2" }).isChecked()));
   await pixel(0.5, 0.5, red);
@@ -951,6 +1044,7 @@ test("D04 layer lock, opacity, reorder and rename are accessible and journaled",
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
   const canvas = page.locator("canvas");
   const layerRadios = () => page.locator('#layerList input[type="radio"]');
   async function commit(action: () => Promise<unknown>) {
@@ -1050,6 +1144,7 @@ test("D04 layer lock, opacity, reorder and rename are accessible and journaled",
   await commit(() => page.getByRole("button", { name: "Lås Lager 2" }).click());
   await page.reload();
   await page.locator('#notice[data-state="restored"]').waitFor();
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
   assert.equal(await page.getByRole("textbox", { name: "Byt namn på Sketch" }).inputValue(), "Sketch");
   assert.ok(await page.getByRole("button", { name: "Lås upp Lager 2" }).isVisible());
   assert.ok(await page.getByRole("slider", { name: "Opacitet för Lager 2" }).isDisabled());
@@ -1076,6 +1171,7 @@ test("D04 layer creation disables at 20 with a localized accessible reason", asy
   const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
   const add = page.getByRole("button", { name: "Nytt lager" });
   for (let count = 1; count < 20; count++) await add.click();
   const radios = page.locator('#layerList input[type="radio"]');

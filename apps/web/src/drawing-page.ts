@@ -44,6 +44,10 @@ export function drawingPage(locale: Locale, styles: string, nonce: string) {
  <button class="locale" id="language" lang="${locale === "sv" ? "en" : "sv"}" disabled>${t.language}</button></header>
  <p id="unavailable" role="status">${t.unavailable}</p>
  <section id="workspace" hidden>
+ <div class="editor-mode">
+ <button id="modeSwitch" type="button" aria-controls="layerPanel filterPanel">${t.modeAdvanced}</button>
+ <p id="modeStatus" role="status" aria-live="polite">${t.modeSimpleActive}</p>
+ </div>
  <div class="paper"><canvas aria-label="${t.surface}" width="1920" height="1080"></canvas></div>
  <nav id="viewControls" class="view-controls" aria-label="${t.viewControls}">
  <button id="zoomOut" type="button" aria-label="${t.zoomOut}" title="${t.zoomOut}">−</button>

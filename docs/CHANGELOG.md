@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Lokalt editorlägesprov
+
+* Det lokala webbrityprovet kan växla mellan enkelt och avancerat läge utan att ersätta canvas eller motordokument. Enkelt läge döljer lager- och filterpanelerna. Edge-provet verifierar bildpixlar, oförändrad revision, svensk/engelsk status samt att filtersteget går att ångra och göra om efter växlingen. Den återanvändbara drawing-ui-modulen är fortsatt scaffold.
+
 ## 2026-12-15 | Fas 2 · Lokal PNG-export
 
 * Ritmotorns `exportPNG()` avbildar den synliga lagerkompositionen utan att ändra historik eller revision. Det lokala ritprovet erbjuder en svensk/engelsk nedladdningsknapp med status för lyckad export och fel. Ritmotorns Edge-prov verifierar PNG-signatur, dimensioner, lagerdöljning, filterpixlar och revisionsstabilitet. Webbens Edge-prov verifierar filnamn, MIME-typ, 1920×1080-pixlar och översatt knapp. `pnpm --filter @jackbox/drawing-engine run check:module` passerade (95/95), `pnpm --filter @jackbox/drawing-engine run test:browser` passerade och `pnpm --filter @jackbox/web run check:module` passerade (5/5); `pnpm --filter @jackbox/web run test:browser` passerade (14/14) i Edge 159. Redigerbart projektformat, lista och import/öppning återstår. Fysisk mobil är inte verifierad.
