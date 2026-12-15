@@ -62,4 +62,4 @@ Samtidiga flikar kan ge konflikt. Motorn nekar överskrivning av en avvikande hi
 
 ## Lokalt lägesprov
 
-Ritytan öppnas i **Enkelt läge**. Växla till **Avancerat läge** för att visa lager- och filterpanelerna. Växlingen behåller samma rityta och motordokument; pixlar, revision, undo och redo är oförändrade. Detta är ett verifierat beteendeprov i webbens lokala rityta. Den återanvändbara `modules/drawing-ui`-komponenten är fortfarande en tom scaffold.
+Ritytan öppnas i **Enkelt läge**. Växla till **Avancerat läge** för att visa lager- och filterpanelerna. Växlingen behåller samma rityta och motordokument; pixlar, revision, undo och redo är oförändrade. Webbprovet använder `@jackbox/drawing-ui/mode` och verifierar detta i Edge. Den återanvändbara mode-controllern finns; en fullständig editor-komponent i `modules/drawing-ui` är fortfarande planerad.

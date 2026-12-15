@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@jackbox/drawing-engine": "workspace:*",
+    "@jackbox/drawing-ui": "workspace:*",
     "@jackbox/types": "workspace:*"
   }
 }

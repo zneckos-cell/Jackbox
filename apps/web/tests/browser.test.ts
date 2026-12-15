@@ -73,7 +73,11 @@ test("D02 simple and advanced modes preserve the same drawing and undo history",
   page.setDefaultTimeout(5000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  const modeModule = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/drawing-ui/mode.js",
+  );
   await page.goto(new URL("/draw/sv", url).href);
+  assert.equal((await modeModule).status(), 200);
   await page.locator('#notice[data-state="notice"]').waitFor();
   assert.ok(await page.locator("#layerPanel").isHidden());
   assert.ok(await page.locator("#filterPanel").isHidden());

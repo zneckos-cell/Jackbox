@@ -1,5 +1,6 @@
 import { createPenDocument, bindPenCanvas } from "@jackbox/drawing-engine";
 import { loadPenJournal, savePenJournal } from "@jackbox/drawing-engine/journal";
+import { bindEditorMode } from "@jackbox/drawing-ui/mode";
 import {
   DrawingId,
   LayerId,
@@ -73,19 +74,21 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   const modeStatus = element("#modeStatus");
   const layerPanel = element<HTMLFieldSetElement>("#layerPanel");
   const filterPanel = element<HTMLFieldSetElement>("#filterPanel");
-  let simpleMode = true;
-  function updateMode() {
+  function modeLabels() {
     const t = drawingMessages[locale];
-    layerPanel.hidden = simpleMode;
-    filterPanel.hidden = simpleMode;
-    modeSwitch.textContent = simpleMode ? t.modeAdvanced : t.modeSimple;
-    modeStatus.textContent = simpleMode ? t.modeSimpleActive : t.modeAdvancedActive;
+    return {
+      switchToSimple: t.modeSimple,
+      switchToAdvanced: t.modeAdvanced,
+      simpleActive: t.modeSimpleActive,
+      advancedActive: t.modeAdvancedActive,
+    };
   }
-  modeSwitch.onclick = () => {
-    simpleMode = !simpleMode;
-    updateMode();
-  };
-  updateMode();
+  const editorMode = bindEditorMode({
+    button: modeSwitch,
+    status: modeStatus,
+    advancedPanels: [layerPanel, filterPanel],
+    labels: modeLabels(),
+  });
   const zoom = element<HTMLInputElement>("#zoom");
   const zoomOutput = element<HTMLOutputElement>('output[for="zoom"]');
   const notice = element("#notice");
@@ -343,7 +346,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     element<HTMLButtonElement>("#filterApply").textContent = t.filterApply;
     filterIntensityOutput.value = `${filterIntensity.value}%`;
     filterIntensityOutput.textContent = filterIntensityOutput.value;
-    updateMode();
+    editorMode.setLabels(modeLabels());
     renderLayerControls();
   };
 
