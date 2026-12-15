@@ -1541,11 +1541,14 @@ test("D01 D03 D08 text placement and language switching survive history and relo
   const field = page.getByRole("textbox", { name: "Din text" });
   await field.fill("<hej>");
   await canvas.tap();
-  await page.getByRole("alert").waitFor();
+  await page.locator("#textDraftDialog").waitFor();
+  await page.locator("#textDraftConfirm").click();
+  assert.equal(await page.locator("#textDraftInput").getAttribute("aria-invalid"), "true");
+  await page.locator("#textDraftCancel").click();
   assert.ok(await page.locator("#undo").isDisabled());
-  await field.fill("Hej Åsa");
+  await field.fill("Hej");
   await page.locator("#language").click();
-  assert.equal(await page.getByRole("textbox", { name: "Your text" }).inputValue(), "Hej Åsa");
+  assert.equal(await page.getByRole("textbox", { name: "Your text" }).inputValue(), "Hej");
   await page.getByRole("slider", { name: /Text size/ }).press("ArrowRight");
   assert.equal(await page.locator('output[for="textSize"]').innerText(), "73");
   await page.locator("#color").fill("#ff0000");
@@ -1562,6 +1565,8 @@ test("D01 D03 D08 text placement and language switching survive history and relo
       return count > 100 === visible;
     }, visible);
   await canvas.tap();
+  await page.locator("#textDraftInput").fill("Hej Åsa");
+  await page.locator("#textDraftConfirm").click();
   await page.locator('#notice[data-state="saved"]').waitFor();
   await ink(true);
   await page.reload();
@@ -1709,6 +1714,7 @@ test("D02 zoom, pan, eyedropper and text use the same document coordinates", asy
   await page.locator("#tool").selectOption("text");
   await page.getByRole("textbox", { name: "Your text" }).fill("A");
   await clickAt(0.5, 0.5);
+  await page.locator("#textDraftConfirm").click();
   await saved();
   await page.waitForFunction(() => document.querySelector("canvas")?.width !== 0);
   const inkBounds = await page.evaluate(() => {
@@ -1842,7 +1848,8 @@ test("D03 D04 D08 layers create, select, hide, undo and recover through the jour
   await page.locator("#color").fill("#ffff00");
   await page.locator("#tool").selectOption("text");
   await page.getByRole("textbox", { name: "Your text" }).fill("A");
-  await commit(() => clickAt(0.65, 0.35));
+  await clickAt(0.65, 0.35);
+  await commit(() => page.locator("#textDraftConfirm").click());
   await page.locator("#color").fill("#ffffff");
   await page.locator("#tool").selectOption("picker");
   await clickAt(0.5, 0.5);
