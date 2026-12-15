@@ -117,6 +117,14 @@ const accents: Record<string, string> = {
   ü: "0a00hhhhf",
 };
 const fallback = "0vhhhhhhv0";
+// Match the renderer's NFC normalization and Unicode code point iteration.
+export function supportsText(text: string): boolean {
+  for (const character of text.normalize("NFC")) {
+    if (!Object.hasOwn(accents, character) && !Object.hasOwn(bodies, character)) return false;
+  }
+  return true;
+}
+
 export function glyph(character: string) {
   const rows = accents[character] ?? (bodies[character] && `00${bodies[character]}`);
   return (rows ?? fallback).padEnd(10, "0");

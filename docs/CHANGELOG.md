@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Textvalidering
+
+Textdialogen visar ett lokalt fel när typsnittet saknar ett tecken. Äldre journaler kan fortfarande återläsas.
+
 ## 2026-12-15 | Fas 2 · Extern bildinmatning
 
 Webbeditorn blockerar externa filer och bilder vid klistring och släpp. Textinmatning och intern lagerdragning fungerar fortsatt.

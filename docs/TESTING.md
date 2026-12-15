@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+D01 provar typsnittets teckenstöd efter Unicode-normalisering. Edge kontrollerar att okända tecken avvisas före commit och att giltig text kan ångras.
+
 D09 provar att fil och bild i klippbord eller släpp blockeras, att vanlig textklistring tillåts och att intern lagerdragning fungerar.
 
 D02 provar enkelt läge med låsta och dolda lager. Edge kontrollerar att ritning stoppas, att ett nytt lager kan skapas och att historiken består.

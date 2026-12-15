@@ -13,6 +13,7 @@ import { Raster, type Stroke, type Point, type RasterBounds } from "./raster.ts"
 import { channelTable, type FilterOperation } from "./filters/invert.ts";
 import { UniformBlend } from "./filters/uniform-blend.ts";
 import { renderText } from "./tools/text/render.ts";
+export { supportsText } from "./tools/text/font.ts";
 import { renderShape } from "./tools/shapes/render.ts";
 
 type PenDocument = Pick<

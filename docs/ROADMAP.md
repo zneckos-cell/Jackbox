@@ -2,6 +2,8 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* Textdialogen kontrollerar typsnittets tecken före placering och behåller historiken vid avvisning. Befintliga journaler läses enligt tidigare regler.
+
 * D09 har lokalt skydd mot externa filer och bilder via klippbord och släpp. Edge provar skyddet och intern lagerdragning. Tävlingsserverns behörighetskontroll återstår.
 
 * Enkelt läge väljer ett synligt olåst lager när det finns. Annars visas en uttrycklig åtgärd för att skapa lager eller öppna avancerat läge vid lagergränsen. Lägesbyte ändrar inte dokumentet.

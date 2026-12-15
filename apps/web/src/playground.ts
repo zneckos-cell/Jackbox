@@ -1,5 +1,5 @@
 import { createStudioDocument, bindStudioEditor } from "@jackbox/drawing-studio";
-import { createPenDocument, bindPenCanvas } from "@jackbox/drawing-engine";
+import { createPenDocument, bindPenCanvas, supportsText } from "@jackbox/drawing-engine";
 import { loadPenJournal, savePenJournal } from "@jackbox/drawing-engine/journal";
 import { bindEditorShortcuts } from "@jackbox/drawing-ui/shortcuts";
 import { bindEditorSession } from "@jackbox/drawing-ui/session";
@@ -99,7 +99,9 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     dialog: element("#textDraftDialog"), form: element("#textDraftForm"), input: textDraftInput,
     cancel: element("#textDraftCancel"),
     validate(text) {
-      const valid = makeTextOperation({ x: 0, y: 0, pressure: 1 }, text).success;
+      const supported = supportsText(text);
+      const valid = supported && makeTextOperation({ x: 0, y: 0, pressure: 1 }, text).success;
+      textError.textContent = supported ? drawingMessages[locale].textError : drawingMessages[locale].textUnsupported;
       textError.hidden = valid;
       return valid;
     },
@@ -673,7 +675,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     element("#textDraftCancel").textContent = t.cancel;
     element("#textDraftConfirm").textContent = t.textDraftConfirm;
     element("#textSizeLabel").textContent = t.textSize;
-    textError.textContent = t.textError;
+    textError.textContent = supportsText(textDraftInput.value) ? t.textError : t.textUnsupported;
     element("#colorLabel").textContent = t.color;
     for (const [id, key] of [
       ["paletteLabel", "paletteLabel"], ["paletteCustom", "paletteCustom"],

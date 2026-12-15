@@ -2853,6 +2853,29 @@ test("D04 layer transform rotates and preserves history on cancel undo and redo"
   assert.deepEqual(await pixel(0.5, 0.7), original);
 });
 
+test("D01 unsupported text is rejected before committing", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL("/studio/sv?width=640&height=480", url).href);
+  await page.locator("#tool").selectOption("text");
+  await page.locator(".paper canvas").click();
+  const input = page.locator("#textDraftInput");
+  await input.fill("Hej 🙂");
+  await page.locator("#textDraftConfirm").click();
+  assert.equal(await input.getAttribute("aria-invalid"), "true");
+  assert.match(await page.locator("#textError").innerText(), /Typsnittet/);
+  assert.equal(await page.locator("#notice").getAttribute("data-revision"), "0");
+  await input.fill("Hej Åsa");
+  await page.locator("#textDraftConfirm").click();
+  await page.locator("#textDraftDialog").waitFor({ state: "hidden" });
+  assert.equal(await page.locator("#notice").getAttribute("data-revision"), "1");
+  await page.locator("#undo").click();
+  assert.equal(await page.locator("#notice").getAttribute("data-revision"), "2");
+});
+
 test("D09 external images are blocked while text input remains available", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());
