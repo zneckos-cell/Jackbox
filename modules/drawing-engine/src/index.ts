@@ -35,7 +35,7 @@ type LayerOperation = Extract<
   DrawingOperation,
   { kind: "layerCreate" | "layerDuplicate" | "layerRemove" | "layerVisibility" | "layerLock" | "layerOpacity" | "layerReorder" | "layerRename" }
 >;
-type Group = { id: OperationId; stroke: Stroke } | { id: OperationId; mark: Mark } | { id: OperationId; operation: LayerOperation | FilterOperation };
+type Group = { id: OperationId; stroke: Stroke } | { id: OperationId; mark: Mark } | { id: OperationId; operation: LayerOperation | FilterOperation | Extract<DrawingOperation, { kind: "filterRemove" }> };
 type StrokeStyle = Pick<Stroke, "tool" | "color" | "sizePx" | "layerId">;
 type ShapeStyle = Pick<Shape, "layerId" | "color" | "sizePx" | "filled"> & { tool: Shape["shape"] };
 type FillStyle = Pick<Fill, "layerId" | "color" | "tolerance"> & { tool: "fill" };
@@ -177,6 +177,9 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       if (operation.kind === "filterApply") {
         doc.committedFilters.push(operation.payload);
         compositeDirty = true;
+      } else if (operation.kind === "filterRemove") {
+        doc.committedFilters.splice(operation.payload.index, 1);
+        compositeDirty = true;
       } else if (operation.kind === "layerCreate") {
         doc.orderedLayers.push({ id: operation.payload.id, name: operation.payload.name, locked: false, visible: true, opacity: 1, blendMode: "normal" });
       } else {
@@ -219,9 +222,9 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   function validateFilter(payload: FilterOperation["payload"], trustedReplay: boolean): DrawingResult {
     if (
       !(payload.preset === "invert" ||
-        (payload.preset === "grayscale" && (doc.engineVersion === "0.2.0" || doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0")) ||
-        (payload.preset === "sepia" && (doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0")) ||
-        (payload.preset === "contrast" && doc.engineVersion === "0.4.0")) ||
+        (payload.preset === "grayscale" && (doc.engineVersion === "0.2.0" || doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0")) ||
+        (payload.preset === "sepia" && (doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0")) ||
+        (payload.preset === "contrast" && (doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0"))) ||
       unfinishedStroke() ||
       drag
     )
@@ -333,6 +336,17 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     } else if (op.kind === "filterApply") {
       const result = validateFilter(op.payload, trustedReplay);
       if (!result.ok) return result;
+      const group = { id: op.opId, operation: op };
+      applyGroup(group);
+      done.push(group);
+      undone.length = 0;
+    } else if (op.kind === "filterRemove") {
+      if (doc.engineVersion !== "0.5.0" || open) return invalid;
+      const filter = doc.committedFilters[op.payload.index];
+      if (!filter) return invalid;
+      const target = doc.orderedLayers.find((entry) => entry.id === filter.target);
+      if (!target) return invalid;
+      if (target.locked && !trustedReplay) return { ok: false, code: "locked" };
       const group = { id: op.opId, operation: op };
       applyGroup(group);
       done.push(group);

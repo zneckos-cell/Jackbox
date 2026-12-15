@@ -8,7 +8,7 @@ import { encodePenJournal, restorePenJournal } from "../src/storage/journal.ts";
 const target = LayerId.parse(crypto.randomUUID());
 const origin = { x: 0, y: 0, pressure: 1 };
 const invert = { target, preset: "invert", intensity: 1 } as const;
-function fixture(locked = false, engineVersion: "0.1.0" | "0.2.0" | "0.3.0" | "0.4.0" = "0.1.0") {
+function fixture(locked = false, engineVersion: "0.1.0" | "0.2.0" | "0.3.0" | "0.4.0" | "0.5.0" = "0.1.0") {
   const initial = DrawingDocument.parse({
     drawingId: crypto.randomUUID(),
     formatVersion: 1,
@@ -40,6 +40,43 @@ function fixture(locked = false, engineVersion: "0.1.0" | "0.2.0" | "0.3.0" | "0
   }
   return { engine, ops, initial, dot, operation };
 }
+
+test("D05 filter removal preserves other layers and survives history and journal", async () => {
+  const { engine, ops, initial, dot, operation } = fixture(false, "0.5.0");
+  dot("#ff000080");
+  assert.ok(engine.applyOperation(operation("filterApply", invert)).ok);
+  const second = LayerId.parse(crypto.randomUUID());
+  assert.ok(engine.applyOperation(operation("layerCreate", { id: second, name: "2" })).ok);
+  const secondFilter = { target: second, preset: "grayscale", intensity: 1 } as const;
+  assert.ok(engine.applyOperation(operation("filterApply", secondFilter)).ok);
+  assert.ok(engine.applyOperation(operation("filterApply", { target, preset: "contrast", intensity: 0.5 })).ok);
+  const before = engine.sampleColor(origin);
+  assert.ok(engine.previewFilter(invert).ok);
+  assert.ok(engine.applyOperation(operation("filterRemove", { index: 0 })).ok);
+  assert.equal(engine.commitFilter().ok, false);
+  assert.deepEqual(engine.getDocumentMeta().committedFilters, [secondFilter, { target, preset: "contrast", intensity: 0.5 }]);
+  const after = engine.sampleColor(origin);
+  assert.notEqual(after, before);
+  assert.ok(engine.undo().ok);
+  assert.equal(engine.sampleColor(origin), before);
+  assert.ok(engine.redo().ok);
+  assert.equal(engine.sampleColor(origin), after);
+  const restored = await restorePenJournal(await encodePenJournal(initial, ops), initial.drawingId);
+  assert.deepEqual(restored.engine.getDocumentMeta().committedFilters, engine.getDocumentMeta().committedFilters);
+  assert.equal(restored.engine.sampleColor(origin), after);
+  assert.equal(engine.applyOperation(operation("filterRemove", { index: 63 })).ok, false);
+  assert.ok(engine.applyOperation(operation("layerLock", { layerId: target, locked: true })).ok);
+  assert.deepEqual(engine.applyOperation(operation("filterRemove", { index: 1 })), { ok: false, code: "locked" });
+});
+
+test("D05 filter removal requires engine version 0.5", () => {
+  for (const version of ["0.1.0", "0.2.0", "0.3.0", "0.4.0"] as const) {
+    const { engine, operation } = fixture(false, version);
+    assert.ok(engine.applyOperation(operation("filterApply", invert)).ok);
+    assert.equal(engine.applyOperation(operation("filterRemove", { index: 0 })).ok, false);
+    assert.equal(engine.getDocumentMeta().committedFilters.length, 1);
+  }
+});
 
 test("D05 sepia preserves alpha and survives preview, history and journal replay", async () => {
   const { engine, ops, initial, dot } = fixture(false, DRAWING_ENGINE_VERSION);

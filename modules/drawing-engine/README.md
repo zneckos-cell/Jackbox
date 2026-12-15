@@ -559,3 +559,7 @@ Två processer med tolv sampel vardera visar fortsatt stor variation, även efte
 Kontrast och invertering använder samma kanalvisa uppslagstabell när kedjan saknar gråskala och sepia. Byteprov täcker samtliga kanalvärden och filterordning. Stabil bildfrekvens på målutrustning är fortsatt öppen.
 
 Kontrast kräver engineVersion 0.4. Varje kanal beräknas som round(clamp(127.5 + (C - 127.5) * (1 + intensity), 0, 255)). Alfa bevaras. Förhandsvisning, historik och journal använder samma transform. Äldre dokument behåller sina tidigare filter.
+
+### D05 · Borttagning av filter
+
+Från engineVersion 0.5 kan `filterRemove` ta bort ett enskilt filter via dess index i dokumentets gemensamma filterlista. Övriga filter behåller sin ordning. Låsta mållager och ogiltiga index avvisas. Kompositmål stöds fortsatt inte. En godkänd borttagning avbryter förhandsvisningen och kan ångras, göras om och återspelas från journalen. Gråskala, sepia och kontrast är fortsatt tillgängliga i version 0.5.
