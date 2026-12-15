@@ -2480,11 +2480,23 @@ test("D05 pixelate previews blocks and preserves history", async (t) => {
     channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
   });
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  const page = await browser.newPage({ viewport: { width: 2200, height: 1600 } });
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
   await page.locator("#modeSwitch").click();
   const canvas = page.locator(".paper canvas");
+  // Compare document-aligned blocks at one display pixel per document pixel.
+  async function nativeSize() {
+    await page.locator(".paper").evaluate((paper: HTMLElement) => {
+      paper.style.width = "1920px";
+      paper.style.maxWidth = "none";
+    });
+    await page.waitForFunction(() => {
+      const node = document.querySelector(".paper canvas") as HTMLCanvasElement;
+      return node.width === 1920 && node.height === 1080;
+    });
+  }
+  await nativeSize();
   await page.locator("#color").fill("#ff0000");
   await page.locator("#tool").selectOption("fill");
   await canvas.click();
@@ -2520,11 +2532,17 @@ test("D05 pixelate previews blocks and preserves history", async (t) => {
     throw Error("missingMixedBlock");
   });
   async function pixel(expected: number[]) {
-    await page.waitForFunction(({ x, y, expected }) => {
-      const node = document.querySelector(".paper canvas") as HTMLCanvasElement;
-      const actual = node.getContext("2d")?.getImageData(x, y, 1, 1).data;
-      return expected.every((value, i) => value === actual?.[i]);
-    }, { x: sample.x, y: sample.y, expected });
+    try {
+      await page.waitForFunction(({ x, y, expected }) => {
+        const node = document.querySelector(".paper canvas") as HTMLCanvasElement;
+        const actual = node.getContext("2d")?.getImageData(x, y, 1, 1).data;
+        return expected.every((value, i) => value === actual?.[i]);
+      }, { x: sample.x, y: sample.y, expected }, { timeout: 10000 });
+    } catch (error) {
+      const actual = await canvas.evaluate((node: HTMLCanvasElement, { x, y }) =>
+        Array.from(node.getContext("2d")?.getImageData(x, y, 1, 1).data ?? []), sample);
+      throw Error(`Pixel ${sample.x},${sample.y}: expected ${expected}, got ${actual}; ${await page.locator("#filterStatus").innerText()}`, { cause: error });
+    }
   }
   await page.locator("#filterPreset").selectOption("pixelate");
   await page.locator("#filterIntensity").fill("100");
@@ -2532,6 +2550,27 @@ test("D05 pixelate previews blocks and preserves history", async (t) => {
   await pixel(sample.mean);
   await page.locator("#filterApply").click();
   await pixel(sample.mean);
+  const download = page.waitForEvent("download");
+  await page.locator("#exportPng").click();
+  const stream = await (await download).createReadStream();
+  assert.ok(stream);
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  const png = Buffer.concat(chunks).toString("base64");
+  const exported = await page.evaluate(async ({ encoded, x, y }) => {
+    const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const surface = document.createElement("canvas");
+    surface.width = bitmap.width;
+    surface.height = bitmap.height;
+    const context = surface.getContext("2d");
+    if (!context) throw Error("missingContext");
+    context.drawImage(bitmap, 0, 0);
+    const result = Array.from(context.getImageData(x, y, 1, 1).data);
+    bitmap.close();
+    return result;
+  }, { encoded: png, x: sample.x, y: sample.y });
+  assert.deepEqual(exported, sample.mean);
   await page.locator("#undo").click();
   await pixel(sample.original);
   await page.locator("#redo").click();
@@ -2539,5 +2578,6 @@ test("D05 pixelate previews blocks and preserves history", async (t) => {
   await page.locator('#notice[data-state="saved"]').waitFor();
   await page.reload();
   await page.locator('#notice[data-state="restored"]').waitFor();
+  await nativeSize();
   await pixel(sample.mean);
 });

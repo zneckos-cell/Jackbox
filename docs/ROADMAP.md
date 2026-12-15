@@ -2,6 +2,8 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* Pixelkonst stöds lokalt i engine 0.8 med ordnade spatiala filter och begränsad rastercache. Prov täcker alfa, historik, journal och export. Stora dokument kan kräva betydande tillfälligt minne och tid.
+
 * Starka färger stöds lokalt med engine 0.7. Förhandsvisning, intensitet, historik och journalåterläsning provas. PNG-export använder även lagrens blandningslägen.
 
 * Lokal lagerblandning stöder Normal, Multiply, Screen och Overlay med engine 0.6. Ändrade rasterområden kan omkomponeras separat. Prestanda för blandningslägen på målutrustning är ännu inte mätt.

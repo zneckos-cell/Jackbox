@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Pixelkonst
+
+Pixelkonst använder alfaviktade 8×8 block med justerbar styrka. Förhandsvisning och historik använder samma filterordning som export.
+
 ## 2026-12-15 | Fas 2 · Starka färger
 
 Det lokala filtret Starka färger ökar mättnaden med justerbar styrka. PNG-exporten återger också lagerblandning.

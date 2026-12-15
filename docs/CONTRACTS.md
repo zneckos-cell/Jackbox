@@ -1,4 +1,8 @@
-# Samarbetskontrakt · 0.8.0 lokala starka färger
+# Samarbetskontrakt · 0.9.0 lokalt pixelkonstfilter
+
+Kontrakt 0.9.0 läser engineVersion 0.1–0.8. Pixelkonst kräver 0.8 och använder befintligt filterApply. Se [ADR 0020](decisions/0020-local-pixelate-filter.md).
+
+## Tidigare filterversioner
 
 Kontrakt 0.8.0 läser engineVersion 0.1–0.7. Vivid kräver 0.7 och använder befintligt filterApply. Se [ADR 0019](decisions/0019-local-vivid-filter.md).
 
