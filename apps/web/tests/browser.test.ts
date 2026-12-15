@@ -3,9 +3,17 @@ import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright-core";
+import { chromium, type Page } from "playwright-core";
 import { roomFixture } from "@jackbox/types/testing";
 import { startPreview } from "../src/preview.ts";
+
+async function openAdvanced(page: Page, locale: "sv" | "en" = "sv") {
+  const button = page.locator("#modeSwitch");
+  const advanced = locale === "sv" ? "Avancerat läge" : "Advanced mode";
+  const simple = locale === "sv" ? "Enkelt läge" : "Simple mode";
+  if (await button.innerText() === advanced) await button.click();
+  await page.getByRole("button", { name: simple, exact: true }).waitFor();
+}
 
 test("D08 conflicting drawing tabs preserve the saved journal and allow PNG export", async (t) => {
   const { server, url } = await startPreview();
@@ -114,7 +122,9 @@ test("D02 touch layout keeps controls usable in portrait and landscape", async (
   for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(viewport);
     await page.goto(new URL("/studio/sv", url).href);
-    await page.locator("#modeSwitch").click();
+    if (await page.locator("#modeSwitch").innerText() === "Avancerat läge") {
+      await page.locator("#modeSwitch").click();
+    }
     const layout = await page.evaluate(() => {
       const height = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().height ?? 0;
       return {
@@ -648,7 +658,7 @@ test("D02 simple and advanced modes preserve the same drawing and undo history",
   assert.ok(await page.locator("#layerPanel").isHidden());
   assert.ok(await page.locator("#filterPanel").isHidden());
   assert.equal(await page.locator("#modeStatus").innerText(), "Enkelt läge är aktivt.");
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   const canvas = page.locator("canvas");
   const canvasHandle = await canvas.elementHandle();
   assert.ok(canvasHandle);
@@ -727,7 +737,7 @@ test("D02 simple and advanced modes preserve the same drawing and undo history",
   assert.equal(await page.locator("#modeStatus").innerText(), "Simple mode is active.");
   assert.ok(await page.locator("#layerPanel").isHidden());
   await page.locator("#language").click();
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   assert.ok(await page.locator("#layerPanel").isVisible());
   assert.ok(await page.locator("#filterPanel").isVisible());
   assert.equal(await revision(), afterFilter);
@@ -816,7 +826,7 @@ test("D05 invert preview, original, commit and history survive journal reload", 
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   const canvas = page.locator("canvas");
   const revision = async () => Number(await page.locator("#notice").getAttribute("data-revision"));
   async function waitForSavedRevision(previous: number) {
@@ -907,7 +917,7 @@ test("D05 invert preview, original, commit and history survive journal reload", 
   await pixel(0.5, 0.5, [128, 128, 128, 255]);
   await page.reload();
   await page.locator('#notice[data-state="restored"]').waitFor();
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   await pixel(0.5, 0.5, [128, 128, 128, 255]);
   assert.ok(await page.locator("#undo").isEnabled());
   assert.ok(await page.locator("#redo").isDisabled());
@@ -930,7 +940,7 @@ test("D05 contrast preview and history preserve exact pixels", async (t) => {
   const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   const canvas = page.locator(".paper canvas");
   await page.locator("#color").fill("#a06040");
   await canvas.scrollIntoViewIfNeeded();
@@ -977,7 +987,7 @@ test("D05 sepia preview, cancel, history and reload preserve exact pixels", asyn
   const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   const canvas = page.locator(".paper canvas");
   await page.locator("#color").fill("#ff0000");
   await canvas.scrollIntoViewIfNeeded();
@@ -1024,7 +1034,7 @@ test("D05 remove an individual filter preserves remaining effects and history", 
   const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   const canvas = page.locator(".paper canvas");
   await page.locator("#color").fill("#ff0000");
   await canvas.scrollIntoViewIfNeeded();
@@ -1061,7 +1071,7 @@ test("D05 remove an individual filter preserves remaining effects and history", 
   await page.reload();
   await page.locator('#notice[data-state="restored"]').waitFor();
   await pixel([100, 89, 69, 255]);
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   assert.equal(await page.locator("#filterHistory option").count(), 1);
   await page.locator("#filterRemove").click();
   await pixel([255, 0, 0, 255]);
@@ -1082,7 +1092,7 @@ test("D05 grayscale preview, cancel, commit and history are pixel exact", async 
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   const canvas = page.locator("canvas");
   const box = await canvas.boundingBox();
   assert.ok(box);
@@ -1147,7 +1157,7 @@ test("D05 preview follows the selected layer and cancels on edits, locks and hid
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   const canvas = page.locator("canvas");
   const revision = async () => Number(await page.locator("#notice").getAttribute("data-revision"));
   async function commit(action: () => Promise<unknown>) {
@@ -1842,7 +1852,7 @@ test("D03 D04 D08 layers create, select, hide, undo and recover through the jour
     blue = [0, 0, 255],
     green = [0, 255, 0];
   await page.locator('#notice[data-state="notice"]').waitFor();
-  await page.getByRole("button", { name: "Advanced mode" }).click();
+  await openAdvanced(page, "en");
   const layers = page.locator('#layerList input[type="radio"]');
   assert.equal(await layers.count(), 1);
   assert.ok(await layers.first().isChecked());
@@ -1904,7 +1914,7 @@ test("D03 D04 D08 layers create, select, hide, undo and recover through the jour
   await pixel(0.25, 0.25, white);
   await page.reload();
   await page.locator('#notice[data-state="restored"]').waitFor();
-  await page.getByRole("button", { name: "Advanced mode" }).click();
+  await openAdvanced(page, "en");
   assert.equal(await layers.count(), 2);
   assert.ok(!(await page.getByRole("checkbox", { name: "Show Layer 2" }).isChecked()));
   await pixel(0.5, 0.5, red);
@@ -1931,7 +1941,7 @@ test("D04 layer lock, opacity, reorder and rename are accessible and journaled",
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   const canvas = page.locator("canvas");
   const layerRadios = () => page.locator('#layerList input[type="radio"]');
   async function commit(action: () => Promise<unknown>) {
@@ -2032,7 +2042,7 @@ test("D04 layer lock, opacity, reorder and rename are accessible and journaled",
   await commit(() => page.getByRole("button", { name: "Lås Lager 2" }).click());
   await page.reload();
   await page.locator('#notice[data-state="restored"]').waitFor();
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   assert.equal(await page.getByRole("textbox", { name: "Byt namn på Sketch" }).inputValue(), "Sketch");
   assert.ok(await page.getByRole("button", { name: "Lås upp Lager 2" }).isVisible());
   assert.ok(await page.getByRole("slider", { name: "Opacitet för Lager 2" }).isDisabled());
@@ -2059,7 +2069,7 @@ test("D04 layer creation disables at 10 with a localized accessible reason", asy
   const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   const add = page.getByRole("button", { name: "Nytt lager" });
   for (let count = 1; count < 10; count++) await add.click();
   const radios = page.locator('#layerList input[type="radio"]');
@@ -2079,7 +2089,7 @@ test("D04 duplicate and remove layers with confirmation and restored history", a
   const page = await browser.newPage();
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   const layers = page.locator('#layerList input[type="radio"]');
   await page.locator('[data-layer-control="duplicate"]').first().click();
   assert.equal(await layers.count(), 2);
@@ -2096,7 +2106,7 @@ test("D04 duplicate and remove layers with confirmation and restored history", a
   await page.locator('#notice[data-state="saved"]').waitFor();
   await page.reload();
   await page.locator('#notice[data-state="restored"]').waitFor();
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   assert.equal(await layers.count(), 1);
   await page.locator("#undo").click();
   assert.equal(await layers.count(), 2);
@@ -2286,7 +2296,7 @@ test("D04 layer blend modes preserve pixels, history and journal recovery", asyn
   const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   const canvas = page.locator(".paper canvas");
   async function commit(action: () => Promise<unknown>) {
     const revision = Number(await page.locator("#notice").getAttribute("data-revision"));
@@ -2325,7 +2335,7 @@ test("D04 layer blend modes preserve pixels, history and journal recovery", asyn
   await page.reload();
   await page.locator('#notice[data-state="restored"]').waitFor();
   await pixel([0, 0, 0, 255]);
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   assert.equal(await blend.inputValue(), "multiply");
   await commit(() => blend.selectOption("screen"));
   await pixel([255, 0, 255, 255]);
@@ -2392,7 +2402,7 @@ test("D04 panel preferences preserve drawing history and survive reload", async 
   assert.equal(await page.locator("#notice").getAttribute("data-revision"), revision);
   await page.reload();
   await page.locator('#notice[data-state="restored"]').waitFor();
-  await page.locator("#modeSwitch").click();
+  await openAdvanced(page);
   await page.locator("#panelPreferences").waitFor({ state: "visible" });
   assert.equal(await page.locator("#showLayers").isChecked(), false);
   assert.equal(await page.locator("#showFilters").isChecked(), false);
@@ -2443,7 +2453,7 @@ test("D04 panel order and size persist without changing the drawing", async (t) 
   assert.deepEqual(await pixel(), before);
   await page.reload();
   await page.locator('#notice[data-state="restored"]').waitFor();
-  await page.locator("#modeSwitch").click();
+  await openAdvanced(page);
   assert.deepEqual(await order(), ["filterPanel", "layerPanel"]);
   assert.equal(await page.locator("#panelSize").inputValue(), "compact");
   assert.equal(await page.locator("#advancedPanels").getAttribute("data-panel-size"), "compact");
@@ -2473,7 +2483,7 @@ test("D05 vivid colors preview intensity and history preserve exact pixels", asy
   const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
-  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  await openAdvanced(page);
   const canvas = page.locator(".paper canvas");
   await page.locator("#color").fill("#a06040");
   await canvas.scrollIntoViewIfNeeded();
@@ -2910,7 +2920,7 @@ test("D04 tool color and history panels retain advanced layout while simple mode
   await mode.click();
   assert.deepEqual(await order(), advancedOrder);
   await page.reload();
-  await mode.click();
+  await openAdvanced(page);
   assert.deepEqual(await order(), advancedOrder);
   assert.equal(await page.locator("#showHistory").isChecked(), false);
   await page.locator("#resetPanels").click();
@@ -3382,10 +3392,39 @@ test("A01 A02 A03 account panel uses an isolated synthetic gateway", async (t) =
   await page.getByRole("button", { name: "Återställ lösenord" }).click();
   await status.getByText("Om adressen är registrerad kan du återställa lösenordet.").waitFor();
   await password.fill("test-only");
-  await page.getByLabel("Kom ihåg mig på den här datorn").check();
+  const remember = page.getByLabel("Kom ihåg mig på den här datorn");
+  const hintId = await remember.getAttribute("aria-describedby");
+  assert.ok(hintId);
+  assert.match(await page.locator(`#${hintId}`).innerText(), /delad dator/);
+  await remember.check();
   await page.getByRole("button", { name: "Logga in" }).click();
   await status.getByText("Inloggad").waitFor();
   assert.equal(await password.inputValue(), "");
   await page.getByRole("button", { name: "Logga ut överallt" }).click();
   await status.getByText("Utloggad").waitFor();
+});
+
+test("D02 local guest editor mode survives reload without changing the drawing", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL("/studio/sv?width=640&height=480", url).href);
+  await page.locator("#modeSwitch").click();
+  assert.equal(await page.locator("#modeSwitch").innerText(), "Enkelt läge");
+  await page.reload();
+  await page.locator("#modeSwitch").waitFor();
+  assert.equal(await page.locator("#modeSwitch").innerText(), "Enkelt läge");
+  assert.equal(await page.locator("#notice").getAttribute("data-revision"), "0");
+  await page.locator("#modeSwitch").click();
+  await page.reload();
+  await page.locator("#modeSwitch").waitFor();
+  assert.equal(await page.locator("#modeSwitch").innerText(), "Avancerat läge");
+  await page.evaluate(() => localStorage.setItem("jackbox:guest-editor-mode:v1", "{invalid"));
+  await page.reload();
+  await page.locator("#modeSwitch").waitFor();
+  assert.equal(await page.locator("#modeSwitch").innerText(), "Avancerat läge");
 });

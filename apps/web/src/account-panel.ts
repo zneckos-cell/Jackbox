@@ -2,6 +2,8 @@ import type { AuthGateway, Locale } from "@jackbox/types";
 import { accountMessages } from "../../../modules/localization/index.ts";
 import { createAccountFlow } from "./account-flow.ts";
 
+let nextAccountPanelId = 0;
+
 export function mountAccountPanel(root: HTMLElement, gateway: AuthGateway, locale: Locale) {
   const flow = createAccountFlow(gateway);
   const t = accountMessages[locale];
@@ -20,6 +22,10 @@ export function mountAccountPanel(root: HTMLElement, gateway: AuthGateway, local
   password.required = true;
   const remember = doc.createElement("input");
   remember.type = "checkbox";
+  const rememberHint = doc.createElement("p");
+  rememberHint.id = `account-remember-hint-${++nextAccountPanelId}`;
+  rememberHint.textContent = t.rememberHint;
+  remember.setAttribute("aria-describedby", rememberHint.id);
   function label(text: string, input: HTMLInputElement) {
     const element = doc.createElement("label");
     element.append(text, input);
@@ -40,7 +46,7 @@ export function mountAccountPanel(root: HTMLElement, gateway: AuthGateway, local
   const status = doc.createElement("p");
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
-  form.append(label(t.email, email), label(t.password, password), label(t.remember, remember), signIn, signUp, reset);
+  form.append(label(t.email, email), label(t.password, password), label(t.remember, remember), rememberHint, signIn, signUp, reset);
   panel.append(heading, form, guest, signOut, signOutAll, status);
   root.append(panel);
   const listeners: [EventTarget, string, EventListener][] = [];

@@ -1,5 +1,13 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Privat profilpanel
+
+En lokal profilpanel binder privata inställningar till en injicerad profilport.
+
+## 2026-12-15 | Fas 2 · Lokalt redigeringsläge
+
+Gästens val av redigeringsläge sparas lokalt i webbläsaren.
+
 ## 2026-12-15 | Fas 2 · Kontoflöde
 
 En lokal kontopanel använder AuthGateway för konto och gäst. Ingen tjänst är ansluten.

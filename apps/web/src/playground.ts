@@ -65,6 +65,7 @@ const exportPngStatus = element("#exportPngStatus");
 const language = element<HTMLButtonElement>("#language");
 // One local scratchpad per browser origin. Never share keys with a game room.
 const scope = "web-playground";
+const guestEditorModeKey = "jackbox:guest-editor-mode:v1";
 let drawingId = DrawingId.parse("e990b8a8-88e6-40a0-81d0-c11a4d214123");
 let strokeOwner: StrokeOwner | null = null;
 type Draft = {
@@ -342,6 +343,7 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
         status: modeStatus,
         advancedPanels: [element("#advancedPanels")],
         labels: modeLabels(),
+        initialMode: readPanelSetting(guestEditorModeKey) === "advanced" ? "advanced" : "simple",
       },
       viewport: {
         wheelTarget: canvas,
@@ -652,6 +654,7 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
   });
   applyPanelSize(panelSize.getSize());
   modeSwitch.addEventListener("click", () => {
+    savePanelSetting(guestEditorModeKey, surface.mode?.getMode() ?? "simple");
     applyPanelOrder(panelOrder.getOrder());
     refreshEditableLayer();
     if (surface.mode?.getMode() === "simple" && filterSession.getTarget() !== undefined) {

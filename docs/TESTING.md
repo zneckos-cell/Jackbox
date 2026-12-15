@@ -1,5 +1,9 @@
 # Testning och acceptanskriterier
 
+A04 provar profilpanelens validering, omladdning och rensning vid fel konto-ID med en injicerad profilport.
+
+D02 provar att gästens redigeringsläge bevaras vid omladdning och att skadad lokal inställning ger enkelt läge utan ändrad ritning.
+
 A01–A03 provar kontoflödet med injicerad gateway, inklusive nekade samtidiga anrop och tömning av lösenordsfält. Riktig verifiering och e-postleverans kräver separat miljö.
 
 Färgkontrollernas RGB, HEX och alfa provas tillsammans. Filteruppgifter provar avbruten och inaktuell förhandsvisning samt tillämpning. Webbproven täcker kopplingen till motorn.

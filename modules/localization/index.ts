@@ -523,6 +523,7 @@ export const drawingMessages = {
 export const accountMessages = {
   sv: {
     title: "Konto eller gäst", email: "E-post", password: "Lösenord",
+    rememberHint: "På en delad dator, lämna rutan tom och logga ut när du är klar. Webbläsaren kan återställa sessioner.",
     remember: "Kom ihåg mig på den här datorn", signIn: "Logga in",
     signUp: "Skapa konto", reset: "Återställ lösenord", guest: "Fortsätt som gäst",
     signOut: "Logga ut", signOutAll: "Logga ut överallt", account: "Inloggad",
@@ -533,6 +534,7 @@ export const accountMessages = {
   },
   en: {
     title: "Account or guest", email: "Email", password: "Password",
+    rememberHint: "On a shared computer, leave this unchecked and sign out when finished. Browsers may restore sessions.",
     remember: "Remember me on this computer", signIn: "Sign in",
     signUp: "Create account", reset: "Reset password", guest: "Continue as guest",
     signOut: "Sign out", signOutAll: "Sign out everywhere", account: "Signed in",
@@ -540,5 +542,24 @@ export const accountMessages = {
     verificationRequested: "If registration succeeded, you can verify your email.",
     resetRequested: "If the address is registered, you can reset the password.",
     error: "The action failed. Please try again.",
+  },
+} satisfies Record<"sv" | "en", Record<string, string>>;
+
+export const profileMessages = {
+  sv: {
+    title: "Privata profilinställningar", nickname: "Smeknamn (valfritt)",
+    language: "Språk", swedish: "Svenska", english: "Engelska",
+    mode: "Ritläge", simple: "Enkelt", advanced: "Avancerat", sound: "Ljud",
+    save: "Spara inställningar", retry: "Försök läsa igen", pending: "Vänta…",
+    saved: "Inställningarna är sparade.", invalid: "Kontrollera smeknamnet. En profilbild kräver ett smeknamn.",
+    error: "Inställningarna kunde inte hämtas eller sparas.",
+  },
+  en: {
+    title: "Private profile settings", nickname: "Nickname (optional)",
+    language: "Language", swedish: "Swedish", english: "English",
+    mode: "Drawing mode", simple: "Simple", advanced: "Advanced", sound: "Sound",
+    save: "Save settings", retry: "Retry loading", pending: "Please wait…",
+    saved: "Settings saved.", invalid: "Check the nickname. A profile image requires a nickname.",
+    error: "Settings could not be loaded or saved.",
   },
 } satisfies Record<"sv" | "en", Record<string, string>>;

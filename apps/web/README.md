@@ -1,8 +1,14 @@
 # Gästingång, provrum och ritprov
 
+## Privat profilpanel
+
+MountProfilePanel använder en injicerad Profiles-port för smeknamn, språk, ljud och ritläge. Vid fel konto-ID rensas panelens privata fält och användaren kan läsa in profilen igen. Om en profilbild finns krävs ett smeknamn för att bevara bilden. Ingen publik rutt eller databasadapter är ansluten.
+
+Ritprovet och den lokala studion minns valt enkelt eller avancerat läge i webbläsaren. Om lagring saknas används enkelt läge vid start.
+
 ## Kontopanel
 
-MountAccountPanel binder en tvåspråkig kontopanel till en injicerad AuthGateway. Panelen hanterar gäst, registrering, inloggning, återställningsbegäran och utloggning. Den tömmer lösenordsfältet efter begäran och visar generiska fel. Ingen autentiseringstjänst eller publik kontorutt är ansluten. Verifieringslänkar och riktig e-postleverans återstår.
+MountAccountPanel binder en tvåspråkig kontopanel till en injicerad AuthGateway. Panelen hanterar gäst, registrering, inloggning, återställningsbegäran och utloggning. Den tömmer lösenordsfältet efter begäran och visar generiska fel. Kryssrutan för ihågkomst har vägledning för delade datorer. Ingen autentiseringstjänst eller publik kontorutt är ansluten. Verifieringslänkar och riktig e-postleverans återstår.
 
 ## Helskärm och tangentbord
 

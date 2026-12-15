@@ -2,6 +2,10 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* En privat profilpanel använder befintlig Profiles-port för namn, språk, ljud och ritläge. Riktig kontokoppling återstår.
+
+* Det lokala ritprovet minns gästens enkla eller avancerade läge i webbläsaren. Ett ogiltigt värde återgår till enkelt läge.
+
 * En lokal kontopanel och flödeskontroller använder befintligt AuthGateway. Ingen riktig autentisering eller e-postleverans är ansluten.
 
 * Färgpanelen har RGB-reglage som bevarar alfa och delar färg med HEX och palett. Förhandsvisning och tillämpning av filter använder en gemensam session med revisionskontroll.

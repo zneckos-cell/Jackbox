@@ -67,6 +67,8 @@ test("account panel clears passwords, announces status and disposes listeners", 
   const form = find((el) => el.tag === "form");
   const status = find((el) => el.attributes.get("role") === "status");
   assert.equal(status.textContent, "Guest");
+  assert.match(remember.attributes.get("aria-describedby") ?? "", /^account-remember-hint-\d+$/);
+  assert.ok(root.find((el) => el.textContent.includes("shared computer")));
   email.value = "example";
   password.value = "secret";
   remember.checked = true;
