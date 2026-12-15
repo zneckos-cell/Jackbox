@@ -347,8 +347,9 @@ test("D05 mixed color filters retain ordered RGB processing", () => {
     const table = channelTable(target, filters);
     assert.ok(table && !(table instanceof Uint8Array));
     assert.deepEqual(table.filters, filters);
-    const sequential = filters.reduce<readonly [number, number, number]>((rgb, filter) =>
-      transformColor({ kind: "rgb", filters: [filter] }, ...rgb), [31, 127, 220]);
+    let sequential: readonly [number, number, number] = [31, 127, 220];
+    for (const filter of filters)
+      sequential = transformColor({ kind: "rgb", filters: [filter] }, sequential[0], sequential[1], sequential[2]);
     assert.deepEqual(transformColor(table, 31, 127, 220), sequential);
   }
 });

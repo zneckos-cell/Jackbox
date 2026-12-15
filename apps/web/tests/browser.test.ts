@@ -6,6 +6,37 @@ import { chromium } from "playwright-core";
 import { roomFixture } from "@jackbox/types/testing";
 import { startPreview } from "../src/preview.ts";
 
+test("D08 conflicting drawing tabs preserve the saved journal and allow PNG export", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const context = await browser.newContext();
+  const first = await context.newPage();
+  const second = await context.newPage();
+  for (const page of [first, second]) {
+    await page.goto(new URL("/draw/sv", url).href);
+    await page.locator('#notice[data-state="notice"]').waitFor();
+  }
+  await first.locator(".paper canvas").click();
+  await first.locator('#notice[data-state="saved"]').waitFor();
+  await second.locator(".paper canvas").click();
+  await second.locator('#notice[data-state="saveConflict"]').waitFor();
+  assert.match(await second.locator("#notice").innerText(), /Exportera din bild som PNG/);
+  assert.equal(await second.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true);
+  const download = second.waitForEvent("download");
+  await second.locator("#exportPng").click();
+  assert.match((await download).suggestedFilename(), /\.png$/);
+  await first.reload();
+  await first.locator('#notice[data-state="restored"]').waitFor();
+});
+
 test("D01 brush cursor follows size zoom and tool selection", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());

@@ -2,6 +2,8 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* Kontrast och invertering kan dela kanaluppslagning. Byteprov täcker 256 värden och blandad filterordning. Målutrustningens bildfrekvens är fortsatt öppen.
+
 * Webbens lokala ritprov varnar vid navigering när journalen väntar eller sparning misslyckats. Efter lyckad sparning tas varningen bort. IndexedDB-provet täcker två samtidiga divergerande journaler. Studio i minnet fortsätter varna efter ändring.
 
 * Lokal kontrast är integrerad med engineVersion 0.4 och versionsspärr. Journalskrivning verifierar befintlig hash och jämför hela posten i transaktionen. Lokal lobby blockerar start när en aktiv spelare är frånkopplad och nekar kommandon från frånkopplade aktörer. Edge-proven använder lokal IndexedDB respektive minnesmockad lobby.

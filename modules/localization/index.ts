@@ -222,6 +222,7 @@ const drawingSv = {
   saved: "Sparad i den här webbläsaren.",
   saveError:
     "Bilden kunde inte sparas. Du kan fortsätta rita, men ändringar kan gå förlorade om du lämnar sidan.",
+  saveConflict: "Bilden har ändrats i en annan flik. Exportera din bild som PNG innan du laddar om sidan.",
   loadError: "Bilden kunde inte öppnas. Du kan rita här, men den nya bilden sparas inte.",
   unavailable: "Ritytan är inte tillgänglig. Prova att ladda om sidan.",
 };
@@ -371,6 +372,7 @@ export const drawingMessages = {
     saving: "Saving drawing…",
     saved: "Saved in this browser.",
     saveError: "Could not save your drawing. You can keep drawing, but you may lose changes if you leave.",
+    saveConflict: "The drawing changed in another tab. Export your image as PNG before reloading the page.",
     loadError: "Could not open your drawing. You can draw here, but the new drawing will not be saved.",
     unavailable: "The drawing area is unavailable. Try reloading the page.",
   } satisfies Record<DrawingKey, string>,

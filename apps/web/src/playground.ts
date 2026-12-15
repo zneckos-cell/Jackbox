@@ -153,7 +153,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   const zoom = element<HTMLInputElement>("#zoom");
   const zoomOutput = element<HTMLOutputElement>('output[for="zoom"]');
   const notice = element("#notice");
-  type Status = "notice" | "restored" | "saving" | "saved" | "saveError" | "loadError";
+  type Status = "notice" | "restored" | "saving" | "saved" | "saveError" | "saveConflict" | "loadError";
   let currentStatus: Status = "notice";
   function status(value: Status) {
     currentStatus = value;
@@ -172,8 +172,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
         navigation.markClean();
         status("saved");
       }
-    } catch {
-      status("saveError");
+    } catch (error) {
+      status(error instanceof Error && error.message === "revisionConflict" ? "saveConflict" : "saveError");
     } finally {
       running = false;
       if (dirty) queueSave();
