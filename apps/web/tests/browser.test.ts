@@ -2472,3 +2472,72 @@ test("D05 vivid colors preview intensity and history preserve exact pixels", asy
   await page.locator("#language").click();
   assert.equal(await page.locator("#filterVividOption").textContent(), "Vivid colors");
 });
+
+test("D05 pixelate previews blocks and preserves history", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.locator("#modeSwitch").click();
+  const canvas = page.locator(".paper canvas");
+  await page.locator("#color").fill("#ff0000");
+  await page.locator("#tool").selectOption("fill");
+  await canvas.click();
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  await page.locator("#color").fill("#0000ff");
+  await page.locator("#tool").selectOption("pen");
+  await page.locator("#size").fill("16");
+  await canvas.scrollIntoViewIfNeeded();
+  await canvas.click();
+  await page.locator('#notice[data-state="saved"]').waitFor();
+
+  // Find a block containing both colors and calculate its expected mean.
+  const sample = await canvas.evaluate((node: HTMLCanvasElement) => {
+    const context = node.getContext("2d");
+    if (!context) throw Error("missingContext");
+    const cx = Math.floor(node.width / 2 / 8) * 8;
+    const cy = Math.floor(node.height / 2 / 8) * 8;
+    for (let y = cy - 16; y <= cy + 16; y += 8) {
+      for (let x = cx - 16; x <= cx + 16; x += 8) {
+        const bytes = context.getImageData(x, y, 8, 8).data;
+        const sums = [0, 0, 0];
+        let alpha = 0;
+        for (let i = 0; i < bytes.length; i += 4) {
+          const weight = bytes[i + 3] ?? 0;
+          alpha += weight;
+          for (let c = 0; c < 3; c++) sums[c] = (sums[c] ?? 0) + (bytes[i + c] ?? 0) * weight;
+        }
+        const mean = sums.map((sum) => Math.round(sum / alpha));
+        if ((mean[0] ?? 0) > 0 && (mean[2] ?? 0) > 0)
+          return { x, y, mean: [...mean, 255], original: [...bytes.slice(0, 4)] };
+      }
+    }
+    throw Error("missingMixedBlock");
+  });
+  async function pixel(expected: number[]) {
+    await page.waitForFunction(({ x, y, expected }) => {
+      const node = document.querySelector(".paper canvas") as HTMLCanvasElement;
+      const actual = node.getContext("2d")?.getImageData(x, y, 1, 1).data;
+      return expected.every((value, i) => value === actual?.[i]);
+    }, { x: sample.x, y: sample.y, expected });
+  }
+  await page.locator("#filterPreset").selectOption("pixelate");
+  await page.locator("#filterIntensity").fill("100");
+  await page.locator("#filterPreview").click();
+  await pixel(sample.mean);
+  await page.locator("#filterApply").click();
+  await pixel(sample.mean);
+  await page.locator("#undo").click();
+  await pixel(sample.original);
+  await page.locator("#redo").click();
+  await pixel(sample.mean);
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  await page.reload();
+  await page.locator('#notice[data-state="restored"]').waitFor();
+  await pixel(sample.mean);
+});
