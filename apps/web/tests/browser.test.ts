@@ -6,6 +6,37 @@ import { chromium } from "playwright-core";
 import { roomFixture } from "@jackbox/types/testing";
 import { startPreview } from "../src/preview.ts";
 
+test("D02 two touches zoom without committing the interrupted stroke", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  await page.goto(new URL("/studio/sv?width=640&height=480", url).href);
+  const canvas = page.locator(".paper canvas");
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  const y = Math.round(box.y + box.height * 0.5);
+  const a = { id: 1, x: Math.round(box.x + box.width * 0.4), y };
+  const b = { id: 2, x: Math.round(box.x + box.width * 0.6), y };
+  const cdp = await context.newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: typeof a[]) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await touch("touchStart", [a]);
+  await touch("touchStart", [a, b]);
+  await touch("touchMove", [{ ...a, x: a.x - 20 }, { ...b, x: b.x + 20 }]);
+  await touch("touchEnd", []);
+  assert.ok(Number(await page.locator("#zoom").inputValue()) > 100);
+  assert.equal(await page.locator("#notice").getAttribute("data-revision"), "0");
+  await touch("touchStart", [a]);
+  await touch("touchEnd", []);
+  await page.waitForFunction(() => document.querySelector<HTMLElement>("#notice")?.dataset.revision === "1");
+});
+
 test("D02 touch layout keeps controls usable in portrait and landscape", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());

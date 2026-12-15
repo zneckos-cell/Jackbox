@@ -2,6 +2,8 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* Tvåfingers zoom och panorering är kopplade till webbeditorn. Ett lokalt Edge-prov kontrollerar att ett avbrutet streck inte sparas och att nästa enskilda pekdrag fungerar. Peklayout provas i porträtt och landskap. Lagerflytt återför fokus till lagerväljaren när flyttknappen spärras. Fysisk pekskärm är fortsatt öppen.
+
 * Roberts beslut sätter högst 10 lager per dokument. Schema, motor och editor tillämpar gränsen. Duplicering och borttagning är journalförda och har modul- och Edge-prov. Nya prestandamål omfattar högst 10 lager. Äldre dokument med fler lager avvisas utan ändring. Fysisk mobil och stabila 60 FPS är fortsatt öppna.
 
 * Space och drag över fokuserad rityta panorerar utan ritoperation. Fokus, pekaravbrott och städning täcks av modulprov och ett riktat Edge-prov.

@@ -4,6 +4,7 @@ import { loadPenJournal, savePenJournal } from "@jackbox/drawing-engine/journal"
 import { bindEditorShortcuts } from "@jackbox/drawing-ui/shortcuts";
 import { bindEditorSession } from "@jackbox/drawing-ui/session";
 import { bindCanvasPan } from "@jackbox/drawing-ui/canvas-pan";
+import { bindTouchViewport } from "@jackbox/drawing-ui/touch-viewport";
 import type { EditorDocumentHistory } from "@jackbox/drawing-ui/document";
 import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
 import type { EditorControlState } from "@jackbox/drawing-ui/controls";
@@ -232,6 +233,11 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   const { surface } = session;
   const pan = bindCanvasPan({
     wrapper: element(".paper"), canvas, viewport: surface.view,
+    onChange: () => surface.viewport?.refresh(),
+  });
+  const touchViewport = bindTouchViewport({
+    wrapper: element(".paper"), canvas, viewport: surface.view,
+    cancelStroke: () => surface.view.cancelInput(),
     onChange: () => surface.viewport?.refresh(),
   });
   clear.disabled = !session.document.getHistory().canUndo;
@@ -762,6 +768,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       navigation?.destroy();
       fullscreen.destroy();
       pan.destroy();
+      touchViewport.destroy();
       shortcuts.destroy();
       session.destroy();
       readonlyView?.destroy();

@@ -132,6 +132,7 @@ export function bindPenCanvas(canvas: HTMLCanvasElement, engine: Pen) {
   paint();
   return {
     refresh,
+    cancelInput: cancel,
     /** Normalized top-left document coordinates. A zoom of 1 fits the entire drawing. */
     getViewport: () => ({ ...viewport }),
     setViewport(next: Viewport) {

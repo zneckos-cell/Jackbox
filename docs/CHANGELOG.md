@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Pekstyrning och fokus
+
+Webbeditorn stöder tvåfingers zoom och panorering. Pågående ritdrag avbryts vid geststart. Lagerpanelen behåller tangentbordsfokus efter flytt till listans kant. Peklayout har större kontroller och anpassad lagerlista.
+
 ## 2026-12-15 | Fas 2 · Tio lager
 
 Dokument, motor och editor begränsas till tio lager. Lager kan dupliceras och tas bort med historik. Äldre dokument över gränsen avvisas utan automatisk omskrivning. Nya lokala prestandaprov använder högst tio lager.

@@ -20,6 +20,7 @@
     "./tool-settings": "./dist/tool-settings.js",
     "./tool-actions": "./dist/tool-actions.js",
     "./tools": "./dist/editor-tools.js",
+    "./touch-viewport": "./dist/touch-viewport.js",
     "./viewport": "./dist/editor-viewport.js"
   },
   "dependencies": {

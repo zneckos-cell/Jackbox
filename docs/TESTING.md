@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+Riktade D02 Edge-prov använder simulerad pekinmatning för tvåfingerszoom, avbrutet streck och nytt streck. Porträtt och landskap kontrolleras för pekytor och horisontell överströmning. D04 kontrollerar fokus efter lagerflytt. Fysisk mobil ingår inte.
+
 Riktat D02-prov täcker Space och drag med textverktyget valt. Panorering ändrar vyn utan textplacering eller historik.
 
 Det riktade D02-provet kontrollerar Ctrl och mushjul utan historikändring. Modulprov täcker pekarankare, gränser, hjulens enheter och vanlig scroll.
