@@ -1,4 +1,4 @@
-export type FilterPanelPreset = "invert" | "grayscale" | "sepia" | "contrast" | "vivid" | "pixelate" | "blur";
+export type FilterPanelPreset = "invert" | "grayscale" | "sepia" | "contrast" | "vivid" | "pixelate" | "blur" | "neon";
 
 export type FilterPanelView = {
   available: boolean;
@@ -41,7 +41,7 @@ export function bindFilterPanel(options: BindFilterPanelOptions) {
   for (const [target, event, listener] of listeners) target.addEventListener(event, listener);
   renderIntensity();
   return {
-    getPreset: (): FilterPanelPreset => preset.value === "grayscale" || preset.value === "sepia" || preset.value === "contrast" || preset.value === "vivid" || preset.value === "pixelate" || preset.value === "blur" ? preset.value : "invert",
+    getPreset: (): FilterPanelPreset => preset.value === "grayscale" || preset.value === "sepia" || preset.value === "contrast" || preset.value === "vivid" || preset.value === "pixelate" || preset.value === "blur" || preset.value === "neon" ? preset.value : "invert",
     getIntensity: () => intensity.valueAsNumber / 100,
     render(view: FilterPanelView) {
       intensity.disabled = !view.available;
