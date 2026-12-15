@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Lagerblandning och paneler
+
+Lokala lager har fyra blandningslägen. Lager- och filterpanelerna kan döljas och återställas med separata webbläsarpreferenser.
+
 ## 2026-12-15 | Fas 2 · Borttagning av filter
 
 Enskilda tillämpade filter kan tas bort från aktiva lager. Handlingen kan ångras och återspelas lokalt.

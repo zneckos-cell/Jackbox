@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+D04 provar lagerblandning med alfa, opacitet, historik och journalåterläsning. Panelproven kontrollerar synlighet, återställning och att bild och revision består vid omladdning.
+
 D05 provar borttagning av ett av flera filter med pixelkontroll, fokus, ångra, gör om och återläsning i Edge. Motorns modulprov täcker versionsspärr, lås och ogiltiga index.
 
 D05 kontrast provas med exakta färgbyte och versionsspärr. D08 kör `pnpm --filter @jackbox/drawing-engine run test:journal` efter rotbygget för att kontrollera korrupt hash och skrivskydd. R05 provar frånkopplad aktör och startkonsensus i minnesmocken.

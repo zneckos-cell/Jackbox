@@ -2,6 +2,9 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* Lokal lagerblandning stöder Normal, Multiply, Screen och Overlay med engine 0.6. Ändrade rasterområden kan omkomponeras separat. Prestanda för blandningslägen på målutrustning är ännu inte mätt.
+* Lager- och filterpaneler kan visas, döljas och återställas i avancerat läge. Valen sparas separat från ritningen. Panelernas flytt och storlek återstår.
+
 * Enskilda filter kan tas bort på olåsta lager i lokala dokument med engine 0.5. Modul- och riktat Edge-prov täcker historik, kvarvarande filter och återställning. Äldre dokument behåller tidigare funktioner.
 
 * Kontrast och invertering kan dela kanaluppslagning. Byteprov täcker 256 värden och blandad filterordning. Målutrustningens bildfrekvens är fortsatt öppen.

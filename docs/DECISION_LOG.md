@@ -1,5 +1,9 @@
 # Beslutslogg
 
+2026-12-15 · [ADR 0017](decisions/0017-local-panel-preferences.md) föreslår lokal lagring av panelernas synlighet.
+
+2026-12-15 · [ADR 0016](decisions/0016-local-layer-blending.md) föreslår lokal lagerblandning i engine 0.6. Serversynk är öppen.
+
 2026-12-15 · [ADR 0015](decisions/0015-local-filter-removal.md) föreslår lokal borttagning av enskilda filter med befintligt index. Serversynk är öppen.
 
 2026-12-15 · [ADR 0014](decisions/0014-local-contrast-filter.md) beskriver förslaget för lokal kontrast i engine 0.4. Serversynk är öppen.

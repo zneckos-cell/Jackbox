@@ -13,6 +13,7 @@ import type { EditorActionPoint } from "@jackbox/drawing-ui/tool-actions";
 import { renderLayerPanel, type LayerPanelAction } from "@jackbox/drawing-ui/layer-panel";
 import { bindFilterPanel } from "@jackbox/drawing-ui/filter-panel";
 import { bindFilterRemoval } from "@jackbox/drawing-ui/filter-removal";
+import { bindPanelPreferences, setPanelVisibility, type PanelVisibility } from "@jackbox/drawing-ui/panel-preferences";
 import {
   DrawingId,
   LayerId,
@@ -206,7 +207,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       mode: {
         button: modeSwitch,
         status: modeStatus,
-        advancedPanels: [layerPanel, filterPanel],
+        advancedPanels: [element("#advancedPanels")],
         labels: modeLabels(),
       },
       viewport: {
@@ -292,7 +293,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   function renderFilterControls() {
     const meta = engine.getDocumentMeta();
     element<HTMLOptionElement>("#filterContrastOption").disabled =
-      meta.engineVersion !== "0.4.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+      meta.engineVersion !== "0.4.0" && meta.engineVersion !== "0.5.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
     element<HTMLOptionElement>("#filterSepiaOption").disabled = meta.engineVersion === "0.1.0" || meta.engineVersion === "0.2.0";
     element<HTMLOptionElement>("#filterGrayscaleOption").disabled = meta.engineVersion === "0.1.0";
     if (filterPreset.selectedOptions[0]?.disabled) filterPreset.value = "invert";
@@ -351,7 +352,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       const name = names[filter.preset as typeof preset] ?? t.filterHistory;
       return [{ index, label: `${index + 1} · ${name} · ${Math.round(filter.intensity * 100)}%` }];
     });
-    const supportsRemoval = meta.engineVersion === DRAWING_ENGINE_VERSION;
+    const supportsRemoval = meta.engineVersion === "0.5.0" || meta.engineVersion === DRAWING_ENGINE_VERSION;
     filterRemoval.refresh(entries, supportsRemoval && layerIsAvailable);
     element("#filterRemovalStatus").textContent = !supportsRemoval ? t.filterRemoveUnavailable
       : filterRemovalMessage === "removed" ? t.filterRemoved
@@ -451,6 +452,42 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       renderFilterControls();
     },
   });
+  const panelStorageKey = "jackbox:editor-panels:v1";
+  let savedPanels: unknown;
+  try {
+    const stored = localStorage.getItem(panelStorageKey);
+    if (stored) savedPanels = JSON.parse(stored);
+  } catch {
+    // Panel preferences are optional when browser storage is unavailable.
+  }
+  const showLayers = element<HTMLInputElement>("#showLayers");
+  const showFilters = element<HTMLInputElement>("#showFilters");
+  function applyPanelVisibility(visibility: PanelVisibility) {
+    if (!visibility.filters && filterPreviewTarget !== undefined) resetFilterPreview("cancelled");
+    setPanelVisibility(layerPanel, visibility.layers !== false, showLayers);
+    setPanelVisibility(filterPanel, visibility.filters !== false, showFilters);
+    renderFilterControls();
+  }
+  const panelPreferences = bindPanelPreferences({
+    panels: [{ id: "layers", toggle: showLayers }, { id: "filters", toggle: showFilters }],
+    reset: element<HTMLButtonElement>("#resetPanels"),
+    initial: savedPanels,
+    onChange(visibility) {
+      applyPanelVisibility(visibility);
+      try {
+        localStorage.setItem(panelStorageKey, JSON.stringify(visibility));
+      } catch {
+        // Keep the current preferences for this session.
+      }
+    },
+  });
+  applyPanelVisibility(panelPreferences.getVisibility());
+  modeSwitch.addEventListener("click", () => {
+    if (surface.mode?.getMode() === "simple" && filterPreviewTarget !== undefined) {
+      resetFilterPreview("cancelled");
+      renderFilterControls();
+    }
+  });
   renderFilterControls();
 
   language.onclick = () => {
@@ -513,6 +550,10 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     }
     element("#centerView").textContent = t.centerView;
     element("#layersLegend").textContent = t.layers;
+    element("#panelPreferencesLabel").textContent = t.panelPreferences;
+    element("#showLayersLabel").textContent = t.showLayers;
+    element("#showFiltersLabel").textContent = t.showFilters;
+    element("#resetPanels").textContent = t.resetPanels;
     element<HTMLButtonElement>("#addLayer").textContent = t.addLayer;
     element("#layerLimitHint").textContent = t.layerLimit;
     element("#filterLegend").textContent = t.filterPanel;
@@ -618,6 +659,13 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       layers: engine.getDocumentMeta().orderedLayers,
       activeLayerId: engine.getActiveLayer(),
       labels: t,
+      blend: {
+        available: engine.getDocumentMeta().engineVersion === DRAWING_ENGINE_VERSION,
+        labels: {
+          label: t.blend, forLayer: t.blendForLayer, normal: t.blendNormal,
+          multiply: t.blendMultiply, screen: t.blendScreen, overlay: t.blendOverlay,
+        },
+      },
       list: element("#layerList"),
       addLayer: element("#addLayer"),
       limitHint: element("#layerLimitHint"),
@@ -752,6 +800,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       op.kind === "layerVisibility" ||
       op.kind === "layerLock" ||
       op.kind === "layerOpacity" ||
+      op.kind === "layerBlend" ||
       op.kind === "layerReorder" ||
       op.kind === "layerRename" ||
       op.kind === "undo" ||
@@ -833,6 +882,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       readonlyView?.destroy();
       filterControls.destroy();
       filterRemoval.destroy();
+      panelPreferences.destroy();
     }
   });
 }

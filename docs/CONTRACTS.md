@@ -1,4 +1,6 @@
-# Samarbetskontrakt · 0.6.0 lokal filterborttagning
+# Samarbetskontrakt · 0.7.0 lokal lagerblandning
+
+Kontrakt 0.7.0 läser engineVersion 0.1–0.6. Blandningslägen utöver normal kräver 0.6. Befintligt layerBlend används. Se [ADR 0016](decisions/0016-local-layer-blending.md).
 
 Kontrakt 0.6.0 läser engineVersion 0.1–0.5. Borttagning av enskilda filter kräver 0.5 och använder befintligt indexfält. Se [ADR 0015](decisions/0015-local-filter-removal.md). Serversynk kräver separat versionsförhandling.
 

@@ -70,3 +70,7 @@ bindBrushCursor(canvas, getState) visar en lokal mus- eller pennmarkör. Tillst�
 ## Lagerblandning
 
 renderLayerPanel tar valfritt blend med available och översatta labels. Lager kan ange blendMode. Val på olåsta lager skickar layerBlend med layerId och blendMode. Värden validerar och återrenderar panelen. Fokus återställs via kontrollnamnet blend.
+
+## Panelpreferenser
+
+Lokala panelpreferenser binds med `@jackbox/drawing-ui/panel-preferences`. Värden kombinerar synlighetsval med editorläget och sköter lagring. `setPanelVisibility` flyttar fokus vid döljning. Återställ återgår till synliga paneler.

@@ -5,12 +5,12 @@ import { createPenDocument } from "../src/index.ts";
 import { encodePenJournal, restorePenJournal } from "../src/storage/journal.ts";
 
 const point = { x: 0, y: 0, pressure: 1 };
-function fixture(engineVersion = "0.6.0", background = "#ffffffff") {
+function fixture(engineVersion = "0.6.0", background = "#ffffffff", size = 1) {
   const bottom = LayerId.parse(crypto.randomUUID());
   const top = LayerId.parse(crypto.randomUUID());
   const initial = DrawingDocument.parse({
     drawingId: crypto.randomUUID(), formatVersion: 1, engineVersion, revision: 0,
-    width: 1, height: 1, background, committedFilters: [],
+    width: size, height: size, background, committedFilters: [],
     orderedLayers: [{ id: bottom, name: "Bottom", visible: true, locked: false, opacity: 1, blendMode: "normal" }],
   });
   const engine = createPenDocument(initial);
@@ -22,9 +22,9 @@ function fixture(engineVersion = "0.6.0", background = "#ffffffff") {
       baseRevision: engine.getDocumentMeta().revision, kind, payload,
     }));
   }
-  function dot(layerId: LayerId, color: string) {
+  function dot(layerId: LayerId, color: string, at = point) {
     assert.ok(engine.setTool({ tool: "pen", layerId, color, sizePx: 1 }).ok);
-    for (const kind of ["down", "up"] as const) assert.ok(engine.input({ kind, pointerId: 1, point }).ok);
+    for (const kind of ["down", "up"] as const) assert.ok(engine.input({ kind, pointerId: 1, point: at }).ok);
   }
   return { engine, initial, ops, bottom, top, apply, dot };
 }
@@ -51,6 +51,24 @@ test("layer blend modes compose filtered pixels and survive history and journal"
   assert.ok(restored.engine.undo().ok);
   assert.ok(restored.engine.undo().ok);
   assert.equal(restored.engine.sampleColor(point), "#404191ff");
+});
+
+test("blended layers update dirty regions and preserve untouched pixels", () => {
+  const { engine, top, apply, dot } = fixture("0.6.0", "#ffffffff", 8);
+  const end = { x: 1, y: 1, pressure: 1 };
+  assert.ok(apply("layerCreate", { id: top, name: "Top" }).ok);
+  assert.ok(apply("layerBlend", { layerId: top, blendMode: "multiply" }).ok);
+  dot(top, "#804020ff");
+  assert.equal(engine.sampleColor(point), "#804020ff");
+  assert.equal(engine.sampleColor(end), "#ffffffff");
+  dot(top, "#208040ff", end);
+  assert.equal(engine.sampleColor(end), "#208040ff");
+  assert.equal(engine.sampleColor(point), "#804020ff");
+  assert.ok(engine.undo().ok);
+  assert.equal(engine.sampleColor(end), "#ffffffff");
+  assert.equal(engine.sampleColor(point), "#804020ff");
+  assert.ok(engine.redo().ok);
+  assert.equal(engine.sampleColor(end), "#208040ff");
 });
 
 test("layer blend respects source and backdrop alpha and opacity", () => {

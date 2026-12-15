@@ -2311,8 +2311,19 @@ test("D04 panel preferences preserve drawing history and survive reload", async 
   const before = await pixel();
   await page.locator("#showLayers").uncheck();
   await page.locator("#layerPanel").waitFor({ state: "hidden" });
+  await page.locator("#filterPreview").click();
+  await page.waitForFunction((previous) => {
+    const node = document.querySelector(".paper canvas") as HTMLCanvasElement;
+    const actual = node.getContext("2d")?.getImageData(Math.round(node.width / 2), Math.round(node.height / 2), 1, 1).data;
+    return previous.some((value, index) => value !== actual?.[index]);
+  }, before);
   await page.locator("#showFilters").uncheck();
   await page.locator("#filterPanel").waitFor({ state: "hidden" });
+  await page.waitForFunction((previous) => {
+    const node = document.querySelector(".paper canvas") as HTMLCanvasElement;
+    const actual = node.getContext("2d")?.getImageData(Math.round(node.width / 2), Math.round(node.height / 2), 1, 1).data;
+    return previous.every((value, index) => value === actual?.[index]);
+  }, before);
   assert.equal(await canvas.isVisible(), true);
   assert.deepEqual(await pixel(), before);
   assert.equal(await page.locator("#notice").getAttribute("data-revision"), revision);
