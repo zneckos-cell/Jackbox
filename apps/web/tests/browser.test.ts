@@ -2737,3 +2737,46 @@ test("D05 neon previews edge colors and restores history", async (t) => {
   await nativeSize();
   await pixel(sample.expected);
 });
+
+test("D05 picker samples the composite or active layer without changing history", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1800, height: 1200 } });
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.locator("#modeSwitch").click();
+  const canvas = page.locator(".paper canvas");
+  const source = page.locator("#pickerSource");
+  assert.ok(await source.isHidden());
+  await page.locator("#tool").selectOption("fill");
+  await page.locator("#color").fill("#ff0000");
+  await canvas.click();
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  await page.locator("#addLayer").click();
+  await page.locator('#layerList input[type="radio"]').nth(0).waitFor();
+  await page.locator("#color").fill("#0000ff");
+  await canvas.click();
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  await page.locator('#layerList input[type="radio"]').nth(1).check();
+  await page.locator("#tool").selectOption("picker");
+  assert.ok(await source.isVisible());
+  assert.equal(await source.inputValue(), "composite");
+  await canvas.click();
+  assert.equal(await page.locator("#color").inputValue(), "#0000ff");
+  assert.equal(await page.locator("#tool").inputValue(), "fill");
+  await page.locator("#tool").selectOption("picker");
+  await source.selectOption("activeLayer");
+  await canvas.click();
+  assert.equal(await page.locator("#color").inputValue(), "#ff0000");
+  assert.equal(await page.locator("#tool").inputValue(), "fill");
+  assert.ok(await page.locator('#layerList input[type="radio"]').nth(1).isChecked());
+  await page.locator("#undo").click();
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  await page.locator("#undo").click();
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  assert.equal(await page.locator('#layerList input[type="radio"]').count(), 1);
+});
