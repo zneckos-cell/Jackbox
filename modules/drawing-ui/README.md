@@ -50,3 +50,7 @@ Kör `pnpm --filter @jackbox/drawing-ui run check:module` för lint, typkontroll
 Lagerpanelen erbjuder duplicering och borttagning på olåsta lager inom dokumentets lagergräns. Borttagning bekräftas i panelen och sista lagret kan inte tas bort. Värden skapar nytt lager-ID vid duplicering och validerar operationerna.
 
 Om en lagerflytt gör den fokuserade knappen otillgänglig flyttas fokus till lagrets väljare. För låsta lager används låsknappen som reserv.
+
+## Pekarzoom
+
+`bindTouchViewport` i `src/touch-viewport.ts` binder tvåfingers zoom och panorering till samma viewport som musreglagen. Värden måste sätta `touch-action: none` på ritytan och ge en synkron `cancelStroke` som avbryter pågående ritdrag utan commit. Bind på canvas förälder så att andra fingret fångas före ritlyssnarna. Ett kvarvarande finger efter avbrott konsumeras tills det lyfts. Mus och penna lämnas orörda. Anropa `destroy()` vid stängning. Värden äger uppdatering av reglage via `onChange`. Export i paketet och integration i värden samordnas centralt.
