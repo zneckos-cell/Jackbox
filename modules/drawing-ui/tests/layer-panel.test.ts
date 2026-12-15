@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canDuplicatePanelLayer, canMovePanelLayer, canRemovePanelLayer, type PanelLayer } from "../src/layer-panel.ts";
+import { canDuplicatePanelLayer, canMovePanelLayer, canRemovePanelLayer, getPanelDragMove, type PanelLayer } from "../src/layer-panel.ts";
 import { MAX_DRAWING_LAYERS } from "@jackbox/types/drawing";
 
 test("layer duplication and removal respect locks and layer limits", () => {
@@ -24,4 +24,13 @@ test("layer moves respect bounds and locked layers along the path", () => {
   assert.equal(canMovePanelLayer(layers, 0, -1), false);
   assert.equal(canMovePanelLayer(layers, 3, 4), false);
   assert.equal(canMovePanelLayer(layers, 2, 2), false);
+});
+
+test("drag moves require two distinct layers in the same unlocked range", () => {
+  const layers: PanelLayer[] = [false, true, false, false].map((locked, i) => ({
+    id: String(i), name: String(i), visible: true, opacity: 1, locked,
+  }));
+  assert.deepEqual(getPanelDragMove(layers, "3", "2"), { layerId: "3", index: 2 });
+  for (const [source, target] of [[null, "2"], ["missing", "2"], ["3", "missing"], ["3", "3"], ["3", "0"], ["1", "2"]] as const)
+    assert.equal(getPanelDragMove(layers, source, target), null);
 });

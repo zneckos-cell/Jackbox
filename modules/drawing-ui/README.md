@@ -86,5 +86,8 @@ Lokala panelpreferenser binds med `@jackbox/drawing-ui/panel-preferences`. Värd
 `@jackbox/drawing-ui/layer-merge-controls` binder bekräftelse för aktivt lager och direkt underliggande lager. getMergePair kräver synliga olåsta normallager med full opacitet och utan lagerriktade filter. Värden anger versionsstöd, uppdaterar kontrollen med refresh och genomför operationen i onMerge. Dialogen omprövar lagervalet före bekräftelse.
 
 Filtermål binds med `@jackbox/drawing-ui/filter-target`. Värden lämnar lagermetadata och versionsstöd. Valet återgår till aktivt lager om hela bilden inte längre är tillgänglig. Synliga låsta lager spärrar hela bilden.
-
 Transformreglagen kan få offsetX och offsetY som numeriska fält. De anger normaliserad flytt mellan minus ett och ett och återställs till noll. onConfirm får då offset med x och y. Utan flyttfält bevaras tidigare API.
+
+# Lagerdragning
+
+Lagerpanelen erbjuder ett draghandtag för olåsta lager. Dragning inom samma lista använder samma `layerReorder` som upp- och nedknapparna. Ett låst lager får inte passeras. Tangentbordsstyrning och fokusretur fortsätter via knapparna. Pekskärmar utan stöd för HTML-dragning använder också knapparna.

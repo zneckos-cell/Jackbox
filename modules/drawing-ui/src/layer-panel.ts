@@ -17,6 +17,12 @@ export function canMovePanelLayer(layers: readonly PanelLayer[], index: number, 
       index >= layers.length || target >= layers.length || index === target) return false;
   return !layers.slice(Math.min(index, target), Math.max(index, target) + 1).some((layer) => layer.locked);
 }
+export function getPanelDragMove(layers: readonly PanelLayer[], sourceId: string | null, targetId: string) {
+  if (!sourceId) return null;
+  const index = layers.findIndex((layer) => layer.id === sourceId);
+  const target = layers.findIndex((layer) => layer.id === targetId);
+  return canMovePanelLayer(layers, index, target) ? { layerId: sourceId, index: target } : null;
+}
 export type LayerPanelOptions = {
   layers: readonly PanelLayer[];
   blend?: { available: boolean; labels: LayerBlendLabels };
@@ -60,11 +66,36 @@ export function renderLayerPanel(options: LayerPanelOptions, statusMessage?: str
   const keepFocusId = focusLayerId ?? focused?.dataset.layerId;
   const keepFocusControl = focusControl ?? focused?.dataset.layerControl ?? (focusLayerId ? "select" : undefined);
   list.replaceChildren();
+  // Only drags initiated by this render of this list can reorder its layers.
+  let draggedId: string | null = null;
   for (const { layer, index } of layers
     .map((layer, index) => ({ layer, index }))
     .reverse()) {
     const name = displayName(layer.name);
     const item = document.createElement("li");
+    const handle = document.createElement("span");
+    handle.textContent = "⠿";
+    handle.setAttribute("aria-hidden", "true");
+    handle.draggable = !layer.locked;
+    handle.addEventListener("dragstart", (event) => {
+      if (layer.locked || !event.dataTransfer) { event.preventDefault(); return; }
+      draggedId = layer.id;
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", layer.id);
+    });
+    handle.addEventListener("dragend", () => { draggedId = null; });
+    item.addEventListener("dragover", (event) => {
+      if (!getPanelDragMove(layers, draggedId, layer.id)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    });
+    item.addEventListener("drop", (event) => {
+      const move = getPanelDragMove(layers, draggedId, layer.id);
+      draggedId = null;
+      if (!move) return;
+      event.preventDefault();
+      onAction("layerReorder", move, move.layerId, "select");
+    });
     const selectionLabel = document.createElement("label");
     const selection = document.createElement("input");
     selection.type = "radio";
@@ -259,7 +290,7 @@ export function renderLayerPanel(options: LayerPanelOptions, statusMessage?: str
     actions.append(lock, opacityLabel);
     if (options.blend) actions.append(blendLabel);
     actions.append(reorder, renameLabel, renameSave, duplicate, remove, confirmation);
-    item.append(selectionLabel, visibilityLabel, actions);
+    item.append(handle, selectionLabel, visibilityLabel, actions);
     list.append(item);
   }
   const target = focusLayerId
