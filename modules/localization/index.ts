@@ -519,3 +519,26 @@ export const drawingMessages = {
     unavailable: "The drawing area is unavailable. Try reloading the page.",
   } satisfies Record<DrawingKey, string>,
 };
+
+export const accountMessages = {
+  sv: {
+    title: "Konto eller gäst", email: "E-post", password: "Lösenord",
+    remember: "Kom ihåg mig på den här datorn", signIn: "Logga in",
+    signUp: "Skapa konto", reset: "Återställ lösenord", guest: "Fortsätt som gäst",
+    signOut: "Logga ut", signOutAll: "Logga ut överallt", account: "Inloggad",
+    guestStatus: "Gäst", signedOut: "Utloggad", pending: "Vänta…",
+    verificationRequested: "Om registreringen lyckades kan du verifiera din e-post.",
+    resetRequested: "Om adressen är registrerad kan du återställa lösenordet.",
+    error: "Åtgärden misslyckades. Försök igen.",
+  },
+  en: {
+    title: "Account or guest", email: "Email", password: "Password",
+    remember: "Remember me on this computer", signIn: "Sign in",
+    signUp: "Create account", reset: "Reset password", guest: "Continue as guest",
+    signOut: "Sign out", signOutAll: "Sign out everywhere", account: "Signed in",
+    guestStatus: "Guest", signedOut: "Signed out", pending: "Please wait…",
+    verificationRequested: "If registration succeeded, you can verify your email.",
+    resetRequested: "If the address is registered, you can reset the password.",
+    error: "The action failed. Please try again.",
+  },
+} satisfies Record<"sv" | "en", Record<string, string>>;

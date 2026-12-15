@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+A01–A03 provar kontoflödet med injicerad gateway, inklusive nekade samtidiga anrop och tömning av lösenordsfält. Riktig verifiering och e-postleverans kräver separat miljö.
+
 Färgkontrollernas RGB, HEX och alfa provas tillsammans. Filteruppgifter provar avbruten och inaktuell förhandsvisning samt tillämpning. Webbproven täcker kopplingen till motorn.
 
 D03 provar 100 blandade lager-, text-, fyllnings-, filter- och rensningsoperationer genom ångra, gör om, återläsning och förgrening. Panelhjälparen provas med fokusfallback och enkelt läge.

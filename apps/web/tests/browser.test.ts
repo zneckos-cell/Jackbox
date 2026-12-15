@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
@@ -3322,4 +3323,69 @@ test("D05 composite filter follows layer filters and preserves history", async (
     return [0.3, 0.7].map((x) => Array.from(context.getImageData(Math.round(x * (canvas.width - 1)), Math.round(0.5 * (canvas.height - 1)), 1, 1).data));
   }, Buffer.concat(chunks).toString("base64"));
   assert.deepEqual(pixels, [[255, 0, 0, 255], [255, 255, 0, 255]]);
+});
+
+test("A01 A02 A03 account panel uses an isolated synthetic gateway", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const assets = new Map([
+    ["/apps/web/src/account-panel.js", new URL("../src/account-panel.js", import.meta.url)],
+    ["/apps/web/src/account-flow.js", new URL("../src/account-flow.js", import.meta.url)],
+    ["/modules/localization/index.js", new URL("../../../modules/localization/index.js", import.meta.url)],
+  ]);
+  await page.route("**/*", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const asset = assets.get(path);
+    if (asset) {
+      await route.fulfill({ contentType: "text/javascript", body: await readFile(asset, "utf8") });
+    } else if (path === "/account-test") {
+      await route.fulfill({ contentType: "text/html", body: `<!doctype html><main></main>
+        <script type="module">
+          import { mountAccountPanel } from "/apps/web/src/account-panel.js";
+          const guest = { kind: "guest", guestId: "test-guest" };
+          const account = { kind: "account", accountId: "test-account" };
+          const gateway = {
+            async resumeSession() { return null; },
+            async startGuest() { return guest; },
+            async signUp() {},
+            async resetPassword() {},
+            async signIn(email, password, remember) {
+              if (email !== "test@example.invalid" || password !== "test-only" || !remember) throw Error();
+              return account;
+            },
+            async signOut() {},
+            async upgradeGuest() {}
+          };
+          mountAccountPanel(document.querySelector("main"), gateway, "sv");
+        </script>` });
+    } else {
+      await route.abort();
+    }
+  });
+  await page.goto(new URL("/account-test", url).href);
+  const status = page.getByRole("status");
+  await status.getByText("Utloggad").waitFor();
+  await page.getByRole("button", { name: "Fortsätt som gäst" }).click();
+  await status.getByText("Gäst").waitFor();
+  const email = page.getByLabel("E-post");
+  const password = page.getByLabel("Lösenord");
+  await email.fill("test@example.invalid");
+  await password.fill("test-only");
+  await page.getByRole("button", { name: "Skapa konto" }).click();
+  await status.getByText("Om registreringen lyckades kan du verifiera din e-post.").waitFor();
+  assert.equal(await password.inputValue(), "");
+  await page.getByRole("button", { name: "Återställ lösenord" }).click();
+  await status.getByText("Om adressen är registrerad kan du återställa lösenordet.").waitFor();
+  await password.fill("test-only");
+  await page.getByLabel("Kom ihåg mig på den här datorn").check();
+  await page.getByRole("button", { name: "Logga in" }).click();
+  await status.getByText("Inloggad").waitFor();
+  assert.equal(await password.inputValue(), "");
+  await page.getByRole("button", { name: "Logga ut överallt" }).click();
+  await status.getByText("Utloggad").waitFor();
 });

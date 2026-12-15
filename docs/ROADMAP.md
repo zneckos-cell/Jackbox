@@ -2,6 +2,8 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* En lokal kontopanel och flödeskontroller använder befintligt AuthGateway. Ingen riktig autentisering eller e-postleverans är ansluten.
+
 * Färgpanelen har RGB-reglage som bevarar alfa och delar färg med HEX och palett. Förhandsvisning och tillämpning av filter använder en gemensam session med revisionskontroll.
 
 * D03 provar 100 blandade operationer med historik, journalåterläsning och förgrening. Panelernas placering och synlighet använder en gemensam hjälpare i drawing-ui.

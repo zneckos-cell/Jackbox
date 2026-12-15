@@ -1,5 +1,9 @@
 # Gästingång, provrum och ritprov
 
+## Kontopanel
+
+MountAccountPanel binder en tvåspråkig kontopanel till en injicerad AuthGateway. Panelen hanterar gäst, registrering, inloggning, återställningsbegäran och utloggning. Den tömmer lösenordsfältet efter begäran och visar generiska fel. Ingen autentiseringstjänst eller publik kontorutt är ansluten. Verifieringslänkar och riktig e-postleverans återstår.
+
 ## Helskärm och tangentbord
 
 Ritytan kan växlas till helskärm med knappen under bilden. Webbläsarens eget helskärmsavslut uppdaterar knappen. Om stöd saknas visas en lokaliserad status. Dokument och historik behålls vid växling. Escape avbryter ett aktivt drag och stänger skrivskyddad förhandsvisning med fokus tillbaka på öppningsknappen.

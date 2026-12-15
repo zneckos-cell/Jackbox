@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Kontoflöde
+
+En lokal kontopanel använder AuthGateway för konto och gäst. Ingen tjänst är ansluten.
+
 ## 2026-12-15 | Fas 2 · Färgreglage och filtersession
 
 RGB-reglage delar färg med HEX och palett. Filterförhandsvisning använder en gemensam sessionskontroll.
