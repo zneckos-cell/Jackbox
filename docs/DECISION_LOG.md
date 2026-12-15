@@ -1,5 +1,7 @@
 # Beslutslogg
 
+2026-12-15 · [ADR 0034](decisions/0034-local-account-adapter.md) beskriver lokal utvärdering av Supabase Auth och privat profillagring. Extern drift är öppen.
+
 2026-12-15 · [ADR 0033](decisions/0033-gallery-and-history.md) beskriver förslaget för galleriurval, ZIP och behörighetsstyrd rithistorik.
 
 2026-12-15 · Robert godkände lokal server med PostgreSQL och återstartbara deadlines enligt [ADR 0031](decisions/0031-local-server.md), samt bortfall och öppet avslut enligt [ADR 0032](decisions/0032-session-results.md). Ingen extern drift godkändes.

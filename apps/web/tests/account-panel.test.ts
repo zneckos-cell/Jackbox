@@ -50,6 +50,7 @@ test("account panel clears passwords, announces status and disposes listeners", 
     async startGuest() { return guest; },
     async signIn(email, password, remember) { calls.push([email, password, remember]); return account; },
     async signUp() {}, async resetPassword() {}, async signOut() {},
+    async completeVerification() {}, async completePasswordReset() {},
     async upgradeGuest() {},
   };
   const doc = new DocumentDouble();
@@ -78,7 +79,12 @@ test("account panel clears passwords, announces status and disposes listeners", 
   assert.deepEqual(calls, [["example", "secret", true]]);
   assert.equal(status.textContent, "Signed in");
   assert.equal(form.hidden, true);
+  assert.equal(await panel.completeVerification("verification-code"), true);
+  assert.equal(status.textContent, "Email verified.");
+  assert.equal(await panel.completePasswordReset("reset-code", "new-password"), true);
+  assert.equal(status.textContent, "Password updated.");
   panel.destroy();
+  assert.equal(await panel.completeVerification("unused"), false);
   assert.equal(root.children.length, 0);
   form.dispatchEvent(new Event("submit"));
   assert.equal(calls.length, 1);
@@ -92,6 +98,7 @@ test("account panel requests verification and reset without changing the guest",
     async signIn() { return account; },
     async signUp() { calls.push("signUp"); },
     async resetPassword() { calls.push("reset"); },
+    async completeVerification() {}, async completePasswordReset() {},
     async signOut(scope) { calls.push(scope); },
     async upgradeGuest() {},
   };

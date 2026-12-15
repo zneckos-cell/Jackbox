@@ -1,5 +1,11 @@
 # Testning och acceptanskriterier
 
+## Lokala konton och privata profiler · 2026-12-15
+
+Supabase SDK körs med mockad HTTP. Proven kontrollerar verifierad identitet, PKCE-lagring, kodutbyte, återställning och återkallning. Sessionsvalvet provas med riktig SDK och isolerade flöden. Serverproven kontrollerar ursprung, kakor, återanvändning, hastighetsgränser och profilbehörighet. Profiladaptern provas mot migrationen i PGlite.
+
+`pnpm --filter @jackbox/web run test:account-browser` passerade i Edge med simulerad kontoserver. Provet omfattar inloggning, profiländring, verifiering och lösenordsåterställning via webbproxyn. Ett separat HTTP-prov kör SDK:n med mockad Auth och kontrollerar att återställning spärrar sessioner. Riktig e-postleverans och Supabase Auth är ännu inte verifierade.
+
 ## Lokal spelserver och webbläge · 2026-12-15
 
 Inbjudningsprov kontrollerar giltig och ogiltig kod, att öppning saknar sidoeffekter på medlemskap, kopiering, sparat och glömt smeknamn samt startknappens beredskapsvillkor. `pnpm --filter @jackbox/web run test:local-play-browser` passerade i Edge med mockad spelserver.

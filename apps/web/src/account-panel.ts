@@ -4,7 +4,7 @@ import { createAccountFlow } from "./account-flow.ts";
 
 let nextAccountPanelId = 0;
 
-export function mountAccountPanel(root: HTMLElement, gateway: AuthGateway, locale: Locale) {
+export function mountAccountPanel(root: HTMLElement, gateway: AuthGateway, locale: Locale, hideGuest = false) {
   const flow = createAccountFlow(gateway);
   const t = accountMessages[locale];
   const doc = root.ownerDocument;
@@ -60,10 +60,11 @@ export function mountAccountPanel(root: HTMLElement, gateway: AuthGateway, local
     const state = flow.getState();
     for (const control of [email, password, remember, signIn, signUp, reset, guest, signOut, signOutAll]) control.disabled = state.pending !== null;
     form.hidden = state.subject?.kind === "account";
-    guest.hidden = state.subject !== null;
+    guest.hidden = hideGuest || state.subject !== null;
     signOut.hidden = !state.subject;
     signOutAll.hidden = state.subject?.kind !== "account";
     status.textContent = state.pending ? t.pending : state.error ? t.error :
+      state.notice === "verified" || state.notice === "passwordUpdated" ? t[state.notice] :
       state.notice ? t[state.notice] : state.subject?.kind === "account" ? t.account :
       state.subject?.kind === "guest" ? t.guestStatus : t.signedOut;
   }
@@ -71,8 +72,9 @@ export function mountAccountPanel(root: HTMLElement, gateway: AuthGateway, local
     const result = action();
     password.value = "";
     render();
-    await result;
+    const ok = await result;
     render();
+    return ok;
   }
   listen(form, "submit", (event) => {
     event.preventDefault();
@@ -89,6 +91,10 @@ export function mountAccountPanel(root: HTMLElement, gateway: AuthGateway, local
   listen(signOutAll, "click", () => { void run(() => flow.signOut("all")); });
   void run(flow.resume);
   return {
+    // The host supplies a code from its verified callback flow. Nothing is persisted here.
+    completeVerification: (code: string) => disposed ? Promise.resolve(false) : run(() => flow.completeVerification(code)),
+    completePasswordReset: (code: string, newPassword: string) => disposed ? Promise.resolve(false) :
+      run(() => flow.completePasswordReset(code, newPassword)),
     destroy() {
       disposed = true;
       password.value = "";

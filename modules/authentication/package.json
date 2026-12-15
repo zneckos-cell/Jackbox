@@ -4,11 +4,15 @@
   "private": true,
   "type": "module",
   "description": "Local authentication fixtures",
-  "exports": { "./testing": "./dist/src/testing.js" },
+  "exports": {
+    "./testing": "./dist/src/testing.js",
+    "./supabase": "./dist/src/supabase.js"
+  },
   "scripts": {
-    "check:module": "biome lint --error-on-warnings src tests package.json tsconfig.json && tsc --noEmit && tsc && node --test dist/tests/session.test.js"
+    "check:module": "biome lint --error-on-warnings src tests package.json tsconfig.json && tsc --noEmit && tsc && node --test \"dist/tests/*.test.js\""
   },
   "dependencies": {
-    "@jackbox/types": "workspace:*"
+    "@jackbox/types": "workspace:*",
+    "@supabase/supabase-js": "2.120.0"
   }
 }

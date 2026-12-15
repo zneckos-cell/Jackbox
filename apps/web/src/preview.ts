@@ -6,9 +6,10 @@ import { readFileSync } from "node:fs";
 import { once } from "node:events";
 import type { Dictionary, Locale, PlayerSummary } from "@jackbox/types";
 import { roomFixture } from "@jackbox/types/testing";
-import { studioMessages, guestMessages, type GuestKey } from "../../../modules/localization/index.ts";
+import { accountMessages, studioMessages, guestMessages, type GuestKey } from "../../../modules/localization/index.ts";
 import { joinPreview } from "./guest.ts";
 import { configuredLocalPlay, localPlayLabels } from "./local-play.ts";
+import { configuredAccounts } from "./account-pages.ts";
 
 const messages: Dictionary<GuestKey> = guestMessages;
 const styles = readFileSync(new URL("./preview.css", import.meta.url), "utf8");
@@ -61,14 +62,17 @@ function render(fields: URLSearchParams) {
  <input type="hidden" name="lang" value="${locale}">${body}
  <a class="drawing-link" href="/play/${locale}">${localPlayLabels[locale].title} →</a>
  <a class="drawing-link" href="/draw/${locale}">${t.draw} →</a>
- <a class="drawing-link" href="/studio/${locale}">${studioMessages[locale].title} →</a></form>
+ <a class="drawing-link" href="/studio/${locale}">${studioMessages[locale].title} →</a>
+ ${process.env.JACKBOX_ACCOUNT_ORIGIN ? `<a class="drawing-link" href="/accounts/${locale}">${accountMessages[locale].title} →</a>` : ""}</form>
 
  </main></body></html>`;
 }
 
 export async function startPreview(port = 0) {
   const localPlay = configuredLocalPlay();
+  const accounts = configuredAccounts();
   const server = createServer(async (req, res) => {
+    if (accounts && await accounts(req, res)) return;
     if (await localPlay(req, res)) return;
     res.setHeader(
       "Content-Security-Policy",

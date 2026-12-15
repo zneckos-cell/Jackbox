@@ -4,6 +4,7 @@ import { GuestIdentity } from "./identity.ts";
 import { RoomRepository, SessionRepository } from "./repository.ts";
 import { createPlatform } from "./platform/index.ts";
 import { DeadlineWorker } from "./worker.ts";
+import { createLocalAccounts } from "./local-accounts.ts";
 
 async function main() {
   const url = process.env.DATABASE_URL;
@@ -20,13 +21,15 @@ async function main() {
     try { await repository.migrate(); } finally { await pool.end(); }
     return;
   }
+  let accounts: ReturnType<typeof createLocalAccounts> = null;
   try {
     await pool.query("SELECT 1 FROM jb_sessions LIMIT 1");
+    accounts = createLocalAccounts(process.env);
     const rooms = new RoomRepository(pool, repository);
     const platform = createPlatform(pool, repository, rooms);
     const worker = new DeadlineWorker(repository, platform.expire, () => process.stderr.write("Deadline worker error\n"),
       1000, platform.maintenance);
-    const server = createApi(identity, platform.handle, platform.view, platform.drawings);
+    const server = createApi(identity, platform.handle, platform.view, platform.drawings, undefined, accounts?.handle);
     const port = Number(process.env.PORT ?? 3001);
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("invalidPort");
     await new Promise<void>((resolve, reject) => {
@@ -38,11 +41,12 @@ async function main() {
     const close = () => {
       if (closing) return;
       closing = true;
-      server.close(() => { void worker.stop().then(() => pool.end()); });
+      server.close(() => { void worker.stop().then(async () => { await accounts?.close(); await pool.end(); }); });
     };
     process.once("SIGINT", close);
     process.once("SIGTERM", close);
   } catch (error) {
+    await accounts?.close();
     await pool.end();
     throw error;
   }

@@ -61,6 +61,8 @@ export interface AuthGateway {
   signUp(email: string, password: string): Promise<void>;
   signOut(scope: "local" | "all"): Promise<void>;
   resetPassword(email: string): Promise<void>;
+  completeVerification(code: string): Promise<void>;
+  completePasswordReset(code: string, password: string): Promise<void>;
   resumeSession(): Promise<Subject | null>;
   upgradeGuest(email: string, password: string): Promise<void>;
 }

@@ -1,5 +1,20 @@
 # Lokal server
 
+## Valbara lokala konton
+
+Kontointegrationen är avstängd som standard. För en separat lokal Supabase Auth-miljö krävs samtliga miljövariabler nedan i både serverns och webbens processmiljö där de är relevanta. Webbprocessen behöver endast ursprunget och API-adressen.
+
+* `JACKBOX_ACCOUNT_ORIGIN` anger webbens exakta loopback-ursprung, exempelvis `http://127.0.0.1:4173`.
+* `JACKBOX_ACCOUNT_DATABASE_URL` pekar på den lokala Supabase-databasen med `auth.users` och profilmigrationen i `supabase/migrations/20261214000100_private_profiles.sql`. Använd en betrodd serverroll med nödvändiga rättigheter. Kör migrationen uttryckligen mot rätt testdatabas.
+* `JACKBOX_SUPABASE_URL` anger den lokala Auth-gatewayens loopback-ursprung.
+* `JACKBOX_SUPABASE_PUBLISHABLE_KEY` anger den lokala miljöns publicerbara nyckel. Lägg aldrig nycklar eller anslutningssträngar i Git eller loggar.
+
+Konfigurera Auths tillåtna omdirigeringar för `/accounts/callback` med flödesparametern `verification` eller `reset` på webbens ursprung. E-post måste fångas i den lokala testmiljön. Öppna länken i samma webbläsarprofil som startade flödet inom 15 minuter. Webbens kontosida finns på `/accounts/sv` och `/accounts/en`. Konton är ännu fristående från gästens spelidentitet.
+
+Sessionsvalvet är processlokalt. Om servern startas om behöver kontot logga in igen även om ihågkomst valdes. Ingen miljö startas eller migreras automatiskt. Se [ADR 0034](../../docs/decisions/0034-local-account-adapter.md).
+
+Gästutfärdande och rumsanslutningar har separata processlokala gränser på 120 respektive 30 försök per minut och socketadress. Vid gränsen svarar API:t med 429 och `Retry-After`. Vidarebefordrade IP-rubriker används inte. Gränserna gäller loopback-prototypen och behöver omprövas för flera processer eller extern drift. Se [OWASP:s vägledning](https://cheatsheetseries.owasp.org/cheatsheets/Nodejs_Security_Cheat_Sheet.html).
+
 Serverlagret lagrar rum, sessioner, kvitton, händelser och deadlinejobb i PostgreSQL. Transaktioner låser rummet eller sessionen före kontroll av aktuell behörighet. Jobb hämtas med en återtagbar reservation och kontrolleras mot fasrevisionen innan de körs.
 
 ## Lokal drift

@@ -1,5 +1,9 @@
 # Lokalt spelrum med server
 
+Kontoflödets injicerade sessionskontroll rensar tidigare visad identitet innan återverifiering. Vid fel visas ingen tidigare kontobehörighet. Riktade prov finns i `tests/account-flow.test.ts`.
+
+Kontopanelen exponerar `completeVerification(code)` och `completePasswordReset(code, password)`. Koder och lösenord skickas direkt till gatewayn och sparas inte i panelens tillstånd. Den valbara lokala kontosidan använder en same-origin-proxy och serverhanterade kakor. Återgångssidan tar bort koden från adressfältet. Se [serverns lokala kontokonfiguration](../server/README.md).
+
 ## Inbjudningar och lobby
 
 I ett spelrum kan deltagaren kopiera länken eller markera den i fältet. Länken fyller i rumskoden på ingångssidan och spelaren väljer själv att gå med. Smeknamnet sparas i webbläsarens lokala lagring efter formulärinskickning och kan glömmas på ingångssidan. Om lagring eller urklipp är spärrat fungerar namn- och kodfälten fortfarande.

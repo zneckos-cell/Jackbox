@@ -10,11 +10,12 @@ async function unsupported(): Promise<never> {
 // Only a local fixture can simulate completion. No link, credentials or token leaves the process.
 export type FixtureMessage = {
   kind: "verify" | "reset";
+  code: string;
   complete(): boolean;
 };
 type FixtureMailbox = {
   registered: boolean;
-  deliver(message: FixtureMessage): void;
+  deliver(message: FixtureMessage): unknown;
 };
 
 // One synthetic account per isolated scenario, with multiple simulated devices.
@@ -24,12 +25,13 @@ export function createAuthFixture(clock: Clock, mailbox?: FixtureMailbox) {
   let registered = mailbox?.registered ?? true;
   let pending: FixtureMessage | undefined;
 
-  function send(kind: FixtureMessage["kind"]) {
+  async function send(kind: FixtureMessage["kind"]) {
     if (!mailbox) throw new Error("unsupportedInMock");
     const expires = clock.nowMs() + hour / 4;
     let delivered = false;
     const message: FixtureMessage = {
       kind,
+      code: crypto.randomUUID(),
       complete() {
         if (!delivered || pending !== message || clock.nowMs() >= expires) return false;
         pending = undefined;
@@ -40,7 +42,7 @@ export function createAuthFixture(clock: Clock, mailbox?: FixtureMailbox) {
     };
     pending = message;
     try {
-      mailbox.deliver(message);
+      await mailbox.deliver(message);
       delivered = true;
     } catch {
       if (pending === message) pending = undefined;
@@ -90,12 +92,20 @@ export function createAuthFixture(clock: Clock, mailbox?: FixtureMailbox) {
       async signUp(email, password) {
         if (!mailbox) return unsupported();
         if (email !== "" || password !== "") throw new Error("fixtureOnly");
-        if (!registered) send("verify");
+        if (!registered) await send("verify");
       },
       upgradeGuest: unsupported,
       async resetPassword(email) {
         if (!mailbox) return unsupported();
-        if (registered && email === "") send("reset");
+        if (registered && email === "") await send("reset");
+      },
+      async completeVerification(code) {
+        if (pending?.kind !== "verify" || pending.code !== code || !pending.complete())
+          throw new Error("invalidVerification");
+      },
+      async completePasswordReset(code, password) {
+        if (password !== "" || !pending || pending.kind !== "reset" || pending.code !== code || !pending.complete())
+          throw new Error("invalidReset");
       },
     };
 

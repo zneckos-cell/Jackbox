@@ -173,3 +173,45 @@ test("A02 failed local delivery cannot be completed", async () => {
   assert.equal(failed[0]?.complete(), false);
   await assert.rejects(gateway.signIn("", "", false), /unverifiedFixture/);
 });
+
+test("verification and reset codes are purpose-bound and single-use", async () => {
+  const { device, messages } = scenario();
+  const gateway = device().gateway;
+  await gateway.signUp("", "");
+  const verify = messages[0];
+  assert.ok(verify);
+  await assert.rejects(gateway.completePasswordReset(verify.code, ""), /invalidReset/);
+  await gateway.completeVerification(verify.code);
+  await assert.rejects(gateway.completeVerification(verify.code), /invalidVerification/);
+  assert.equal(await gateway.resumeSession(), null);
+  await gateway.signIn("", "", true);
+  await gateway.resetPassword("");
+  const reset = messages[1];
+  assert.ok(reset);
+  await assert.rejects(gateway.completeVerification(reset.code), /invalidVerification/);
+  await gateway.completePasswordReset(reset.code, "");
+  assert.equal(await gateway.resumeSession(), null);
+  await assert.rejects(gateway.completePasswordReset(reset.code, ""), /invalidReset/);
+});
+
+test("A02 asynchronous delivery failure cannot invalidate a newer verification", async () => {
+  const messages: FixtureMessage[] = [];
+  let rejectFirst: ((reason: Error) => void) | undefined;
+  const gateway = createAuthFixture(new FakeClock(), {
+    registered: false,
+    deliver(message) {
+      messages.push(message);
+      if (messages.length === 1) return new Promise<void>((_resolve, reject) => { rejectFirst = reject; });
+      return Promise.resolve();
+    },
+  })().gateway;
+  const first = gateway.signUp("", "");
+  assert.equal(messages[0]?.complete(), false);
+  await gateway.signUp("", "");
+  assert.ok(rejectFirst);
+  rejectFirst(Error("offline"));
+  await assert.rejects(first, /fixtureDeliveryFailed/);
+  assert.equal(messages[0]?.complete(), false);
+  assert.equal(messages[1]?.complete(), true);
+  assert.equal((await gateway.signIn("", "", false)).kind, "account");
+});

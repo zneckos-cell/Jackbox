@@ -1,5 +1,12 @@
 # Roadmap och leveransgrindar
 
+## Lokala konton och privata profiler · 2026-12-15
+
+* En valbar loopback-integration binder Supabase SDK, privata PostgreSQL-profiler och en processlokal sessionslagring till webbens kontosida. Gästspel och mobilprovning är fortsatt fristående.
+* HTTP-gränsen använder separata HttpOnly-kakor för session, verifiering och återställning. PKCE-lager, engångsflöden, ursprungskontroll, begränsning av försök och återkallning har lokala prov. Webbens Edge-prov använder en simulerad kontoserver.
+* Konton aktiveras bara med uttrycklig lokal konfiguration. Sessioner försvinner vid serveromstart, även med ihågkomst. Gästdata länkas inte till konton. Ingen extern drift är aktiverad.
+* Nästa verifiering gäller riktig lokal Supabase Auth med e-postfångst, migration och två webbläsarkontexter för inloggning, återställning och global utloggning. Lokal Auth-miljö saknas här. Se [serverns instruktioner](../apps/server/README.md) och [ADR 0034](decisions/0034-local-account-adapter.md). Extern drift och fysisk mobilprovning är fortsatt öppna.
+
 ## Lokal spelserver och webbläge · 2026-12-15
 
 * Mobilprovning är uppskjuten på Roberts önskemål. Lokal lobby har kopierbar inbjudningslänk, förifylld rumskod, lokalt smeknamn som kan glömmas och tydlig anslutnings- och startstatus. Länken gäller endast datorn vid loopback-drift.

@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Lokala konton och privata profiler
+
+En valbar lokal kontointegration har sessionsvalv, Supabase-adapter, privata PostgreSQL-profiler och en webbvy för inloggning och e-postflöden. Ursprungskontroll, separata flödeskakor och återkallning provas lokalt. Riktig Auth och e-postleverans återstår att verifiera.
+
 ## 2026-12-15 | Lokal spelserver och webbläge
 
 PostgreSQL lagrar rum, spelstatus och ritjournaler. Webbklienten kan spela mot den lokala servern med gästidentitet, återanslutning och behörighetsstyrd livevisning. Spelen visar resultat och galleri. En Windows-startare hanterar ett separat lokalt databaskluster.

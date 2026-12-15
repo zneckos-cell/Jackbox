@@ -11,17 +11,19 @@
     "start": "node dist/src/main.js"
   },
   "dependencies": {
-    "@jackbox/drawing-engine": "workspace:*",
-    "@jackbox/multiplayer": "workspace:*",
+    "@jackbox/authentication": "workspace:*",
     "@jackbox/draw-and-vote": "workspace:*",
+    "@jackbox/drawing-engine": "workspace:*",
     "@jackbox/drawing-relay": "workspace:*",
-    "pg": "8.23.1",
-    "@jackbox/types": "workspace:*",
     "@jackbox/game-engine": "workspace:*",
+    "@jackbox/multiplayer": "workspace:*",
+    "@jackbox/profiles": "workspace:*",
+    "@jackbox/types": "workspace:*",
+    "pg": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/pg": "8.23.1",
-    "@electric-sql/pglite": "0.6.3"
+    "@electric-sql/pglite": "0.6.3",
+    "@types/pg": "8.23.1"
   }
 }

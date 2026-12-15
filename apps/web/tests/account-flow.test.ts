@@ -14,6 +14,8 @@ function fixture(overrides: Partial<AuthGateway> = {}) {
     async signIn(email, password, remember) { calls.push(["signIn", email, password, remember]); return account; },
     async signUp() { calls.push(["signUp"]); },
     async resetPassword() { calls.push(["reset"]); },
+    async completeVerification(code) { calls.push(["verify", code]); },
+    async completePasswordReset(code, password) { calls.push(["completeReset", code, password]); },
     async signOut(scope) { calls.push(["signOut", scope]); },
     async upgradeGuest() { throw new Error("unsupported"); },
     ...overrides,
@@ -31,6 +33,21 @@ test("A01/A03 resumes, signs in with remember and signs out with selected scope"
   assert.equal(await flow.signOut("all"), true);
   assert.equal(flow.getState().subject, null);
   assert.deepEqual(calls, [["signIn", "example", "secret", true], ["signOut", "all"]]);
+});
+
+test("verification and password completion keep secrets out of state", async () => {
+  const { flow, calls } = fixture();
+  await flow.startGuest();
+  assert.equal(await flow.completeVerification("verify-secret"), true);
+  assert.equal(flow.getState().notice, "verified");
+  assert.equal(await flow.completePasswordReset("reset-secret", "new-secret"), true);
+  assert.equal(flow.getState().notice, "passwordUpdated");
+  assert.equal(JSON.stringify(flow.getState()).includes("secret"), false);
+  assert.deepEqual(calls, [["verify", "verify-secret"], ["completeReset", "reset-secret", "new-secret"]]);
+  const failed = fixture({ async completePasswordReset() { throw Error("sensitive"); } }).flow;
+  assert.equal(await failed.completePasswordReset("code", "password"), false);
+  assert.equal(failed.getState().error, "completeReset");
+  assert.equal(JSON.stringify(failed.getState()).includes("sensitive"), false);
 });
 
 test("A02 requests verification and reset without changing the guest", async () => {
@@ -51,6 +68,18 @@ test("A03 keeps the previous subject on failure and does not expose gateway erro
   assert.deepEqual(flow.getState().subject, guest);
   assert.equal(flow.getState().error, "signOut");
   assert.equal(JSON.stringify(flow.getState()).includes("secret"), false);
+});
+
+test("A03 clears a previously authenticated identity during a failed session refresh", async () => {
+  const { flow } = fixture({ async resumeSession() { throw Error("private detail"); } });
+  await flow.signIn("example", "secret", false);
+  assert.deepEqual(flow.getState().subject, account);
+  const refreshing = flow.resume();
+  assert.equal(flow.getState().subject, null);
+  assert.equal(await refreshing, false);
+  assert.equal(flow.getState().error, "resume");
+  assert.equal(flow.getState().subject, null);
+  assert.equal(JSON.stringify(flow.getState()).includes("private detail"), false);
 });
 
 test("account actions cannot race an unfinished gateway request", async () => {

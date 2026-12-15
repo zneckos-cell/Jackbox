@@ -1,4 +1,8 @@
-# Samarbetskontrakt · 0.17.0 galleriurval
+# Samarbetskontrakt · 0.18.0 kontoflöden
+
+`AuthGateway` har `completeVerification(code)` och `completePasswordReset(code, password)` för att slutföra e-postverifiering respektive återställning. Anroparen måste binda koden till ett privat, kortlivat engångsflöde med rätt syfte och PKCE-verifierare. Metoderna returnerar ingen session. Se [ADR 0034](decisions/0034-local-account-adapter.md). Äldre implementationer behöver uppdateras.
+
+## 0.17.0 galleriurval
 
 Version 0.17.0 lägger till `setGalleryQuery`, valfritt galleriurval och skaparförteckning samt reaktionsdata i avslöjanden. Äldre gallerivyer utan de valfria fälten förblir läsbara. Se [ADR 0033](decisions/0033-gallery-and-history.md).
 

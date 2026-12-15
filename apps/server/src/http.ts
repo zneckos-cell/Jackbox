@@ -3,6 +3,7 @@ import { MAX_COMMAND_BYTES, MAX_OPERATION_BYTES, parseCommand, type CommandEnvel
 import { ZodError } from "zod";
 import type { GuestIdentity } from "./identity.ts";
 import { ServerConflict, ServerDenied } from "./repository.ts";
+import { EntryRateLimiter } from "./entry-rate-limit.ts";
 
 export type CommandHandler = (subject: string, command: CommandEnvelope) => Promise<unknown>;
 export type ViewHandler = (subject: string, kind: "room" | "session", id: string) => Promise<unknown>;
@@ -33,14 +34,26 @@ async function body(req: IncomingMessage, limit = MAX_COMMAND_BYTES) {
   }
   return Buffer.concat(chunks);
 }
-export function createApi(identity: GuestIdentity, handle?: CommandHandler, view?: ViewHandler, drawings?: DrawingHandlers) {
+export function createApi(identity: GuestIdentity, handle?: CommandHandler, view?: ViewHandler, drawings?: DrawingHandlers,
+  entryLimits = new EntryRateLimiter(), accounts?: (req: import("node:http").IncomingMessage, res: ServerResponse) => Promise<boolean>) {
   return createServer(async (req, res) => {
     try {
+      if (accounts && await accounts(req, res)) return;
+      const limited = (kind: "guest" | "join") => {
+        const retry = entryLimits.check(kind, req.socket.remoteAddress);
+        if (retry === null) return false;
+        res.setHeader("retry-after", String(retry));
+        json(res, 429, { error: "unavailable" });
+        return true;
+      };
       if (req.method === "GET" && req.url === "/health") return json(res, 200, { ok: true });
       // Browser requests from other origins are rejected. Local development uses a same-origin proxy.
       if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)
         return json(res, 403, { error: "denied" });
-      if (req.method === "POST" && req.url === "/guest") return json(res, 200, { token: identity.issue() });
+      if (req.method === "POST" && req.url === "/guest") {
+        if (limited("guest")) return;
+        return json(res, 200, { token: identity.issue() });
+      }
       const galleryZip = req.method === "GET" ? /^\/sessions\/([a-zA-Z0-9-]{1,64})\/gallery\.zip$/.exec(req.url ?? "") : null;
       if (galleryZip) {
         const auth = req.headers.authorization;
@@ -112,6 +125,7 @@ export function createApi(identity: GuestIdentity, handle?: CommandHandler, view
       if (!subject) return json(res, 401, { error: "denied" });
       if (!handle) return json(res, 503, { error: "unavailable" });
       const command = parseCommand(await body(req));
+      if (command.kind === "join" && limited("join")) return;
       return json(res, 200, await handle(subject, command));
     } catch (error) {
       if (error instanceof ServerDenied) return json(res, 403, { error: "denied" });

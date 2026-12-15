@@ -1,11 +1,11 @@
 import type { AuthGateway, Subject } from "@jackbox/types";
 
-export type AccountAction = "resume" | "guest" | "signIn" | "signUp" | "reset" | "signOut";
+export type AccountAction = "resume" | "guest" | "signIn" | "signUp" | "reset" | "signOut" | "verify" | "completeReset";
 export type AccountFlowState = {
   subject: Subject | null;
   pending: AccountAction | null;
   error: AccountAction | null;
-  notice: "verificationRequested" | "resetRequested" | null;
+  notice: "verificationRequested" | "resetRequested" | "verified" | "passwordUpdated" | null;
 };
 
 // Credentials are passed directly to the gateway and never retained in state.
@@ -29,7 +29,11 @@ export function createAccountFlow(gateway: AuthGateway) {
   }
   return {
     getState: snapshot,
-    resume: () => run("resume", async () => { state = { ...state, subject: await gateway.resumeSession() }; }),
+    resume: () => run("resume", async () => {
+      // A failed session check must not leave a previously authenticated identity visible.
+      state = { ...state, subject: null };
+      state = { ...state, subject: await gateway.resumeSession() };
+    }),
     startGuest: () => run("guest", async () => { state = { ...state, subject: await gateway.startGuest() }; }),
     signIn: (email: string, password: string, remember: boolean) => run("signIn", async () => {
       state = { ...state, subject: await gateway.signIn(email, password, remember) };
@@ -41,6 +45,14 @@ export function createAccountFlow(gateway: AuthGateway) {
     resetPassword: (email: string) => run("reset", async () => {
       await gateway.resetPassword(email);
       state = { ...state, notice: "resetRequested" };
+    }),
+    completeVerification: (code: string) => run("verify", async () => {
+      await gateway.completeVerification(code);
+      state = { ...state, notice: "verified" };
+    }),
+    completePasswordReset: (code: string, password: string) => run("completeReset", async () => {
+      await gateway.completePasswordReset(code, password);
+      state = { ...state, notice: "passwordUpdated" };
     }),
     signOut: (scope: "local" | "all") => run("signOut", async () => {
       await gateway.signOut(scope);
