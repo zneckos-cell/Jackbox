@@ -2,6 +2,9 @@
 
 ## Lokal spelserver och webbläge · 2026-12-15
 
+* Mobilprovning är uppskjuten på Roberts önskemål. Lokal lobby har kopierbar inbjudningslänk, förifylld rumskod, lokalt smeknamn som kan glömmas och tydlig anslutnings- och startstatus. Länken gäller endast datorn vid loopback-drift.
+* Nästa arbete utanför mobilprovningen gäller konton och e-post i en separat testmiljö. Val av extern drift och eventuell publicering behöver Roberts beslut.
+
 * Den lokala API-processen använder PostgreSQL för rum, sessioner, kvitton, ritjournaler och deadlinejobb. Gästtoken utfärdas av servern. Webbens lokala session skyddas med en krypterad HttpOnly-cookie.
 * Rita & rösta och Ritstafett har serverstyrda faser, frysta bilder, resultat och galleri. Närvarokontrollen hanterar återanslutning och värdbyte. Livevisning skickar behörighetskontrollerade bildkompositer.
 * Windows-startaren skapar ett separat lokalt kluster med SCRAM och DPAPI-skyddade hemligheter. Se [lokal start](../apps/server/LOCAL_SETUP.md). Riktig PostgreSQL och separata webbläsarkontexter har provats. Testkommandon och begränsningar finns i [testloggen](TESTING.md).

@@ -69,10 +69,23 @@ test("local network drawing restores saves and submits through the web gateway",
   const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
   t.after(() => browser.close());
   const context = await browser.newContext();
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (value: string) => {
+      document.documentElement.dataset.copiedInvite = value;
+    } } });
+  });
   const page = await context.newPage();
-  await page.goto(new URL("/play/en", url).href);
+  await page.goto(new URL(`/play/en?code=${room.code}`, url).href);
+  assert.equal(await page.locator('[name="code"]').inputValue(), room.code);
   await page.locator('[name="name"]').fill("Robin");
   await page.getByRole("button", { name: "Create room" }).click();
+  assert.ok(await page.locator("#invite-link").count(), await page.locator("body").innerText());
+  assert.equal(await page.locator("#invite-link").inputValue(), new URL(`/play/en?code=${room.code}`, url).href);
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await page.getByText("Link copied").waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.copiedInvite),
+    new URL(`/play/en?code=${room.code}`, url).href);
+  assert.equal(await page.evaluate(() => localStorage.getItem("jackbox.guestNickname")), "Robin");
   await page.getByRole("link", { name: "Draw", exact: true }).click();
   await page.locator("#submit").waitFor();
   await page.waitForFunction(() => !document.querySelector<HTMLButtonElement>("#submit")?.disabled);
@@ -135,4 +148,10 @@ test("local network drawing restores saves and submits through the web gateway",
   await page.locator("#submit").click();
   await page.waitForURL("**/play/en");
   assert.equal(submitted, true);
+  await context.clearCookies();
+  await page.goto(new URL("/play/en", url).href);
+  assert.equal(await page.locator('[name="name"]').inputValue(), "Robin");
+  await page.getByRole("button", { name: "Forget nickname" }).click();
+  assert.equal(await page.locator('[name="name"]').inputValue(), "");
+  assert.equal(await page.evaluate(() => localStorage.getItem("jackbox.guestNickname")), null);
 });

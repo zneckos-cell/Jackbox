@@ -1,5 +1,11 @@
 # Lokalt spelrum med server
 
+## Inbjudningar och lobby
+
+I ett spelrum kan deltagaren kopiera länken eller markera den i fältet. Länken fyller i rumskoden på ingångssidan och spelaren väljer själv att gå med. Smeknamnet sparas i webbläsarens lokala lagring efter formulärinskickning och kan glömmas på ingångssidan. Om lagring eller urklipp är spärrat fungerar namn- och kodfälten fortfarande.
+
+Den lokala startaren lyssnar på loopback. Länken fungerar därför på samma dator tills en separat nätverksmiljö har konfigurerats. Lobbyvyn visar aktiva spelare och åskådare separat samt anslutnings- och startstatus.
+
 Efter att den lokala API-servern har migrerats och startats enligt [serverns instruktioner](../server/README.md), kör `pnpm --filter @jackbox/web preview` och öppna /play/sv eller /play/en. Webben använder http://127.0.0.1:3001 som standard. En annan lokal adress kan anges med JACKBOX_API_URL.
 
 Skapa rum i en webbläsarprofil och gå med via koden i en annan profil eller separat webbläsarkontext. Vanliga flikar i samma profil delar gästidentitet. Lobby och spel hämtar status var tredje sekund och uppdateras när vyn ändras. Gästtoken ligger i en AES-256-GCM-krypterad HttpOnly-cookie. Formulär skyddas med en sessionsbunden CSRF-token. Sätt JACKBOX_WEB_SECRET till minst 32 slumpmässiga byte och bevara värdet vid omstart för att behålla gästidentiteten. Utan värdet används en tillfällig processnyckel för lokala prov.

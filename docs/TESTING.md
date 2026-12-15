@@ -2,6 +2,10 @@
 
 ## Lokal spelserver och webbläge · 2026-12-15
 
+Inbjudningsprov kontrollerar giltig och ogiltig kod, att öppning saknar sidoeffekter på medlemskap, kopiering, sparat och glömt smeknamn samt startknappens beredskapsvillkor. `pnpm --filter @jackbox/web run test:local-play-browser` passerade i Edge med mockad spelserver.
+
+Hela arbetsytans `pnpm --config.verify-deps-before-run=false check` och det separata PostgreSQL/Edge-provet passerade efter lobbyändringarna. PostgreSQL-provet kördes utan utdataomdirigering eftersom omdirigering kan hålla Windows-processens rör öppet.
+
 `pnpm --filter @jackbox/server run check:module` provar SQL, autentisering, behörighet, deadlinejobb, ritning, livevisning och närvaro med isolerad PGlite. `pnpm --filter @jackbox/web run test:local-play-browser` provar det lokala spelläget i en webbläsare.
 
 Proven i `apps/server/tests/real-postgres/` kräver en separat loopback-databas och `JACKBOX_TEST_PG_URL`. `verify.mjs write` provar samtidiga anslutningar och kvitton. Efter databasomstart provar `verify.mjs read` beständighet och återställning av deadlinejobb. `http-smoke.mjs` och `browser-smoke.mjs` provar API respektive två webbläsarkontexter mot riktig PostgreSQL. Använd aldrig en databas med egna data för dessa skrivande prov.

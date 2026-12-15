@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { defaultGalleryQuery, GalleryQuery, type GameView, type Locale, type RoomSnapshot } from "@jackbox/types";
+import { defaultGalleryQuery, GalleryQuery, RoomCode, type GameView, type Locale, type RoomSnapshot } from "@jackbox/types";
 import { PreviewSegment } from "@jackbox/types/drawing";
 import { gameDrawingPage } from "./drawing-page.ts";
 import { defaultSettings, LocalGameGateway } from "./local-game-gateway.ts";
@@ -9,10 +9,16 @@ import { lobbyControlCommand, lobbyControls } from "./local-lobby-settings.ts";
 
 export const localPlayLabels = {
   sv: { title: "Lokalt spelrum", name: "Smeknamn", code: "Rumskod", create: "Skapa rum", join: "Gå med",
+    invite: "Inbjudningslänk", copy: "Kopiera länk", copied: "Länken kopierad", selectLink: "Markera och kopiera länken", forget: "Glöm smeknamn",
+    active: "Spelare", spectators: "Åskådare", connected: "Ansluten", disconnected: "Frånkopplad", you: "Du",
+    startHint: "Alla aktiva spelare måste vara redo innan start kan bekräftas.",
     ready: "Redo", unready: "Inte redo", start: "Bekräfta start", refresh: "Uppdatera", leave: "Lämna rum",
     players: "Deltagare", host: "Värd", confirmed: "Start bekräftad", waiting: "Väntar", error: "Åtgärden misslyckades. Uppdatera och försök igen.",
     phase: "Spelfas", switch: "English", back: "Till provsidan", offline: "Den lokala servern är inte tillgänglig." },
   en: { title: "Local game room", name: "Nickname", code: "Room code", create: "Create room", join: "Join",
+    invite: "Invitation link", copy: "Copy link", copied: "Link copied", selectLink: "Select and copy the link", forget: "Forget nickname",
+    active: "Players", spectators: "Spectators", connected: "Connected", disconnected: "Disconnected", you: "You",
+    startHint: "All active players must be ready before confirming the start.",
     ready: "Ready", unready: "Not ready", start: "Confirm start", refresh: "Refresh", leave: "Leave room",
     players: "Participants", host: "Host", confirmed: "Start confirmed", waiting: "Waiting", error: "Action failed. Refresh and try again.",
     phase: "Game phase", switch: "Svenska", back: "Back to preview", offline: "The local server is unavailable." },
@@ -216,11 +222,17 @@ export function localPlayHandler(gateway: LocalGameGateway) {
       }
       return true;
     }
-    const route = /^\/play\/(sv|en)$/.exec(req.url ?? "");
+    const route = /^\/play\/(sv|en)(?:\?[^#]*)?$/.exec(req.url ?? "");
     if (!route) return false;
+    if ((req.method !== "GET" && req.method !== "POST") || (req.method === "POST" && req.url?.includes("?"))) {
+      res.writeHead(405).end(); return true;
+    }
     const locale: Locale = route[1] === "en" ? "en" : "sv";
     const t = localPlayLabels[locale];
+    const requestedCode = new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("code")?.trim().toUpperCase() ?? "";
+    const inviteCode = RoomCode.safeParse(requestedCode);
     res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "same-origin");
     res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
     let session = cookies.decode(req.headers.cookie) ?? undefined;
     let error = "";
@@ -312,7 +324,7 @@ export function localPlayHandler(gateway: LocalGameGateway) {
       } catch { error = t.error; }
     }
     const csrf = `<input type="hidden" name="csrf" value="${session?.csrf ?? ""}">`;
-    const form = (action: string, label: string) => `<form method="post">${csrf}<button name="action" value="${action}">${label}</button></form>`;
+    const form = (action: string, label: string, disabled = false) => `<form method="post">${csrf}<button name="action" value="${action}"${action === "start" ? ' aria-describedby="start-hint"' : ""}${disabled ? " disabled" : ""}>${label}</button></form>`;
     const g = gameLabels[locale];
     const gameForm = (action: string, label: string, value = "") =>
       `<form method="post">${csrf}<input type="hidden" name="revision" value="${view?.phaseRevision ?? 0}">
@@ -441,26 +453,40 @@ export function localPlayHandler(gateway: LocalGameGateway) {
       }
       return html;
     }
+    const me = room?.players.find((p) => p.playerId === session?.playerId);
+    const active = room?.players.filter((p) => p.role === "active") ?? [];
+    const canConfirm = active.length >= 2 && active.every((p) => p.connected && p.ready);
+    const playerList = (role: "active" | "spectator") => {
+      const players = room?.players.filter((p) => p.role === role) ?? [];
+      if (!players.length) return "";
+      return `<section><h2>${role === "active" ? t.active : t.spectators}</h2><ul>${players.map((p) =>
+        `<li>${escapeHtml(p.nickname)}${p.isHost ? ` · ${t.host}` : ""}${p.playerId === me?.playerId ? ` · ${t.you}` : ""} · ${p.connected ? t.connected : t.disconnected} · ${p.startConfirmed ? t.confirmed : p.ready ? t.ready : t.waiting}</li>`).join("")}</ul></section>`;
+    };
     const content = room ? `
       <h2>${t.code} <strong>${escapeHtml(room.code)}</strong></h2>
-      <h2>${t.players}</h2><ul>${room.players.map((p) => `<li>${escapeHtml(p.nickname)} ${p.isHost ? t.host : ""} · ${p.startConfirmed ? t.confirmed : p.ready ? t.ready : t.waiting}</li>`).join("")}</ul>
+      <label>${t.invite}<input id="invite-link" readonly value="/play/${locale}?code=${room.code}"></label>
+      <button type="button" id="copy-invite" data-copied="${t.copied}" data-select="${t.selectLink}">${t.copy}</button>
+      <span id="invite-status" role="status"></span>
+      ${playerList("active")}${playerList("spectator")}
       ${view ? gameContent(view) : `
       ${lobbyControls(room, session?.playerId, locale, session?.csrf ?? "")}
-      ${form("ready", room.players.find((p) => p.playerId === session?.playerId)?.ready ? t.unready : t.ready)}
-      ${form("start", t.start)}`}
+      ${me?.role === "active" ? `${form("ready", me.ready ? t.unready : t.ready, !me.connected)}
+      <p id="start-hint">${t.startHint}</p>${form("start", t.start, !canConfirm || !!me.startConfirmed || !me.connected)}` : ""}`}
       ${form("leave", t.leave)}
       <a href="/play/${locale}">${t.refresh}</a>`
-      : `<form method="post">${csrf}
+      : `<form method="post" action="/play/${locale}" id="guest-entry">${csrf}
       <label>${t.name}<input name="name" maxlength="32" required autocomplete="nickname"></label>
-      <label>${t.code}<input name="code" maxlength="6" autocomplete="off"></label>
+      <button type="button" id="forget-name">${t.forget}</button>
+      <label>${t.code}<input name="code" maxlength="6" autocomplete="off" value="${inviteCode.success ? inviteCode.data : ""}"></label>
       <button name="action" value="create">${t.create}</button>
       <button name="action" value="join">${t.join}</button></form>`;
     if (session) res.setHeader("Set-Cookie", cookies.header(session));
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><html lang="${locale}"><head>
       <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.title}</title>
+      <script type="module" src="/local-invites.js"></script>
       ${room ? '<script type="module" src="/local-heartbeat.js"></script>' : ""}
       <style>body{background:#121722;color:#f5f7fc;font:1rem system-ui;margin:2rem auto;max-width:38rem;padding:1rem}a{color:#bdb2ff}button,input{font:inherit;padding:.7rem;margin:.3rem;border-radius:.4rem}label{display:block}button{cursor:pointer}form{margin:.5rem 0}.result-image,article img{max-width:100%;height:auto}</style></head>
-      <body data-heartbeat="${room ? "view" : ""}" data-signature="${room ? viewSignature(room, view) : ""}"><main><nav><a href="/play/${locale === "sv" ? "en" : "sv"}">${t.switch}</a> · <a href="/">${t.back}</a></nav>
+      <body data-heartbeat="${room ? "view" : ""}" data-signature="${room ? viewSignature(room, view) : ""}"><main><nav><a href="/play/${locale === "sv" ? "en" : "sv"}${!room && inviteCode.success ? `?code=${inviteCode.data}` : ""}">${t.switch}</a> · <a href="/">${t.back}</a></nav>
       <h1>${t.title}</h1>${error ? `<p role="alert">${error}</p>` : ""}${content}</main></body></html>`);
     return true;
   };

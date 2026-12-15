@@ -37,6 +37,7 @@ const drawingUiSession = import.meta.resolve("@jackbox/drawing-ui/session");
 const types = import.meta.resolve("@jackbox/types/drawing");
 const zod = pathToFileURL(createRequire(types).resolve("zod"));
 const modules = new Map([
+  ["/local-invites.js", new URL("./local-invites.js", import.meta.url)],
   ["/local-game-drawing.js", new URL("./local-game-drawing.js", import.meta.url)],
   ["/local-live-view.js", new URL("./local-live-view.js", import.meta.url)],
   ["/local-heartbeat.js", new URL("./local-heartbeat.js", import.meta.url)],

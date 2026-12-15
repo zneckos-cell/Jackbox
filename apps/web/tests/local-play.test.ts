@@ -82,8 +82,12 @@ test("local web flow keeps separate guest identities through create join ready s
     const guest = await browser();
     assert.equal((await host.post("create", { name: "Robin" })).status, 303);
     assert.equal((await guest.post("join", { name: "Sam", code: room.code })).status, 303);
+    const waiting = await host.refresh();
+    assert.match(waiting, /value="start" aria-describedby="start-hint" disabled/);
+    assert.match(waiting, /Spelare/);
     await host.post("ready");
     await guest.post("ready");
+    assert.match(await host.refresh(), /value="start" aria-describedby="start-hint">/);
     await host.post("start");
     await guest.post("start");
     assert.deepEqual(commands, ["createRoom", "join", "setReady", "setReady", "confirmStart", "confirmStart"]);
@@ -91,6 +95,15 @@ test("local web flow keeps separate guest identities through create join ready s
     assert.match(await guest.refresh(), /Robin/);
     assert.equal(guests, 2);
     assert.ok(room.players.every((p) => p.ready && p.startConfirmed));
+    const beforeInvite = [...commands];
+    const invite = await fetch(`${url}?code=${room.code.toLowerCase()}`);
+    const inviteHtml = await invite.text();
+    assert.ok(inviteHtml.includes(`name="code" maxlength="6" autocomplete="off" value="${room.code}"`));
+    assert.equal(invite.headers.get("referrer-policy"), "same-origin");
+    assert.deepEqual(commands, beforeInvite);
+    const invalidInvite = await (await fetch(`${url}?code=%22%3E%3Cscript%3E`)).text();
+    assert.ok(!invalidInvite.includes('<script>'));
+    assert.equal((await fetch(`${url}?code=${room.code}`, { method: "POST" })).status, 405);
   } finally { server.close(); }
 });
 
