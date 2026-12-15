@@ -4,6 +4,8 @@
 
 2026-12-14 · Första filterprototypen avgränsas i [ADR 0007](decisions/0007-local-invert-filter.md): invert på ett enskilt olåst lager med tillfällig preview och journalförd commit. Det är ett tekniskt förslag för motorprovet och uppfyller inte D05.
 
+2026-12-15 · Den lokala editorprototypen provar verktygsgenvägar och Ctrl/Cmd-historik enligt [ADR 0010](decisions/0010-editor-shortcuts.md). Mappningen är inte ett produktbeslut.
+
 ## Beslutade funktioner från samtalet
 | ID | Beslut |
 | --- | --- |

@@ -28,7 +28,7 @@ En fristående ritmotor utan beroende till React, spel, rum eller nätverk. draw
 | Zoom | Exakt lokal viewport, panorering; inga permanenta dokumentändringar |
 | Tangentbordsgenvägar | Korta, dokumenterade, ignoreras i textfält |
 
-Föreslagna genvägar: P penna, B pensel, E sudd, G fyll, I pipett, L linje, R rektangel, O cirkel, T text, Ctrl+Z ångra, Ctrl+Y och Ctrl+Shift+Z gör om, +/minus penselstorlek, Ctrl+mushjul zoom, Space+drag panorering, Esc avbryt. Anpassa för macOS och undvik konflikt med webbläsaren. Textverktygets inmatning fångar inte ritgenvägar.
+FÖRSLAG, prototypat lokalt enligt [ADR 0010](decisions/0010-editor-shortcuts.md): P penna, B pensel, E sudd, G fyll, I pipett, L linje, R rektangel, O cirkel, T text, Ctrl/Cmd+Z ångra, Ctrl/Cmd+Y och Ctrl/Cmd+Shift+Z gör om. +/minus penselstorlek, Ctrl+mushjul zoom, Space+drag panorering och Esc avbryt återstår. Anpassa för macOS och undvik konflikt med webbläsaren. Textverktygets inmatning fångar inte ritgenvägar.
 
 ## Rendering, koordinater och input
 FÖRSLAG: standardyta i spel 1920×1080 logiska bildpixlar, samma 16:9-proportioner för alla. Visuell storlek skalas, koordinater normaliseras eller anges explicit i dokumentpixlar oberoende av CSS/devicePixelRatio. Zoom/pan är lokal vy; spara inte i exporterad bild. Använd pointer events, capture och pointercancel; stör inte touchscroll utanför canvas. Stöd mus, pekskärm, ritplatta. Förhindra att pekgest avslutar en inkorrekt operation. Tryckdata används där enhet tillåter. Bundna/exporterbara teckensnitt så text blir konsekvent på åskådare.

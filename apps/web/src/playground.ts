@@ -1,6 +1,7 @@
 import { createPenDocument, bindPenCanvas } from "@jackbox/drawing-engine";
 import { loadPenJournal, savePenJournal } from "@jackbox/drawing-engine/journal";
 import { bindEditorMode } from "@jackbox/drawing-ui/mode";
+import { bindEditorShortcuts } from "@jackbox/drawing-ui/shortcuts";
 import {
   DrawingId,
   LayerId,
@@ -836,22 +837,21 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   redo.onclick = () => {
     if (engine.redo().ok) view.refresh();
   };
-  window.addEventListener("keydown", (event) => {
-    if (
-      clearDialog.open ||
-      event.target instanceof HTMLInputElement ||
-      event.target instanceof HTMLSelectElement ||
-      event.altKey ||
-      !(event.ctrlKey || event.metaKey)
-    )
-      return;
-    const key = event.key.toLowerCase();
-    if (key !== "z" && key !== "y") return;
-    event.preventDefault();
-    (key === "y" || event.shiftKey ? redo : undo).click();
+  const shortcuts = bindEditorShortcuts({
+    target: window,
+    shouldIgnore: () => clearDialog.open,
+    selectTool(selected) {
+      tool.value = selected;
+      tool.dispatchEvent(new Event("change", { bubbles: true }));
+    },
+    undo: () => undo.click(),
+    redo: () => redo.click(),
   });
   window.addEventListener("pagehide", (e) => {
-    if (!e.persisted) view.dispose();
+    if (!e.persisted) {
+      shortcuts.destroy();
+      view.dispose();
+    }
   });
 }
 let draft: Draft | null = null;

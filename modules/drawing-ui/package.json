@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Reusable drawing editor UI primitives",
   "exports": {
-    "./mode": "./dist/editor-mode.js"
+    "./mode": "./dist/editor-mode.js",
+    "./shortcuts": "./dist/editor-shortcuts.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

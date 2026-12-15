@@ -2,7 +2,9 @@
 
 `@jackbox/drawing-ui/mode` exporterar `bindEditorMode`, ett ramverksfritt UI-controller för enkelt/avancerat läge. Den visar eller döljer avancerade paneler, uppdaterar knapp/status med anroparens svenska och engelska labels och tar bort sin click-lyssnare genom `destroy()`. Den tar inte emot canvas eller engine och kan därför inte ändra ritning eller historik.
 
-Webbens lokala rityta använder controllern. Dess Edge-prov bevisar att samma canvas, pixlar, revision och undo/redo består vid lägesbyte. En full editor med alla verktyg, färger, zoom, shortcuts, touch, layout/paneler och readonly canvas är fortsatt planerad; modulen innehåller ännu bara detta modeflöde.
+`@jackbox/drawing-ui/shortcuts` exporterar `bindEditorShortcuts` för den lokala genvägsprototypen enligt [ADR 0010](../../docs/decisions/0010-editor-shortcuts.md). Den översätter verktygsbokstäver och Ctrl/Cmd+Z/Y till callbacks, ignorerar redigerbara fält och har `destroy()` för att ta bort tangentlyssnaren. Den tar inte emot engine, canvas eller användartext.
+
+Webbens lokala rityta använder båda controllrarna. Edge-proven kontrollerar att verktygsväxling fungerar, att textinmatning inte fångas och att samma canvas, pixlar, revision och undo/redo består vid lägesbyte. En full editor med färger, zoom, touch, full layout/paneler och readonly canvas är fortsatt planerad.
 
 Kör `pnpm --filter @jackbox/drawing-ui run check:module` för lint, typkontroll, bygge och controllerprov.
 

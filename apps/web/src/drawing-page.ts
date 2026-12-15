@@ -5,6 +5,7 @@ import { drawingMessages, drawingTools } from "../../../modules/localization/ind
 
 const engine = import.meta.resolve("@jackbox/drawing-engine");
 const drawingUiMode = import.meta.resolve("@jackbox/drawing-ui/mode");
+const drawingUiShortcuts = import.meta.resolve("@jackbox/drawing-ui/shortcuts");
 const types = import.meta.resolve("@jackbox/types/drawing");
 const zod = pathToFileURL(createRequire(types).resolve("zod"));
 const modules = new Map([
@@ -12,6 +13,7 @@ const modules = new Map([
   ["/modules/localization/index.js", new URL("../../../modules/localization/index.js", import.meta.url)],
   ["/engine/index.js", new URL(engine)],
   ["/drawing-ui/mode.js", new URL(drawingUiMode)],
+  ["/drawing-ui/shortcuts.js", new URL(drawingUiShortcuts)],
   ["/engine/storage/journal.js", new URL(import.meta.resolve("@jackbox/drawing-engine/journal"))],
   ["/engine/input/canvas.js", new URL("input/canvas.js", engine)],
   ["/engine/tools/shapes/render.js", new URL("tools/shapes/render.js", engine)],
@@ -37,7 +39,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string) {
   return `<!doctype html><html lang="${locale}"><head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>${t.title}</title><style nonce="${nonce}">${styles}</style>
- <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
+ <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
  <script type="module" src="/playground.js"></script>
  </head><body>
  <main class="studio">

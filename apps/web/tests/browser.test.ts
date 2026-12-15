@@ -205,6 +205,37 @@ test("D02 simple and advanced modes preserve the same drawing and undo history",
   assert.deepEqual(errors, []);
 });
 
+test("D01 drawing shortcuts select tools and leave text entry alone", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const shortcutsModule = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/drawing-ui/shortcuts.js",
+  );
+  await page.goto(new URL("/draw/sv", url).href);
+  assert.equal((await shortcutsModule).status(), 200);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.locator("#modeStatus").click();
+  const shortcuts: [string, string][] = [
+    ["p", "pen"], ["b", "brush"], ["e", "eraser"], ["g", "fill"], ["i", "picker"],
+    ["l", "line"], ["r", "rectangle"], ["o", "ellipse"], ["t", "text"],
+  ];
+  for (const [key, tool] of shortcuts) {
+    await page.keyboard.press(key);
+    assert.equal(await page.locator("#tool").inputValue(), tool);
+  }
+  const caption = page.locator("#caption");
+  await caption.fill("text");
+  await caption.press("p");
+  assert.equal(await caption.inputValue(), "textp");
+  assert.equal(await page.locator("#tool").inputValue(), "text");
+});
+
 test("D05 invert preview, original, commit and history survive journal reload", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());
