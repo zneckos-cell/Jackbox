@@ -8,7 +8,7 @@ import { encodePenJournal, restorePenJournal } from "../src/storage/journal.ts";
 const target = LayerId.parse(crypto.randomUUID());
 const origin = { x: 0, y: 0, pressure: 1 };
 const invert = { target, preset: "invert", intensity: 1 } as const;
-function fixture(locked = false, engineVersion: "0.1.0" | "0.2.0" | "0.3.0" | "0.4.0" | "0.5.0" | "0.6.0" = "0.1.0") {
+function fixture(locked = false, engineVersion: "0.1.0" | "0.2.0" | "0.3.0" | "0.4.0" | "0.5.0" | "0.6.0" | "0.7.0" = "0.1.0") {
   const initial = DrawingDocument.parse({
     drawingId: crypto.randomUUID(),
     formatVersion: 1,
@@ -388,5 +388,40 @@ test("D05 mixed color filters retain ordered RGB processing", () => {
     for (const filter of filters)
       sequential = transformColor({ kind: "rgb", filters: [filter] }, sequential[0], sequential[1], sequential[2]);
     assert.deepEqual(transformColor(table, 31, 127, 220), sequential);
+  }
+});
+
+test("D05 vivid preserves alpha and survives preview, history and journal", async () => {
+  const { engine, ops, initial, dot, operation } = fixture(false, "0.7.0");
+  dot("#c8643280");
+  const vivid = { target, preset: "vivid", intensity: 1 } as const;
+  const revision = engine.getDocumentMeta().revision;
+  assert.ok(engine.previewFilter(vivid).ok);
+  assert.equal(engine.sampleColor(origin), "#ff4c0080");
+  assert.equal(engine.getDocumentMeta().revision, revision);
+  engine.cancelFilterPreview();
+  assert.equal(engine.sampleColor(origin), "#c8643280");
+  assert.ok(engine.previewFilter({ ...vivid, intensity: 0.5 }).ok);
+  assert.equal(engine.sampleColor(origin), "#ee580d80");
+  engine.cancelFilterPreview();
+  assert.ok(engine.previewFilter(vivid).ok);
+  assert.ok(engine.commitFilter().ok);
+  assert.ok(engine.undo().ok);
+  assert.equal(engine.sampleColor(origin), "#c8643280");
+  assert.ok(engine.redo().ok);
+  assert.equal(engine.sampleColor(origin), "#ff4c0080");
+  assert.ok(engine.applyOperation(operation("filterRemove", { index: 0 })).ok);
+  assert.equal(engine.sampleColor(origin), "#c8643280");
+  assert.ok(engine.undo().ok);
+  const restored = await restorePenJournal(await encodePenJournal(initial, ops), initial.drawingId);
+  assert.equal(restored.engine.sampleColor(origin), "#ff4c0080");
+});
+
+test("D05 vivid requires engine version 0.7", () => {
+  for (const version of ["0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.6.0"] as const) {
+    const { engine, operation } = fixture(false, version);
+    const vivid = { target, preset: "vivid", intensity: 1 } as const;
+    assert.equal(engine.previewFilter(vivid).ok, false);
+    assert.equal(engine.applyOperation(operation("filterApply", vivid)).ok, false);
   }
 });

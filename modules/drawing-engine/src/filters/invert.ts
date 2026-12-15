@@ -19,6 +19,13 @@ export function transformColor(table: ColorTable | undefined, red: number, green
       red = Math.round(red + filter.intensity * (luminance - red));
       green = Math.round(green + filter.intensity * (luminance - green));
       blue = Math.round(blue + filter.intensity * (luminance - blue));
+    } else if (filter.preset === "vivid") {
+      const luminance = 0.299 * red + 0.587 * green + 0.114 * blue;
+      const saturate = (channel: number) => Math.round(Math.min(255, Math.max(0,
+        luminance + (channel - luminance) * (1 + filter.intensity))));
+      red = saturate(red);
+      green = saturate(green);
+      blue = saturate(blue);
     } else if (filter.preset === "contrast") {
       const contrast = (channel: number) => Math.round(Math.min(255, Math.max(0,
         127.5 + (channel - 127.5) * (1 + filter.intensity))));
@@ -45,7 +52,7 @@ export function channelTable(
 ): ColorTable | undefined {
   const applicable = filters.filter((filter) => filter.target === target);
   if (preview?.target === target) applicable.push(preview);
-  if (applicable.some((filter) => filter.preset === "grayscale" || filter.preset === "sepia"))
+  if (applicable.some((filter) => filter.preset === "grayscale" || filter.preset === "sepia" || filter.preset === "vivid"))
     return { kind: "rgb", filters: applicable } satisfies FilterPipeline;
   let table: Uint8Array | undefined;
   function append(filter: Filter) {

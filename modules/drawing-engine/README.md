@@ -567,3 +567,7 @@ Från engineVersion 0.5 kan `filterRemove` ta bort ett enskilt filter via dess i
 ## Lagerblandning
 
 Dokumentversion 0.6 stöder normal, multiply, screen och overlay via layerBlend. Låsta lager skyddas. Blandningen använder rak RGB och källans och underlagets alfa. Icke normala lägen använder full komposition utan normalvägens snabbcache. Historik och journal återspelar operationerna. Äldre dokument behåller tidigare funktioner.
+
+## Starka färger
+
+Från engineVersion 0.7 ökar vivid mättnaden med faktorn 1 plus intensiteten. Luminansen beräknas som 0,299 R + 0,587 G + 0,114 B. Varje kanal flyttas från luminansen med faktorn, begränsas till 0–255 och avrundas. Alfa bevaras. Förhandsvisning, historik och journal använder samma transform i filterordning. Äldre dokument avvisar vivid.

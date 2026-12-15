@@ -227,6 +227,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       !(payload.preset === "invert" ||
         (payload.preset === "grayscale" && (doc.engineVersion === "0.2.0" || doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0")) ||
         (payload.preset === "sepia" && (doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0")) ||
+        (payload.preset === "vivid" && ["0.7.0"].includes(doc.engineVersion as string)) ||
         (payload.preset === "contrast" && (doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0"))) ||
       unfinishedStroke() ||
       drag
