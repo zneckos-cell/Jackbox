@@ -580,3 +580,7 @@ Spatiala filter kräver helrasterkomposition när källan ändras. Oförändrade
 ## Lokal oskärpa
 
 Blur använder ett radie 3 stort boxfilter med klippta bildkanter och alfaviktat RGB-medel. Intensiteten interpolerar med ursprungsfärgen och varje pixel behåller sin alfa. Glidande summor kräver arbetsminne proportionellt mot bredden utöver resultatet. Samma spatiala kedja används för förhandsvisning, export och återspelning.
+
+## Lokal neon
+
+Neon beräknar färgskillnader mellan motsatta grannar och blandar en cyan kantbild med originalet. Alfa bevaras och genomskinliga grannar viktas bort. Intensiteten styr blandningen. Neon körs i samma spatiala filterkedja som oskärpa och pixelate, med samma cachegräns. Förhandsvisning, historik och journal använder samma ordning.

@@ -3,6 +3,7 @@ import type { UniformBlend } from "./filters/uniform-blend.ts";
 import { transformColor, type ColorTable, type FilterOperation } from "./filters/invert.ts";
 import { pixelate } from "./filters/pixelate.ts";
 import { blur } from "./filters/blur.ts";
+import { neon } from "./filters/neon.ts";
 import { floodFill } from "./tools/fill/flood.ts";
 
 export type Stroke = Extract<DrawingOperation, { kind: "stroke" }>["payload"];
@@ -84,7 +85,8 @@ export class Raster {
   filtered(filters: readonly FilterOperation["payload"][]) {
     let pixels = this.#raw.slice();
     for (const filter of filters) {
-      if (filter.preset === "blur") pixels = blur(pixels, this.width, this.height, filter.intensity);
+      if (filter.preset === "neon") pixels = neon(pixels, this.width, this.height, filter.intensity);
+      else if (filter.preset === "blur") pixels = blur(pixels, this.width, this.height, filter.intensity);
       else if (filter.preset === "pixelate") pixels = pixelate(pixels, this.width, this.height, filter.intensity);
       else {
         const table = { kind: "rgb", filters: [filter] } as const;
