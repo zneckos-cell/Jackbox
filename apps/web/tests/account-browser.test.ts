@@ -58,6 +58,21 @@ test("local account pages complete sign-in, profile and email callbacks through 
   await page.getByText("Settings saved.", { exact: true }).waitFor();
   assert.ok(calls.some((call) => call.path === "/account/profile" &&
     (call.body as { changes?: { profile?: { nickname?: string } } } | null)?.changes?.profile?.nickname === "Test player"));
+  await page.goto(new URL("/accounts/en/security", url).href);
+  await page.getByLabel("New email address").fill("new@example.invalid");
+  await page.getByLabel("Current password").last().fill("old-test-password");
+  await page.getByRole("button", { name: "Request email change" }).click();
+  await page.getByText("Check your email to confirm the address change.").waitFor();
+  await page.goto(new URL("/accounts/callback?flow=email-change&code=email-code", url).href);
+  const emailLocale = await page.locator("html").getAttribute("lang");
+  await page.getByText(emailLocale === "sv" ? "E-postbytet har bekräftats." : "Email change confirmed.").waitFor();
+  await page.goto(new URL("/accounts/en/security", url).href);
+  await page.getByLabel("Current password").first().fill("old-test-password");
+  await page.getByLabel("New password").fill("new-test-password");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await page.getByText("Password changed. Sign in again on your devices.").waitFor();
+  assert.ok(calls.some((call) => call.path === "/account/change-password" &&
+    (call.body as { currentPassword?: string } | null)?.currentPassword === "old-test-password"));
   await page.goto(new URL("/accounts/callback?flow=verification&code=verify-code", url).href);
   const callbackLocale = await page.locator("html").getAttribute("lang");
   await page.getByText(callbackLocale === "sv" ? "E-postadressen har verifierats." : "Email verified.").waitFor();

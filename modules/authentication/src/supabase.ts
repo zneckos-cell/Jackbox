@@ -1,5 +1,5 @@
 import { createClient, type User } from "@supabase/supabase-js";
-import { AccountId, Subject, type AuthGateway } from "@jackbox/types";
+import { AccountId, Subject, type AccountSecurity, type AuthGateway } from "@jackbox/types";
 
 export type AuthStorage = {
   getItem(key: string): string | null | Promise<string | null>;
@@ -32,11 +32,11 @@ function account(user: User | null) {
 }
 
 // Local evaluation only. The caller owns storage isolation, expiry, CSRF and cookie issuance.
-export function createLocalSupabaseAuth(options: LocalSupabaseAuthOptions): AuthGateway {
+export function createLocalSupabaseAuth(options: LocalSupabaseAuthOptions): AuthGateway & AccountSecurity {
   const base = loopbackUrl(options.url);
   const callback = loopbackUrl(options.callbackUrl);
   if (base.pathname !== "/" || !options.publishableKey.trim()) throw new Error("invalidAuthConfiguration");
-  function callbackFor(flow: "verification" | "reset") {
+  function callbackFor(flow: "verification" | "reset" | "email-change") {
     const url = new URL(callback);
     url.searchParams.set("flow", flow);
     return url.href;
@@ -57,7 +57,7 @@ export function createLocalSupabaseAuth(options: LocalSupabaseAuthOptions): Auth
     if (error || !data.user) throw new Error("authVerificationFailed");
     return account(data.user);
   }
-  async function clear() {
+  async function clearVerifiers() {
     // Supabase 2.120 stores PKCE verifiers in indexed slots as well as a legacy key.
     const indexKey = `${storageKey}-flows-code-verifier`;
     const raw = await options.storage.getItem(indexKey);
@@ -70,8 +70,11 @@ export function createLocalSupabaseAuth(options: LocalSupabaseAuthOptions): Auth
       }
     }
     await options.storage.removeItem(indexKey);
-    await options.storage.removeItem(storageKey);
     await options.storage.removeItem(`${storageKey}-code-verifier`);
+  }
+  async function clear() {
+    await clearVerifiers();
+    await options.storage.removeItem(storageKey);
   }
   async function complete(code: string, password?: string) {
     let exchanged = false;
@@ -102,7 +105,69 @@ export function createLocalSupabaseAuth(options: LocalSupabaseAuthOptions): Auth
     finally { await clear(); }
     if (failed) throw new Error("completionFailed");
   }
+  async function reauthenticate(currentPassword: string) {
+    if (!currentPassword || currentPassword.length > 1024) throw Error();
+    const { data: current, error } = await client.auth.getUser();
+    if (error || !current.user) throw Error();
+    const owner = account(current.user);
+    // Reauthenticate independently so a server configuration that ignores
+    // current_password cannot silently allow a stolen session to change it.
+    const check = createClient(base.origin, options.publishableKey, {
+      global: { fetch: guardedFetch },
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    let signedOutOk = false;
+    try {
+      const signed = await check.auth.signInWithPassword({ email: current.user.email ?? "", password: currentPassword });
+      if (signed.error) throw Error();
+      const verified = await check.auth.getUser();
+      if (verified.error || account(verified.data.user).accountId !== owner.accountId) throw Error();
+    } finally {
+      const signedOut = await check.auth.signOut({ scope: "local" });
+      signedOutOk = !signedOut.error;
+    }
+    if (!signedOutOk) throw Error();
+    if (!await options.storage.getItem(storageKey)) throw Error();
+    return owner;
+  }
+  async function changePassword(currentPassword: string, newPassword: string) {
+    if (!options.onPasswordReset || !newPassword || newPassword.length > 1024) throw Error("passwordChangeFailed");
+    try {
+      const owner = await reauthenticate(currentPassword);
+      const updated = await client.auth.updateUser({ password: newPassword, current_password: currentPassword });
+      if (updated.error) throw Error();
+      try {
+        const signedOut = await client.auth.signOut({ scope: "global" });
+        if (signedOut.error) throw Error();
+      } finally {
+        try { await clear(); } finally { await options.onPasswordReset(owner.accountId); }
+      }
+    } catch { throw Error("passwordChangeFailed"); }
+  }
+  async function requestEmailChange(email: string, currentPassword: string) {
+    try {
+      await reauthenticate(currentPassword);
+      await clearVerifiers();
+      const result = await client.auth.updateUser({ email }, { emailRedirectTo: callbackFor("email-change") });
+      if (result.error) throw Error();
+    } catch { throw Error("emailChangeFailed"); }
+  }
+  async function completeEmailChange(code: string) {
+    try {
+      if (!code.trim() || code.length > 2048) throw Error();
+      const owner = await verified();
+      const { data, error } = await client.auth.exchangeCodeForSession(code);
+      if (error || !data.session || !("redirectType" in data) || data.redirectType !== null) throw Error();
+      if ((await verified()).accountId !== owner.accountId) throw Error();
+    } catch {
+      await clear();
+      throw Error("emailChangeFailed");
+    }
+  }
   return {
+    changePassword,
+    requestEmailChange,
+    completeEmailChange,
     async startGuest() {
       const subject = Subject.parse(await options.startGuest());
       if (subject.kind !== "guest") throw new Error("guestRequired");

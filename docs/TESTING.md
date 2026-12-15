@@ -2,6 +2,8 @@
 
 ## Lokala konton och privata profiler · 2026-12-15
 
+Lösenordsbyte och adressbyte provas med SDK och mockad Auth. Proven kontrollerar felaktigt nuvarande lösenord, återkallning av andra sessioner, PKCE och att adresskoden bara får slutföras i rätt session. Edge-provet täcker formulären och återgången med simulerad kontoserver.
+
 Supabase SDK körs med mockad HTTP. Proven kontrollerar verifierad identitet, PKCE-lagring, kodutbyte, återställning och återkallning. Sessionsvalvet provas med riktig SDK och isolerade flöden. Serverproven kontrollerar ursprung, kakor, återanvändning, hastighetsgränser och profilbehörighet. Profiladaptern provas mot migrationen i PGlite.
 
 `pnpm --filter @jackbox/web run test:account-browser` passerade i Edge med simulerad kontoserver. Provet omfattar inloggning, profiländring, verifiering och lösenordsåterställning via webbproxyn. Ett separat HTTP-prov kör SDK:n med mockad Auth och kontrollerar att återställning spärrar sessioner. Riktig e-postleverans och Supabase Auth är ännu inte verifierade.

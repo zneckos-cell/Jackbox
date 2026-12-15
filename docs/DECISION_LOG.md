@@ -1,5 +1,7 @@
 # Beslutslogg
 
+2026-12-15 · [ADR 0035](decisions/0035-local-account-security.md) föreslår återautentiserat lösenordsbyte och bekräftat adressbyte.
+
 2026-12-15 · [ADR 0034](decisions/0034-local-account-adapter.md) beskriver lokal utvärdering av Supabase Auth och privat profillagring. Extern drift är öppen.
 
 2026-12-15 · [ADR 0033](decisions/0033-gallery-and-history.md) beskriver förslaget för galleriurval, ZIP och behörighetsstyrd rithistorik.

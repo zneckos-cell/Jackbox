@@ -9,7 +9,7 @@ Kontointegrationen är avstängd som standard. För en separat lokal Supabase Au
 * `JACKBOX_SUPABASE_URL` anger den lokala Auth-gatewayens loopback-ursprung.
 * `JACKBOX_SUPABASE_PUBLISHABLE_KEY` anger den lokala miljöns publicerbara nyckel. Lägg aldrig nycklar eller anslutningssträngar i Git eller loggar.
 
-Konfigurera Auths tillåtna omdirigeringar för `/accounts/callback` med flödesparametern `verification` eller `reset` på webbens ursprung. E-post måste fångas i den lokala testmiljön. Öppna länken i samma webbläsarprofil som startade flödet inom 15 minuter. Webbens kontosida finns på `/accounts/sv` och `/accounts/en`. Konton är ännu fristående från gästens spelidentitet.
+Konfigurera Auths tillåtna omdirigeringar för `/accounts/callback` med flödesparametern `verification`, `reset` eller `email-change` på webbens ursprung. E-post måste fångas i den lokala testmiljön. Öppna länken i samma webbläsarprofil som startade flödet inom 15 minuter. Vid adressbyte måste samma kontosession vara inloggad. Webbens kontosida finns på `/accounts/sv` och `/accounts/en`. Konton är ännu fristående från gästens spelidentitet.
 
 Sessionsvalvet är processlokalt. Om servern startas om behöver kontot logga in igen även om ihågkomst valdes. Ingen miljö startas eller migreras automatiskt. Se [ADR 0034](../../docs/decisions/0034-local-account-adapter.md).
 

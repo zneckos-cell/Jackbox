@@ -2,6 +2,9 @@
 
 ## Lokala konton och privata profiler · 2026-12-15
 
+* Kontosidan har lösenordsbyte och adressbyte med återautentisering. Lösenordsbyte spärrar lokala sessioner. Adressbyte kräver en bekräftelse i samma inloggade session. Se [ADR 0035](decisions/0035-local-account-security.md).
+* SDK-prov med mockad Auth, serverns HTTP-prov och Edge-provet för båda ändringarna passerade. Riktig leverans och bekräftelse av e-post återstår.
+
 * En valbar loopback-integration binder Supabase SDK, privata PostgreSQL-profiler och en processlokal sessionslagring till webbens kontosida. Gästspel och mobilprovning är fortsatt fristående.
 * HTTP-gränsen använder separata HttpOnly-kakor för session, verifiering och återställning. PKCE-lager, engångsflöden, ursprungskontroll, begränsning av försök och återkallning har lokala prov. Webbens Edge-prov använder en simulerad kontoserver.
 * Konton aktiveras bara med uttrycklig lokal konfiguration. Sessioner försvinner vid serveromstart, även med ihågkomst. Gästdata länkas inte till konton. Ingen extern drift är aktiverad.

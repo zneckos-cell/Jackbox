@@ -16,7 +16,7 @@ test("account HTTP client uses same-origin requests and validates responses", as
     return Response.json(path.endsWith("sign-in") || path.endsWith("session") ? { subject } :
       path.endsWith("profile") ? { profile } : {});
   };
-  const { auth, profiles } = createAccountHttpClient(async () => guest, request);
+  const { auth, profiles, security } = createAccountHttpClient(async () => guest, request);
   assert.deepEqual(await auth.startGuest(), guest);
   assert.deepEqual(await auth.signIn("email", "password", true), subject);
   assert.deepEqual(await auth.resumeSession(), subject);
@@ -28,8 +28,9 @@ test("account HTTP client uses same-origin requests and validates responses", as
   assert.deepEqual(await profiles.getMine(), profile);
   const { accountId: _id, ...changes } = profile;
   assert.deepEqual(await profiles.updateMine(changes), profile);
+  await security.changePassword("old", "new");
   assert.deepEqual(calls.map(([path]) => path), ["sign-in", "session", "sign-up", "reset", "verify",
-    "complete-reset", "sign-out", "profile", "profile"].map((path) => `/account/${path}`));
+    "complete-reset", "sign-out", "profile", "profile", "change-password"].map((path) => `/account/${path}`));
   assert.ok(calls.every(([, init]) => init?.credentials === "same-origin" && init.cache === "no-store" && init.redirect === "error"));
   assert.equal(calls[0]?.[1]?.body, JSON.stringify({ email: "email", password: "password", remember: true }));
 });

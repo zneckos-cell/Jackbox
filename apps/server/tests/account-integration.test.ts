@@ -18,6 +18,8 @@ test("HTTP accounts use isolated SDK sessions and revoke them after recovery", a
     const url = new URL(input instanceof Request ? input.url : String(input));
     assert.equal(url.origin, "http://127.0.0.1:54321");
     if (url.pathname.endsWith("/token")) {
+      if (init?.body && JSON.parse(String(init.body)).password === "wrong")
+        return Response.json({ message: "Invalid credentials" }, { status: 400 });
       if (url.searchParams.get("grant_type") === "pkce")
         assert.ok(JSON.parse(String(init?.body)).code_verifier);
       return Response.json(session);
@@ -57,5 +59,18 @@ test("HTTP accounts use isolated SDK sessions and revoke them after recovery", a
     assert.equal((await post("complete-reset", { code: "test-code", password: "new-password" }, cookie(reset))).status, 200);
     const resumed = await fetch(`${base}/session`, { headers: { cookie: sessionCookie } });
     assert.deepEqual(await resumed.json(), { subject: null });
+    const first = cookie(await post("sign-in", { email: user.email, password: "old", remember: false }));
+    const second = cookie(await post("sign-in", { email: user.email, password: "old", remember: true }));
+    assert.equal((await post("email-change", { email: "new@example.invalid", currentPassword: "wrong" }, first)).status, 401);
+    assert.equal((await post("email-change", { email: "new@example.invalid", currentPassword: "old" }, first)).status, 200);
+    assert.equal((await post("complete-email-change", { code: "code" }, second)).status, 401);
+    assert.equal((await post("complete-email-change", { code: "code" }, first)).status, 200);
+    assert.equal((await post("complete-email-change", { code: "code" }, first)).status, 401);
+    assert.equal((await post("change-password", { currentPassword: "wrong", newPassword: "new" }, first)).status, 401);
+    const changed = await post("change-password", { currentPassword: "old", newPassword: "new" }, first);
+    assert.equal(changed.status, 200);
+    assert.match(changed.headers.get("set-cookie") ?? "", /Max-Age=0/);
+    const revoked = await fetch(`${base}/session`, { headers: { cookie: second } });
+    assert.deepEqual(await revoked.json(), { subject: null });
   } finally { server.close(); }
 });

@@ -34,3 +34,7 @@ Adaptern verifierar kontot med `getUser` och kräver bekräftad e-post och en ic
 `completeVerification` och `completePasswordReset` byter koden mot en session. Återställning kräver SDK:ns recovery-markering och använder `updateUser`. Efter lösenordsbyte begärs global utloggning. `onPasswordReset` anropas direkt efter lyckat byte så att serverns egna sessioner kan spärras även om leverantörens utloggning misslyckas. Serverintegrationen måste tillhandahålla callbacken för att uppfylla detta krav.
 
 Servern måste binda callbackkoden till ett privat engångslager med rätt PKCE-verifierare och flödessyfte. SDK:ns redirectType hämtas från verifierarlagret. Förbruka lagret atomärt och kontrollera utgångstid. Verklig e-postleverans, återställningslänk och sessioner mot lokal Supabase Auth är ännu inte verifierade. Se [PKCE](https://supabase.com/docs/guides/auth/sessions/pkce-flow) och [serverguide](https://supabase.com/docs/guides/auth/server-side/advanced-guide).
+
+## Kontosäkerhet
+
+Adaptern stöder lösenordsbyte och adressbyte efter separat verifiering av nuvarande lösenord. Lösenordsbyte kräver `onPasswordReset` för återkallning av lokala sessioner. Adressbyte kräver en väntande sessionsbunden PKCE-bekräftelse. Servern ansvarar för tidsgräns, engångsanvändning och kontroll av kontoägaren. Se [ADR 0035](../../docs/decisions/0035-local-account-security.md).

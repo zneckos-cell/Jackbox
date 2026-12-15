@@ -134,6 +134,82 @@ test("password reset revokes application sessions even if provider logout fails"
   assert.deepEqual([...storage.keys()], []);
 });
 
+test("password changes require independent reauthentication and revoke sessions", async () => {
+  const { options, id, requests } = fixture();
+  const revoked: string[] = [];
+  const updates: Record<string, unknown>[] = [];
+  const gateway = createLocalSupabaseAuth({ ...options, onPasswordReset: (accountId) => { revoked.push(accountId); },
+    fetch: async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {};
+      if (url.pathname.endsWith("/token") && body.password === "wrong")
+        return Response.json({ message: "Invalid credentials" }, { status: 400 });
+      if (url.pathname.endsWith("/user") && init?.method === "PUT") updates.push(body);
+      return options.fetch(input, init);
+    },
+  });
+  await gateway.signIn("test@example.invalid", "old", false);
+  await assert.rejects(gateway.changePassword("wrong", "new"), /passwordChangeFailed/);
+  assert.equal(updates.length, 0);
+  assert.deepEqual(revoked, []);
+  await gateway.changePassword("old", "new");
+  assert.equal(updates[0]?.password, "new");
+  assert.equal(updates[0]?.current_password, "old");
+  assert.deepEqual(revoked, [id]);
+  assert.ok(requests.some((r) => r.endsWith("/logout")));
+  assert.equal(await gateway.resumeSession(), null);
+});
+
+test("password changes revoke local sessions even if global provider logout fails", async () => {
+  const { options, id } = fixture();
+  const revoked: string[] = [];
+  const gateway = createLocalSupabaseAuth({ ...options, onPasswordReset: (accountId) => { revoked.push(accountId); },
+    fetch: async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.pathname.endsWith("/logout") && url.searchParams.get("scope") === "global")
+        return Response.json({ message: "unavailable" }, { status: 500 });
+      return options.fetch(input, init);
+    },
+  });
+  await gateway.signIn("test@example.invalid", "old", false);
+  await assert.rejects(gateway.changePassword("old", "new"), /passwordChangeFailed/);
+  assert.deepEqual(revoked, [id]);
+  assert.equal(await gateway.resumeSession(), null);
+});
+
+test("email change requires reauthentication and a PKCE callback for the same account", async () => {
+  const { options, redirects, id } = fixture();
+  const updates: Record<string, unknown>[] = [];
+  let differentUser = false;
+  let switchOnExchange = false;
+  const other = randomUUID();
+  const gateway = createLocalSupabaseAuth({ ...options, fetch: async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.pathname.endsWith("/token") && init?.body && JSON.parse(String(init.body)).password === "wrong")
+      return Response.json({ message: "Invalid credentials" }, { status: 400 });
+    if (switchOnExchange && url.pathname.endsWith("/token") && url.searchParams.get("grant_type") === "pkce")
+      differentUser = true;
+    if (url.pathname.endsWith("/user") && init?.method === "PUT") updates.push(JSON.parse(String(init.body)));
+    if (differentUser && url.pathname.endsWith("/user")) return Response.json({
+      id: other, email: "other@example.invalid", is_anonymous: false, email_confirmed_at: "2026-01-01T00:00:00Z",
+    });
+    return options.fetch(input, init);
+  } });
+  await gateway.signIn("test@example.invalid", "old", false);
+  await assert.rejects(gateway.requestEmailChange("new@example.invalid", "wrong"), /emailChangeFailed/);
+  assert.equal(updates.length, 0);
+  await gateway.requestEmailChange("new@example.invalid", "old");
+  assert.equal(updates[0]?.email, "new@example.invalid");
+  assert.ok(updates[0]?.code_challenge);
+  assert.equal(new URL(redirects[0] ?? "").searchParams.get("flow"), "email-change");
+  await gateway.completeEmailChange("test-code");
+  assert.deepEqual(await gateway.resumeSession(), { kind: "account", accountId: id });
+  await gateway.requestEmailChange("another@example.invalid", "old");
+  switchOnExchange = true;
+  await assert.rejects(gateway.completeEmailChange("other-code"), /emailChangeFailed/);
+  assert.equal(await gateway.resumeSession(), null);
+});
+
 test("only loopback endpoints and callbacks are accepted", () => {
   const { options } = fixture();
   for (const url of ["https://example.com", "http://127.0.0.1.evil.invalid", "http://user@localhost:54321"])

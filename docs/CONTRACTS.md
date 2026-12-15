@@ -1,4 +1,8 @@
-# Samarbetskontrakt · 0.18.0 kontoflöden
+# Samarbetskontrakt · 0.19.0 kontosäkerhet
+
+`AccountSecurity` omfattar lösenordsbyte och begäran samt slutförande av adressbyte. Servern kräver återautentisering för ändringar och binder adressens kod till en väntande session. Se [ADR 0035](decisions/0035-local-account-security.md).
+
+## 0.18.0 kontoflöden
 
 `AuthGateway` har `completeVerification(code)` och `completePasswordReset(code, password)` för att slutföra e-postverifiering respektive återställning. Anroparen måste binda koden till ett privat, kortlivat engångsflöde med rätt syfte och PKCE-verifierare. Metoderna returnerar ingen session. Se [ADR 0034](decisions/0034-local-account-adapter.md). Äldre implementationer behöver uppdateras.
 

@@ -18,6 +18,9 @@ const schemas = {
   verify: z.strictObject({ code }),
   "complete-reset": z.strictObject({ code, password }),
   "sign-out": z.strictObject({ scope: z.enum(["local", "all"]) }),
+  "change-password": z.strictObject({ currentPassword: password, newPassword: password }),
+  "email-change": z.strictObject({ email, currentPassword: password }),
+  "complete-email-change": z.strictObject({ code }),
   profile: z.strictObject({ changes }),
 };
 
@@ -63,7 +66,7 @@ export function createAccountHttp(service: AccountService, browserOrigin: string
     return false;
   }
   return async function accountHttp(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
-    const match = /^\/account\/(sign-in|sign-up|reset|verify|complete-reset|sign-out|session|profile)$/.exec(req.url ?? "");
+    const match = /^\/account\/(sign-in|sign-up|reset|verify|complete-reset|sign-out|change-password|email-change|complete-email-change|session|profile)$/.exec(req.url ?? "");
     if (!match) return false;
     const route = match[1] as keyof typeof schemas | "session";
     const cookies: string[] = [];
@@ -91,8 +94,9 @@ export function createAccountHttp(service: AccountService, browserOrigin: string
     }
     if (req.method !== "POST" || route === "session") return reply(405, { error: "unavailable" });
     if (req.headers.origin !== browserOrigin) return reply(403, { error: "unavailable" });
-    if ((route === "sign-in" || route === "sign-up" || route === "reset") &&
-      limited(route === "sign-in" ? "login" : "email", req.socket.remoteAddress ?? "unknown")) {
+    if ((route === "sign-in" || route === "sign-up" || route === "reset" || route === "change-password" || route === "email-change") &&
+      limited(route === "sign-in" ? "login" : route === "change-password" || route === "email-change" ? "password" : "email",
+        req.socket.remoteAddress ?? "unknown")) {
       res.setHeader("retry-after", "60");
       return reply(429, { error: "unavailable" });
     }
@@ -137,6 +141,25 @@ export function createAccountHttp(service: AccountService, browserOrigin: string
           const input = schemas[route].parse(raw);
           if (!ref) throw Error();
           await service.signOut(ref, input.scope);
+          return reply(200, {});
+        }
+        case "change-password": {
+          const input = schemas[route].parse(raw);
+          if (!ref) throw Error();
+          await service.changePassword(ref, input.currentPassword, input.newPassword);
+          clear(sessionCookie);
+          return reply(200, {});
+        }
+        case "email-change": {
+          const input = schemas[route].parse(raw);
+          if (!ref) throw Error();
+          await service.requestEmailChange(ref, input.email, input.currentPassword);
+          return reply(200, {});
+        }
+        case "complete-email-change": {
+          const input = schemas[route].parse(raw);
+          if (!ref) throw Error();
+          await service.completeEmailChange(ref, input.code);
           return reply(200, {});
         }
         case "profile": {

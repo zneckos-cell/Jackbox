@@ -2,6 +2,8 @@
 
 ## 2026-12-15 | Lokala konton och privata profiler
 
+Kontosidan erbjuder återautentiserat lösenordsbyte och e-postbyte med PKCE-bekräftelse. Lösenordsbyte spärrar serverns övriga kontosessioner.
+
 En valbar lokal kontointegration har sessionsvalv, Supabase-adapter, privata PostgreSQL-profiler och en webbvy för inloggning och e-postflöden. Ursprungskontroll, separata flödeskakor och återkallning provas lokalt. Riktig Auth och e-postleverans återstår att verifiera.
 
 ## 2026-12-15 | Lokal spelserver och webbläge

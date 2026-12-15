@@ -40,6 +40,7 @@ const modules = new Map([
   ["/account-page-client.js", new URL("./account-page-client.js", import.meta.url)],
   ["/account-http-client.js", new URL("./account-http-client.js", import.meta.url)],
   ["/account-panel.js", new URL("./account-panel.js", import.meta.url)],
+  ["/account-security-panel.js", new URL("./account-security-panel.js", import.meta.url)],
   ["/account-flow.js", new URL("./account-flow.js", import.meta.url)],
   ["/profile-panel.js", new URL("./profile-panel.js", import.meta.url)],
   ["/profile-flow.js", new URL("./profile-flow.js", import.meta.url)],

@@ -1,15 +1,20 @@
 import { createPrivateProfiles, type ProfileStore } from "@jackbox/profiles";
-import { type AccountId, Subject, type AuthGateway } from "@jackbox/types";
+import { type AccountId, type AccountSecurity, Subject, type AuthGateway } from "@jackbox/types";
 import type { AuthStorage } from "@jackbox/authentication/supabase";
 import type { createAccountSessionVault, FlowPurpose } from "./account-session-vault.ts";
 
 type Vault = ReturnType<typeof createAccountSessionVault>;
-type ProviderFactory = (storage: AuthStorage, onPasswordReset: (id: ReturnType<typeof AccountId.parse>) => void) => AuthGateway;
+type Provider = AuthGateway & Partial<AccountSecurity>;
+type ProviderFactory = (storage: AuthStorage, onPasswordReset: (id: ReturnType<typeof AccountId.parse>) => void) => Provider;
 
 // Server-only. References must be recovered from protected cookies by the caller.
 export function createAccountService(vault: Vault, provider: ProviderFactory, store: ProfileStore) {
   const pending = new Set<string>();
-  const providers = new Map<string, AuthGateway>();
+  const providers = new Map<string, Provider>();
+  const emailChanges = new Map<string, number>();
+  function sweepEmailChanges() {
+    for (const [ref, expires] of emailChanges) if (expires <= Date.now() || !vault.has(ref)) emailChanges.delete(ref);
+  }
   function gateway(ref: string, storage: AuthStorage) {
     for (const key of providers.keys()) if (!vault.has(key)) providers.delete(key);
     let auth = providers.get(ref);
@@ -68,6 +73,54 @@ export function createAccountService(vault: Vault, provider: ProviderFactory, st
       } catch (error) { discardFlow(ref, "login"); throw error; }
     },
     resume,
+    async changePassword(ref: string, currentPassword: string, newPassword: string) {
+      return exclusive(ref, async () => {
+        const owner = vault.owner(ref);
+        const auth = gateway(ref, vault.storage(ref));
+        if (!auth.changePassword) throw Error("passwordChangeUnavailable");
+        const subject = Subject.safeParse(await auth.resumeSession());
+        if (vault.owner(ref) !== owner || !subject.success || subject.data.kind !== "account" || subject.data.accountId !== owner) {
+          discardSession(ref);
+          throw Error("sessionUnavailable");
+        }
+        try {
+          await auth.changePassword(currentPassword, newPassword);
+          vault.revokeAccount(owner);
+        } finally { if (!vault.has(ref)) providers.delete(ref); }
+      });
+    },
+    async requestEmailChange(ref: string, email: string, currentPassword: string) {
+      return exclusive(ref, async () => {
+        sweepEmailChanges();
+        if (emailChanges.has(ref)) throw Error("emailChangePending");
+        const owner = vault.owner(ref);
+        const auth = gateway(ref, vault.storage(ref));
+        if (!auth.requestEmailChange) throw Error("emailChangeUnavailable");
+        const subject = Subject.safeParse(await auth.resumeSession());
+        if (vault.owner(ref) !== owner || !subject.success || subject.data.kind !== "account" || subject.data.accountId !== owner) {
+          discardSession(ref);
+          throw Error("sessionUnavailable");
+        }
+        await auth.requestEmailChange(email, currentPassword);
+        vault.owner(ref);
+        emailChanges.set(ref, Date.now() + 15 * 60_000);
+      });
+    },
+    async completeEmailChange(ref: string, code: string) {
+      return exclusive(ref, async () => {
+        sweepEmailChanges();
+        const owner = vault.owner(ref);
+        if (!emailChanges.delete(ref)) throw Error("emailChangeUnavailable");
+        try {
+          const auth = gateway(ref, vault.storage(ref));
+          if (!auth.completeEmailChange) throw Error("emailChangeUnavailable");
+          await auth.completeEmailChange(code);
+          const subject = Subject.safeParse(await auth.resumeSession());
+          if (vault.owner(ref) !== owner || !subject.success || subject.data.kind !== "account" || subject.data.accountId !== owner)
+            throw Error("sessionMismatch");
+        } catch { discardSession(ref); throw Error("emailChangeFailed"); }
+      });
+    },
     async signOut(ref: string, scope: "local" | "all") {
       return exclusive(ref, async () => {
         const owner = vault.owner(ref);

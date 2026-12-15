@@ -9,7 +9,7 @@ export function createAccountProxy(browserOrigin: string, apiOrigin: string, req
   if (!local(browser) || browser.origin !== browserOrigin || !local(api) || api.origin !== apiOrigin)
     throw Error("localAccountProxyRequired");
   return async (req: IncomingMessage, res: ServerResponse): Promise<boolean> => {
-    if (!/^\/account\/(sign-in|sign-up|reset|verify|complete-reset|sign-out|session|profile)$/.test(req.url ?? "")) return false;
+    if (!/^\/account\/(sign-in|sign-up|reset|verify|complete-reset|sign-out|change-password|email-change|complete-email-change|session|profile)$/.test(req.url ?? "")) return false;
     res.setHeader("cache-control", "no-store");
     const reject = (status: number) => {
       res.writeHead(status, { "content-type": "application/json" }).end('{"error":"unavailable"}');

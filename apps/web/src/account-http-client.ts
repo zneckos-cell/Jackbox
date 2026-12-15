@@ -1,4 +1,4 @@
-import { PrivateProfile, Subject, type AuthGateway, type Profiles } from "@jackbox/types";
+import { PrivateProfile, Subject, type AccountSecurity, type AuthGateway, type Profiles } from "@jackbox/types";
 
 function field(value: unknown, key: string): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value) ||
@@ -8,7 +8,7 @@ function field(value: unknown, key: string): unknown {
 
 // The server owns the session and flow cookies. No credentials or tokens are retained here.
 export function createAccountHttpClient(startGuest: AuthGateway["startGuest"], request: typeof fetch = fetch):
-  { auth: AuthGateway; profiles: Profiles } {
+  { auth: AuthGateway; profiles: Profiles; security: AccountSecurity } {
   async function send(path: string, body?: Record<string, unknown>): Promise<unknown> {
     try {
       const response = await request(`/account/${path}`, {
@@ -57,5 +57,10 @@ export function createAccountHttpClient(startGuest: AuthGateway["startGuest"], r
       return PrivateProfile.parse(field(await send("profile", { changes: parsed }), "profile"));
     },
   };
-  return { auth, profiles };
+  const security: AccountSecurity = {
+    changePassword: (currentPassword, newPassword) => command("change-password", { currentPassword, newPassword }),
+    requestEmailChange: (email, currentPassword) => command("email-change", { email, currentPassword }),
+    completeEmailChange: (code) => command("complete-email-change", { code }),
+  };
+  return { auth, profiles, security };
 }

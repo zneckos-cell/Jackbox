@@ -66,6 +66,11 @@ export interface AuthGateway {
   resumeSession(): Promise<Subject | null>;
   upgradeGuest(email: string, password: string): Promise<void>;
 }
+export interface AccountSecurity {
+  changePassword(currentPassword: string, newPassword: string): Promise<void>;
+  requestEmailChange(email: string, currentPassword: string): Promise<void>;
+  completeEmailChange(code: string): Promise<void>;
+}
 export interface Profiles {
   getMine(): Promise<PrivateProfile>;
   updateMine(changes: Omit<PrivateProfile, "accountId">): Promise<PrivateProfile>;

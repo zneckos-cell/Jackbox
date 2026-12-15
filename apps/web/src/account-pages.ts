@@ -9,7 +9,7 @@ export function configuredAccounts() {
   const proxy = createAccountProxy(origin, process.env.JACKBOX_API_URL ?? "http://127.0.0.1:3001");
   return async (req: IncomingMessage, res: ServerResponse) => {
     if (await proxy(req, res)) return true;
-    const route = /^\/accounts\/(sv|en)(?:\/profile)?$/.exec(req.url ?? "");
+    const route = /^\/accounts\/(sv|en)(?:\/(?:profile|security))?$/.exec(req.url ?? "");
     const callback = /^\/accounts\/callback(?:\?[^#]*)?$/.test(req.url ?? "");
     if (req.method !== "GET" || (!route && !callback)) return false;
     if (req.headers.host !== new URL(origin).host) { res.writeHead(403).end(); return true; }
