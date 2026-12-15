@@ -199,10 +199,10 @@ test("D02 simple and advanced modes preserve the same drawing and undo history",
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const modeModule = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === "/drawing-ui/mode.js",
+    (response) => new URL(response.url()).pathname === "/drawing-ui/editor-mode.js",
   );
   const historyModule = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === "/drawing-ui/history.js",
+    (response) => new URL(response.url()).pathname === "/drawing-ui/editor-history.js",
   );
   await page.goto(new URL("/draw/sv", url).href);
   assert.equal((await modeModule).status(), 200);
@@ -1120,7 +1120,7 @@ test("D02 zoom, pan, eyedropper and text use the same document coordinates", asy
   page.setDefaultTimeout(5000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const bindings = ["controls", "viewport"].map((name) => page.waitForResponse(
+  const bindings = ["controls", "surface", "editor-viewport"].map((name) => page.waitForResponse(
     (response) => new URL(response.url()).pathname === `/drawing-ui/${name}.js`,
   ));
   await page.goto(new URL("/draw/en", url).href);

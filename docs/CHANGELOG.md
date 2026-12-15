@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Gemensam rityta
+
+* Webbeditorn använder `@jackbox/drawing-ui/surface` för canvasvy, historik, läge och viewport. Värden behåller dokumentet och tillhandahåller canvasadaptern.
+
 ## 2026-12-15 | Fas 2 · Sammansatta editorreglage
 
 * Webbeditorn använder `@jackbox/drawing-ui/controls` för verktygsval, färg och inställningar. Bindningen bevarar föregående verktyg vid pipettval.

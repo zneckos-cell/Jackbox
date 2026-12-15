@@ -1,9 +1,7 @@
 import { createPenDocument, bindPenCanvas } from "@jackbox/drawing-engine";
 import { loadPenJournal, savePenJournal } from "@jackbox/drawing-engine/journal";
-import { bindEditorMode } from "@jackbox/drawing-ui/mode";
 import { bindEditorShortcuts } from "@jackbox/drawing-ui/shortcuts";
-import { bindEditorHistory } from "@jackbox/drawing-ui/history";
-import { bindEditorViewport } from "@jackbox/drawing-ui/viewport";
+import { bindEditorSurface } from "@jackbox/drawing-ui/surface";
 import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
 import { bindEditorControls } from "@jackbox/drawing-ui/controls";
 import { bindEditorToolActions } from "@jackbox/drawing-ui/tool-actions";
@@ -99,12 +97,6 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       advancedActive: t.modeAdvancedActive,
     };
   }
-  const editorMode = bindEditorMode({
-    button: modeSwitch,
-    status: modeStatus,
-    advancedPanels: [layerPanel, filterPanel],
-    labels: modeLabels(),
-  });
   const zoom = element<HTMLInputElement>("#zoom");
   const zoomOutput = element<HTMLOutputElement>('output[for="zoom"]');
   const notice = element("#notice");
@@ -171,19 +163,30 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   for (const op of operations) track(op);
   if (!engine.getDocumentMeta().orderedLayers[0]) throw Error("missingLayer");
   clear.disabled = applied === 0;
-  const view = bindPenCanvas(canvas, engine);
-  const history = bindEditorHistory({
-    undoButton: undo,
-    redoButton: redo,
-    undo: () => {
-      if (engine.undo().ok) view.refresh();
+  const surface = bindEditorSurface({
+    createView: () => bindPenCanvas(canvas, engine),
+    history: {
+      undoButton: undo,
+      redoButton: redo,
+      undo: () => { if (engine.undo().ok) view.refresh(); },
+      redo: () => { if (engine.redo().ok) view.refresh(); },
+      canUndo: applied > 0,
+      canRedo: reverted > 0,
     },
-    redo: () => {
-      if (engine.redo().ok) view.refresh();
+    mode: {
+      button: modeSwitch,
+      status: modeStatus,
+      advancedPanels: [layerPanel, filterPanel],
+      labels: modeLabels(),
     },
-    canUndo: applied > 0,
-    canRedo: reverted > 0,
+    viewport: {
+      zoom, output: zoomOutput,
+      zoomIn: element("#zoomIn"), zoomOut: element("#zoomOut"),
+      panUp: element("#panUp"), panDown: element("#panDown"),
+      panLeft: element("#panLeft"), panRight: element("#panRight"), reset: element("#centerView"),
+    },
   });
+  const view = surface.view;
   let lastTool = tool.value;
   const editorControls = bindEditorControls({
     tools: { select: tool },
@@ -414,22 +417,9 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     element<HTMLButtonElement>("#filterApply").textContent = t.filterApply;
     filterIntensityOutput.value = `${filterIntensity.value}%`;
     filterIntensityOutput.textContent = filterIntensityOutput.value;
-    editorMode.setLabels(modeLabels());
+    surface.mode?.setLabels(modeLabels());
     renderLayerControls();
   };
-
-  const viewportControls = bindEditorViewport({
-    viewport: view,
-    zoom,
-    output: zoomOutput,
-    zoomIn: element("#zoomIn"),
-    zoomOut: element("#zoomOut"),
-    panUp: element("#panUp"),
-    panDown: element("#panDown"),
-    panLeft: element("#panLeft"),
-    panRight: element("#panRight"),
-    reset: element("#centerView"),
-  });
 
   function updateHint() {
     const t = drawingMessages[locale];
@@ -628,7 +618,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     if (op.kind === "stroke" && !op.payload.last) return;
     track(op);
     queueSave();
-    history.setAvailability({ canUndo: applied > 0, canRedo: reverted > 0 });
+    surface.setAvailability({ canUndo: applied > 0, canRedo: reverted > 0 });
     clear.disabled = applied === 0;
     if (
       op.kind === "layerCreate" ||
@@ -695,14 +685,11 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   window.addEventListener("pagehide", (e) => {
     if (!e.persisted) {
       shortcuts.destroy();
-      history.destroy();
-      editorMode.destroy();
+      surface.destroy();
       editorControls.destroy();
-      viewportControls.destroy();
       readonlyView?.destroy();
       toolActions.destroy();
       filterControls.destroy();
-      view.dispose();
     }
   });
 }

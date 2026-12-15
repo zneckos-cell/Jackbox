@@ -1,5 +1,7 @@
 # drawing-ui
 
+`@jackbox/drawing-ui/surface` samlar canvasadapterns livscykel med historikknappar, valfritt läge och viewportreglage. `bindEditorSurface` tar emot en vyfabrik från värden, delar samma vy och städar vid `destroy()`. Dokumentet ägs fortsatt av värden.
+
 `@jackbox/drawing-ui/controls` samlar verktygsval, färg och inställningar i `bindEditorControls`. `getState()` ger aktuella värden, `selectTool()` och `setColor()` ändrar dem och `returnFromPicker()` återgår till föregående verktyg. Anroparen får ändringar via `onChange` och ansvarar för motorn. `destroy()` städar samtliga bindningar.
 
 `@jackbox/drawing-ui/filter-panel` binder filterval, styrka och knappar för förhandsvisning, original och tillämpning. `render()` uppdaterar status och tillgänglighet. Anroparen äger filteroperationerna och `destroy()` tar bort lyssnare.
