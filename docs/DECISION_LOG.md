@@ -1,5 +1,9 @@
 # Beslutslogg
 
+2026-12-15 · [ADR 0033](decisions/0033-gallery-and-history.md) beskriver förslaget för galleriurval, ZIP och behörighetsstyrd rithistorik.
+
+2026-12-15 · Robert godkände lokal server med PostgreSQL och återstartbara deadlines enligt [ADR 0031](decisions/0031-local-server.md), samt bortfall och öppet avslut enligt [ADR 0032](decisions/0032-session-results.md). Ingen extern drift godkändes.
+
 2026-12-15 · [ADR 0030](decisions/0030-local-journal-snapshots.md) föreslår journalbaserade lokala snapshots med verifierad längd och hash.
 
 2026-12-15 · [ADR 0029](decisions/0029-local-studio-projects.md) föreslår versionsmärkta lokala studioprojekt med IndexedDB och konfliktkontroll.

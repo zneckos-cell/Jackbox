@@ -7,8 +7,9 @@
   "scripts": {
     "preview": "pnpm --filter @jackbox/drawing-studio run build && pnpm build && node dist/apps/web/src/preview.js",
     "build": "tsc -p tsconfig.json && node -e \"require('node:fs').copyFileSync('src/preview.css', 'dist/apps/web/src/preview.css')\"",
-    "check:module": "biome lint --error-on-warnings src tests ../../modules/localization/index.ts && tsc --noEmit -p tsconfig.json && node --test tests/guest.test.ts tests/studio-size.test.ts tests/studio-navigation.test.ts tests/fullscreen.test.ts tests/account-flow.test.ts tests/account-panel.test.ts tests/profile-flow.test.ts tests/profile-panel.test.ts && pnpm build",
-    "test:browser": "pnpm --filter @jackbox/drawing-studio --filter @jackbox/draw-and-vote run build && pnpm build && node --test dist/apps/web/tests/browser.test.js"
+    "check:module": "biome lint --error-on-warnings src tests ../../modules/localization/index.ts && tsc --noEmit -p tsconfig.json && node --test tests/local-play.test.ts tests/local-lobby-settings.test.ts tests/game-history.test.ts tests/guest.test.ts tests/studio-size.test.ts tests/studio-navigation.test.ts tests/fullscreen.test.ts tests/account-flow.test.ts tests/account-panel.test.ts tests/profile-flow.test.ts tests/profile-panel.test.ts && pnpm build",
+    "test:browser": "pnpm --filter @jackbox/drawing-studio --filter @jackbox/draw-and-vote run build && pnpm build && node --test dist/apps/web/tests/browser.test.js",
+    "test:local-play-browser": "pnpm build && node --test dist/apps/web/tests/local-play-browser.test.js"
   },
   "dependencies": {
     "@jackbox/drawing-engine": "workspace:*",

@@ -1,3 +1,13 @@
+# Lokalt spelrum med server
+
+Efter att den lokala API-servern har migrerats och startats enligt [serverns instruktioner](../server/README.md), kör `pnpm --filter @jackbox/web preview` och öppna /play/sv eller /play/en. Webben använder http://127.0.0.1:3001 som standard. En annan lokal adress kan anges med JACKBOX_API_URL.
+
+Skapa rum i en webbläsarprofil och gå med via koden i en annan profil eller separat webbläsarkontext. Vanliga flikar i samma profil delar gästidentitet. Lobby och spel hämtar status var tredje sekund och uppdateras när vyn ändras. Gästtoken ligger i en AES-256-GCM-krypterad HttpOnly-cookie. Formulär skyddas med en sessionsbunden CSRF-token. Sätt JACKBOX_WEB_SECRET till minst 32 slumpmässiga byte och bevara värdet vid omstart för att behålla gästidentiteten. Utan värdet används en tillfällig processnyckel för lokala prov.
+
+Ritvyn återställer serverjournalen, sparar kompletta operationer och lämnar in den verifierade revisionen. Den delar editor, verktyg och enkelt och avancerat läge med ritprovet. Lager och filter i avancerat läge följer serverns behörigheter. Skyddade lager visas låsta. Ångra och gör om gäller stödda ändringar i aktuell vy. Borttagning, sammanslagning, omordning och låsning avslutar den lokala ångrahistoriken. Vid sparfel stoppas inmatningen tills sidan laddas om. Behöriga åskådare och deltagare i gemensam stafett kan välja en livebild som uppdateras med serverrenderade PNG-bilder. Motivet och den serverstyrda nedräkningen visas i livevyn. Åtkomst från andra datorer återstår.
+
+`pnpm --filter @jackbox/web run check:module` kör gatewayproven med en simulerad API-server. `pnpm --filter @jackbox/web run test:local-play-browser` bygger webben och provar ritning, sparning, omladdning och inlämning i Edge eller Chrome med en simulerad API-server. Provet täcker även livepreview, livebild, skyddade lager, filter och ångra och gör om. PostgreSQL verifieras i serverns separata prov.
+
 # Gästingång, provrum och ritprov
 
 ## Privat profilpanel

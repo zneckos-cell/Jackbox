@@ -39,6 +39,7 @@ import { parseStudioSize } from "./studio-size.js";
 import { bindStudioNavigation } from "./studio-navigation.js";
 import { bindFullscreen, type FullscreenState } from "./fullscreen.js";
 import { acquireStrokeOwner, type StrokeOwner } from "./stroke-owner.js";
+import { connectGameEditor, createGameHistory } from "./local-game-drawing.js";
 
 function element<T extends HTMLElement>(selector: string) {
   const node = document.querySelector<T>(selector);
@@ -116,7 +117,19 @@ function newDocument(): Draft {
   return { initial, engine: createPenDocument(initial), operations: [] };
 }
 
-function mount({ initial, engine, operations, budget = "normal", projectInfo }: Draft, canSave: boolean, studio?: ReturnType<typeof createStudioDocument>, openStudio?: (draft: Draft) => void) {
+function mount({ initial, engine, operations, budget = "normal", projectInfo }: Draft, canSave: boolean, studio?: ReturnType<typeof createStudioDocument>, openStudio?: (draft: Draft) => void, game?: Awaited<ReturnType<typeof connectGameEditor>>) {
+  const gameHistory = game ? createGameHistory() : undefined;
+  let cleanupGame = () => {};
+  let gameSavedThrough = operations.length;
+  const canEditLayer = (id: string) => !game || game.writable.has(LayerId.parse(id));
+  const panelLayers = () => engine.getDocumentMeta().orderedLayers.map((layer) =>
+    canEditLayer(layer.id) ? layer : { ...layer, locked: true });
+  const allLayersEditable = () => engine.getDocumentMeta().orderedLayers.every((layer) => canEditLayer(layer.id));
+  const canClearLayer = () => {
+    const active = engine.getActiveLayer();
+    const layer = engine.getDocumentMeta().orderedLayers.find((entry) => entry.id === active);
+    return Boolean(layer && canEditLayer(active) && layer.visible && !layer.locked);
+  };
   const externalInputGuard = bindExternalInputGuard(document.documentElement);
   const textDraftInput = element<HTMLInputElement>("#textDraftInput");
   const textDraft = bindTextDraft({
@@ -146,7 +159,7 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
     degrees: element("#transformDegrees"), scale: element("#transformScale"), cancel: element("#layerTransformCancel"),
     offsetX: element("#transformOffsetX"), offsetY: element("#transformOffsetY"),
     onConfirm(values) {
-      if (!transformLayerId) return;
+      if (!transformLayerId || !canEditLayer(transformLayerId)) return;
       const { center, degrees, scale, offset } = values;
       const success = commitLayerOperation("layerTransform", {
         layerId: transformLayerId, center: { ...center, pressure: 1 }, degrees, scale,
@@ -181,7 +194,8 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
         filters: meta.committedFilters, activeId: engine.getActiveLayer() };
     },
     onMerge({ source, destination }) {
-      commitLayerOperation("layerMerge", { layerId: source, into: destination }, destination, "select");
+      if (canEditLayer(source) && canEditLayer(destination))
+        commitLayerOperation("layerMerge", { layerId: source, into: destination }, destination, "select");
     },
   });
   const navigation = bindStudioNavigation(window);
@@ -423,7 +437,7 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
     notice.dataset.revision = String(engine.getDocumentMeta().revision);
     notice.textContent = studio ? "" : drawingMessages[locale][value];
   }
-  status(studio ? "notice" : canSave ? (operations.length ? "restored" : "notice") : "loadError");
+  status(game || studio ? "notice" : canSave ? (operations.length ? "restored" : "notice") : "loadError");
   let running = false;
   let dirty = false;
   let writeTail: Promise<unknown> = Promise.resolve();
@@ -459,7 +473,8 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
       if (state.kind === "select" && engine.selectLayer(LayerId.parse(state.layerId)).ok) updateTool();
     }
     editableLayer.refresh();
-    clear.disabled = !session.document.getHistory().canUndo || (simple && editableLayer.getState().kind !== "ready");
+    clear.disabled = game ? !canClearLayer() :
+      !session.document.getHistory().canUndo || (simple && editableLayer.getState().kind !== "ready");
   }
   async function save() {
     dirty = false;
@@ -497,7 +512,7 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
   let lastTool = tool.value;
   const sessionOptions: Parameters<typeof bindEditorSession<DrawingOperation, ReturnType<typeof bindPenCanvas>>>[0] = {
     document: {
-      port: engine, journal: operations,
+      port: engine, journal: game ? [] : operations,
       onOperation: handleOperation, onHistoryChange: handleHistoryChange,
     },
     surface: {
@@ -505,8 +520,8 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
       history: {
         undoButton: undo,
         redoButton: redo,
-        undo: () => { if (engine.undo().ok) view.refresh(); },
-        redo: () => { if (engine.redo().ok) view.refresh(); },
+        undo: () => { if ((!gameHistory || gameHistory.canUndo) && !game?.failed && engine.undo().ok) view.refresh(); },
+        redo: () => { if ((!gameHistory || gameHistory.canRedo) && !game?.failed && engine.redo().ok) view.refresh(); },
       },
       mode: {
         button: modeSwitch,
@@ -552,10 +567,41 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
     cancelStroke: () => surface.view.cancelInput(),
     onChange: () => { surface.viewport?.refresh(); brushCursor.refresh(); },
   });
-  clear.disabled = !session.document.getHistory().canUndo;
+  clear.disabled = game ? !canClearLayer() : !session.document.getHistory().canUndo;
   const view = surface.view;
   if (!session.controls) throw Error("missingControls");
   const editorControls = session.controls;
+  if (game) {
+    const submit = element<HTMLButtonElement>("#submit");
+    const refreshGameState = () => {
+      submit.disabled = game.failed || game.pending > 0;
+      if (game.failed) {
+        canvas.style.pointerEvents = "none";
+        element<HTMLElement>("#advancedPanels").inert = true;
+        element<HTMLElement>(".tools").inert = true;
+        notice.textContent = document.body.dataset.failed ?? "";
+      } else {
+        notice.textContent = game.pending ? document.body.dataset.saving ?? "" : document.body.dataset.saved ?? "";
+        if (!game.pending) navigation?.markClean();
+      }
+    };
+    for (const selector of ["#exportPng", "#openReadonly"])
+      element<HTMLElement>(selector).hidden = true;
+    document.addEventListener("gameSaveState", refreshGameState);
+    submit.disabled = false;
+    submit.addEventListener("click", async () => {
+      submit.disabled = true;
+      try {
+        await game.submit();
+        navigation?.allowNavigation();
+        location.href = `/play/${locale}`;
+      } catch {
+        notice.textContent = document.body.dataset.failed ?? "";
+        submit.disabled = game.failed;
+      }
+    });
+    cleanupGame = () => document.removeEventListener("gameSaveState", refreshGameState);
+  }
   const brushCursor = bindBrushCursor(canvas, () => ({
     documentWidth: initial.width, documentHeight: initial.height,
     sizePx: editorControls.getState().settings.sizePx, zoom: view.getViewport().zoom,
@@ -589,7 +635,7 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
       const activeId = engine.getActiveLayer();
       const target = filterTargetControls.getTarget() === "composite" ? "composite" : activeId;
       const layer = meta.orderedLayers.find((entry) => entry.id === activeId);
-      const available = filterTargetAvailability({ supported: meta.engineVersion === "0.13.0" || meta.engineVersion === DRAWING_ENGINE_VERSION, activeId, layers: meta.orderedLayers });
+      const available = filterTargetAvailability({ supported: allLayersEditable() && (meta.engineVersion === "0.13.0" || meta.engineVersion === DRAWING_ENGINE_VERSION), activeId, layers: panelLayers() });
       const availability = target === "composite" ? (available.composite ? "available" : "locked")
         : available.layer ? "available" : layer && !layer.locked && !layer.visible ? "hidden" : "locked";
       return { target, revision: meta.revision, availability };
@@ -621,7 +667,7 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
     const activeLayer = meta.orderedLayers[activeIndex];
     const target = filterTargetControls.getTarget() === "composite" ? "composite" : activeId;
     const layerName = target === "composite" ? drawingMessages[locale].filterCompositeName : activeLayer ? displayLayerName(activeLayer.name) : "";
-    const availability = filterTargetAvailability({ supported: meta.engineVersion === "0.13.0" || meta.engineVersion === DRAWING_ENGINE_VERSION, activeId, layers: meta.orderedLayers });
+    const availability = filterTargetAvailability({ supported: allLayersEditable() && (meta.engineVersion === "0.13.0" || meta.engineVersion === DRAWING_ENGINE_VERSION), activeId, layers: panelLayers() });
     const layerIsAvailable = target === "composite" ? availability.composite : availability.layer;
     filterSession.sync();
     const previewActive = filterSession.getTarget() !== undefined;
@@ -693,7 +739,7 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
     select: element("#filterTarget"), layerOption: element("#filterTargetLayer"), compositeOption: element("#filterTargetComposite"),
     getState() {
       const meta = engine.getDocumentMeta();
-      return { supported: meta.engineVersion === "0.13.0" || meta.engineVersion === DRAWING_ENGINE_VERSION, activeId: engine.getActiveLayer(), layers: meta.orderedLayers };
+      return { supported: allLayersEditable() && (meta.engineVersion === "0.13.0" || meta.engineVersion === DRAWING_ENGINE_VERSION), activeId: engine.getActiveLayer(), layers: panelLayers() };
     },
     onChange() {
       if (filterSession.getTarget() !== undefined) resetFilterPreview("cancelled");
@@ -835,6 +881,10 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
   renderFilterControls();
 
   language.onclick = () => {
+    if (game) {
+      location.href = `/play/draw/${locale === "sv" ? "en" : "sv"}`;
+      return;
+    }
     locale = locale === "sv" ? "en" : "sv";
     renderJournalBudget();
     document.documentElement.lang = locale;
@@ -1058,7 +1108,7 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
     const active = meta.orderedLayers.find((layer) => layer.id === engine.getActiveLayer());
     transformOpen.disabled = meta.engineVersion !== "0.11.0" && meta.engineVersion !== "0.12.0" && meta.engineVersion !== "0.13.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION || !active || active.locked || !active.visible;
     renderLayerPanel({
-      layers: engine.getDocumentMeta().orderedLayers,
+      layers: panelLayers(),
       activeLayerId: engine.getActiveLayer(),
       labels: t,
       blend: {
@@ -1074,6 +1124,7 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
       status: element("#layerStatus"),
       displayName: displayLayerName,
       onSelect(id) {
+        if (!canEditLayer(id)) return;
         if (filterSession.getTarget() !== undefined) resetFilterPreview("stale");
         if (engine.selectLayer(LayerId.parse(id)).ok) {
           updateTool();
@@ -1081,6 +1132,7 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
         } else renderLayerControls(t.layerActionFailed);
       },
       onVisibility(id, visible) {
+        if (!canEditLayer(id)) return;
         const op = DrawingOperation.safeParse({
           formatVersion: initial.formatVersion,
           drawingId,
@@ -1095,6 +1147,7 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
         } else renderLayerControls(t.layerActionFailed);
       },
       onAction(kind, payload, layerId, control, failureControl) {
+        if (!canEditLayer(layerId)) return;
         if (kind === "layerDuplicate") {
           const newLayerId = LayerId.parse(crypto.randomUUID());
           if (commitLayerOperation(kind, { ...payload, newLayerId }, layerId, control, failureControl)) {
@@ -1117,6 +1170,7 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
     control: string,
     failureControl = control,
   ) {
+    if (!canEditLayer(layerId)) return false;
     const op = DrawingOperation.safeParse({
       formatVersion: initial.formatVersion,
       drawingId,
@@ -1167,7 +1221,7 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
   editableLayer = bindEditableLayer({
     container: element("#editableLayerNotice"), status: element("#editableLayerStatus"),
     action: element("#editableLayerAction"), labels: editableLabels(),
-    getLayers: () => engine.getDocumentMeta().orderedLayers, getActiveId: () => engine.getActiveLayer(),
+    getLayers: panelLayers, getActiveId: () => engine.getActiveLayer(),
     onSelect(id) {
       if (engine.selectLayer(LayerId.parse(id)).ok) { updateTool(); renderLayerControls(); canvas.focus(); }
     },
@@ -1177,7 +1231,8 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
     },
   });
   canvas.addEventListener("pointerdown", (event) => {
-    if (surface.mode?.getMode() !== "advanced" && editableLayer?.getState().kind !== "ready") {
+    if ((game && (game.failed || !canClearLayer())) ||
+      (surface.mode?.getMode() !== "advanced" && editableLayer?.getState().kind !== "ready")) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }
@@ -1222,6 +1277,11 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
     navigation?.markDirty();
     readonlyView?.refresh();
     operations.push(op);
+    gameHistory?.record(op);
+    if (game && op.kind === "layerCreate") game.grantLayer(op.payload.id);
+    if (game && op.kind === "layerDuplicate") game.grantLayer(op.payload.newLayerId);
+    if (game && op.kind === "layerRemove") game.removeLayer(op.payload.layerId);
+    if (game && op.kind === "layerMerge") game.removeLayer(op.payload.layerId);
     scheduleProjectSave();
     notice.dataset.revision = String(engine.getDocumentMeta().revision);
     if (op.kind === "filterApply") resetFilterPreview("applied", false, false);
@@ -1230,8 +1290,12 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
   }
 
   function handleHistoryChange(history: EditorDocumentHistory, op: DrawingOperation) {
-    queueSave();
-    clear.disabled = !history.canUndo;
+    if (game && gameHistory) {
+      game.save(operations.slice(gameSavedThrough));
+      gameSavedThrough = operations.length;
+      session.surface.setAvailability(gameHistory);
+    } else queueSave();
+    clear.disabled = game ? !canClearLayer() : !history.canUndo;
     refreshEditableLayer();
     if (
       op.kind === "layerCreate" ||
@@ -1252,7 +1316,7 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
     }
     renderFilterControls();
   }
-  clear.onclick = () => clearDialog.showModal();
+  clear.onclick = () => { if (!game || canClearLayer()) clearDialog.showModal(); };
   const openReadonly = element<HTMLButtonElement>("#openReadonly");
   openReadonly.onclick = () => {
     if (readonlyDialog.open) return;
@@ -1272,7 +1336,7 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
   element("#cancel").onclick = () => clearDialog.close();
   element("#confirmClear").onclick = () => {
     clearDialog.close();
-    if (engine.clear().ok) view.refresh();
+    if ((!game || canClearLayer()) && engine.clear().ok) view.refresh();
   };
   exportPng.onclick = async () => {
     exportPng.disabled = true;
@@ -1311,6 +1375,7 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
     },
   });
   function destroy() {
+      cleanupGame();
       stopProjectSave();
       window.removeEventListener("pagehide", onPageHide);
       navigation?.destroy();
@@ -1340,7 +1405,15 @@ function mount({ initial, engine, operations, budget = "normal", projectInfo }: 
   window.addEventListener("pagehide", onPageHide);
   return destroy;
 }
-if (document.body.dataset.studio === "true") {
+if (document.body.dataset.gameEditor === "true") {
+  try {
+    const game = await connectGameEditor();
+    drawingId = game.id;
+    mount({ initial: game.initial, engine: game.engine, operations: game.operations }, false, undefined, undefined, game);
+  } catch {
+    element("#unavailable").textContent = document.body.dataset.failed ?? "";
+  }
+} else if (document.body.dataset.studio === "true") {
   const main = element("main");
   const template = main.cloneNode(true) as HTMLElement;
   const templateLocale = locale;

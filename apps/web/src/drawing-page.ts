@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import type { Locale } from "@jackbox/types";
+import type { Locale, PhaseClock } from "@jackbox/types";
 import { drawingMessages, drawingPalette, drawingTools, studioMessages } from "../../../modules/localization/index.ts";
 
 const engine = import.meta.resolve("@jackbox/drawing-engine");
@@ -36,6 +37,9 @@ const drawingUiSession = import.meta.resolve("@jackbox/drawing-ui/session");
 const types = import.meta.resolve("@jackbox/types/drawing");
 const zod = pathToFileURL(createRequire(types).resolve("zod"));
 const modules = new Map([
+  ["/local-game-drawing.js", new URL("./local-game-drawing.js", import.meta.url)],
+  ["/local-live-view.js", new URL("./local-live-view.js", import.meta.url)],
+  ["/local-heartbeat.js", new URL("./local-heartbeat.js", import.meta.url)],
   ["/studio/index.js", new URL(import.meta.resolve("@jackbox/drawing-studio"))],
   ["/studio/project-format.js", new URL("./project-format.js", import.meta.resolve("@jackbox/drawing-studio"))],
   ["/studio/project-store.js", new URL("./project-store.js", import.meta.resolve("@jackbox/drawing-studio"))],
@@ -305,4 +309,29 @@ ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</optio
  <p id="journalBudgetNotice" role="status" aria-live="polite" hidden></p>
  </section></main>
  </body></html>`;
+}
+
+export function gameDrawingPage(locale: Locale, nonce: string, data: {
+  drawingId: string; csrf: string; phaseRevision: number; sessionId: string; prompt: string;
+  submitLabel: string; backLabel: string; saved: string; saving: string; failed: string;
+  clock: PhaseClock; serverTimeMs: number;
+}) {
+  const escapeHtml = (value: string) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const styles = readFileSync(new URL("./preview.css", import.meta.url), "utf8");
+  return drawingPage(locale, styles, nonce)
+    .replace('<body data-studio="false">', `<body data-studio="false" data-game-editor="true"
+      data-drawing-id="${escapeHtml(data.drawingId)}" data-csrf="${escapeHtml(data.csrf)}"
+      data-phase-revision="${data.phaseRevision}" data-session-id="${escapeHtml(data.sessionId)}"
+      data-heartbeat="drawing" data-saved="${escapeHtml(data.saved)}" data-saving="${escapeHtml(data.saving)}" data-failed="${escapeHtml(data.failed)}">`)
+    .replace('</head>', '<script type="module" src="/local-heartbeat.js"></script></head>')
+    .replace('<header><a id="back"', `<header><a id="back"`)
+    .replace(`href="/${locale === "en" ? "?lang=en" : ""}">${drawingMessages[locale].back}</a>`,
+      `href="/play/${locale}">${escapeHtml(data.backLabel)}</a>`)
+    .replace('<p id="unavailable"', `<p class="game-prompt">${escapeHtml(data.prompt)}</p>
+      <p id="game-clock" data-server-time="${data.serverTimeMs}"
+        data-deadline="${data.clock.paused ? "" : data.clock.deadlineMs ?? ""}"
+        data-remaining="${data.clock.paused ? data.clock.pausedRemainingMs : ""}"
+        data-label="${locale === "sv" ? "Tid kvar" : "Time left"}" data-paused="${locale === "sv" ? "Pausad" : "Paused"}"></p><p id="unavailable"`)
+    .replace('</section></main>', `<button id="submit" type="button" disabled>${escapeHtml(data.submitLabel)}</button></section></main>`);
 }

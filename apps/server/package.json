@@ -3,5 +3,25 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "description": "Scaffold placeholder, no runtime implementation yet."
+  "description": "Lokal auktoritativ server och beständig deadlinekö",
+  "exports": "./dist/src/index.js",
+  "scripts": {
+    "build": "tsc",
+    "check:module": "biome lint --error-on-warnings src tests package.json tsconfig.json && tsc --noEmit && tsc && node --test \"dist/tests/**/*.test.js\"",
+    "start": "node dist/src/main.js"
+  },
+  "dependencies": {
+    "@jackbox/drawing-engine": "workspace:*",
+    "@jackbox/multiplayer": "workspace:*",
+    "@jackbox/draw-and-vote": "workspace:*",
+    "@jackbox/drawing-relay": "workspace:*",
+    "pg": "8.23.1",
+    "@jackbox/types": "workspace:*",
+    "@jackbox/game-engine": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "@electric-sql/pglite": "0.6.3"
+  }
 }

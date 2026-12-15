@@ -1,6 +1,26 @@
 # Roadmap och leveransgrindar
 
-## Lägesbild vid fortsättning · 2026-12-15
+## Lokal spelserver och webbläge · 2026-12-15
+
+* Den lokala API-processen använder PostgreSQL för rum, sessioner, kvitton, ritjournaler och deadlinejobb. Gästtoken utfärdas av servern. Webbens lokala session skyddas med en krypterad HttpOnly-cookie.
+* Rita & rösta och Ritstafett har serverstyrda faser, frysta bilder, resultat och galleri. Närvarokontrollen hanterar återanslutning och värdbyte. Livevisning skickar behörighetskontrollerade bildkompositer.
+* Windows-startaren skapar ett separat lokalt kluster med SCRAM och DPAPI-skyddade hemligheter. Se [lokal start](../apps/server/LOCAL_SETUP.md). Riktig PostgreSQL och separata webbläsarkontexter har provats. Testkommandon och begränsningar finns i [testloggen](TESTING.md).
+* Motivbanken innehåller 508 unika svensk-engelska motiv med separata vuxenmarkeringar. Språk och barnvänlighet behöver extern granskning före publicering.
+* Spelvyn återanvänder ritstudions redigerare med serverlagrade ändringar och behörighetsstyrda lager. Riktade prov av redigering och återläsning passerade mot lokal PostgreSQL och Edge.
+* Galleriurval sorteras och filtreras före sidindelning. Värden styr urvalet. PNG och hela sessionens ZIP kan hämtas under gallerifasen. Ett behörighetsprov omfattar 145 bilder och ett aktivt filter.
+* Kategoriformuläret sparar nu rätt ID. Servern avvisar ogiltiga urval före spelstart. Formulärprov och serverns modultester passerade efter rättningen.
+* Ett fullständigt Edge-prov mot PostgreSQL passerade genom röstning, reaktioner, resultat, priser, galleri och ZIP samt stafettens två steg.
+* Avslöjanden visar poäng och reaktioner. Rithistorik kontrollerar operationens ägare och lagerbehörighet. Borttagning, sammanslagning, omordning och låsning avslutar spelvyns ångrahistorik. Se [ADR 0033](decisions/0033-gallery-and-history.md).
+* Nästa steg är verifiering på fysisk mobil och målutrustning, särskilt pekinmatning, livevisningens belastning och bildfrekvens. Konton, e-post och extern drift återstår och kräver val av driftmiljö.
+
+## Tidigare lokal fortsättning efter Roberts godkännande · 2026-12-15
+
+* Lokal API-process, PostgreSQL-repository och deadline-worker är kopplade. Rum, kvitton och sessionsstart lagras transaktionellt. Servern verifierar gästidentitet och projekterar medlemsdata. Isolerade PGlite-prov täcker återförsök och deadlines.
+* Ritlagring återspelar validerade journaler och renderar frysta PNG-bilder på servern. Tilldelning, deadline och lager kontrolleras. Stafettens överlämning bevarar tidigare frysta bidrag. Strukturella klientoperationer är tills vidare spärrade i servern.
+* Rita & rösta har beslutade bortfallsregler, öppet avslut, resultat, priser och sidindelat galleri. Ritstafetten har avslöjande, slutomröstning och galleri. Se [ADR 0032](decisions/0032-session-results.md).
+* Nästa verifiering gäller riktig PostgreSQL, fullständig webbläsarkoppling och livevisning av pågående drag. PGlite är en isolerad testmiljö och verifierar inte nätverksanslutning eller samtidiga PostgreSQL-processer. Ingen extern drift är aktiverad.
+
+## Tidigare lägesbild före serverbeslutet · 2026-12-15
 
 * Nästa beslut från Robert gäller serverdrift enligt [ADR 0003](decisions/0003-server.md). Förslag är en beständig lokal API-process med Postgres och återstartbar deadlinekö. Alternativet är en hanterad schemaläggare som måste klara samma tids- och återställningsprov. Ingen drift eller publicering startas.
 * För full slutpresentation behövs kontrakt för resultat, priser, galleri och stafettens steg. Robert behöver också fastställa poäng vid utebliven bild eller röst, samt avslut för öppet rundantal. Se [spelregler](GAME_RULES.md). Lokala pluginprov bevarar rådata tills reglerna är beslutade.

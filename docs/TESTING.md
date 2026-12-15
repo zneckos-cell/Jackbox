@@ -1,5 +1,27 @@
 # Testning och acceptanskriterier
 
+## Lokal spelserver och webbläge · 2026-12-15
+
+`pnpm --filter @jackbox/server run check:module` provar SQL, autentisering, behörighet, deadlinejobb, ritning, livevisning och närvaro med isolerad PGlite. `pnpm --filter @jackbox/web run test:local-play-browser` provar det lokala spelläget i en webbläsare.
+
+Proven i `apps/server/tests/real-postgres/` kräver en separat loopback-databas och `JACKBOX_TEST_PG_URL`. `verify.mjs write` provar samtidiga anslutningar och kvitton. Efter databasomstart provar `verify.mjs read` beständighet och återställning av deadlinejobb. `http-smoke.mjs` och `browser-smoke.mjs` provar API respektive två webbläsarkontexter mot riktig PostgreSQL. Använd aldrig en databas med egna data för dessa skrivande prov.
+
+Windows-startaren kan provas tidsbegränsat med `.\scripts\Start-LocalGame.ps1 -SkipBuild -RunSeconds 3`. Fysisk pekinmatning och prestanda på målutrustning återstår att verifiera.
+
+Standardstarten med `-RunSeconds 3` och fullständigt bygge passerade. Separata PostgreSQL 17.12-prov täckte omstart, samtidiga kvitton och två Edge-klienter. Reläprovet valde parallellt läge och lämnade två beskrivningar genom webbgränssnittet. Den lokala motivbanken provas för unika ID och texter, kategorier och vuxenmarkeringar.
+
+`pnpm --filter @jackbox/web run test:browser` passerade 65/65 i Edge utanför kommandosandlådan. I sandlådan kunde Edge inte starta. `pnpm --config.verify-deps-before-run=false check` passerade efter integration av spelredigeraren. Det separata IndexedDB-provet passerade 1/1.
+
+`.\apps\server\tests\real-postgres\Run-BrowserSmoke.ps1` skapar ett tillfälligt SCRAM-skyddat PostgreSQL-kluster och provar två Edge-klienter. Provet täcker avancerade lager, filter, återladdning, inlämning och skyddade lager genom två stafettsteg. Klustret stoppas och testkatalogen städas efter körningen.
+
+Serverns galleri- och ZIP-prov kontrollerar urval före sidindelning, export av hela sessionen trots aktivt filter samt nekad åtkomst för utomstående och under tidigare faser.
+
+`pnpm --config.verify-deps-before-run=false check` passerade efter galleriintegrationen med lint, typkontroll, bygge och arbetsytans modul- och databasprov.
+
+Ett webbläsarprov upptäckte att sparade kategorier fick fel värde. Formuläret skickar nu kategoriernas ID och servern avvisar okända, dubbla eller otillräckliga kategorier före start. Riktade prov täcker formulärvärden och serverns validering.
+
+Efter rättningen passerade hela `Run-BrowserSmoke.ps1` mot riktig PostgreSQL och två Edge-klienter. Rita & rösta provades genom röster, reaktioner, resultat, priser, galleriurval och ZIP-nedladdning. Stafettens två steg med skyddade lager passerade också.
+
 D07 provar redigerbara projekt med `pnpm --filter @jackbox/drawing-studio run check:module`. Efter bygge av studio och webb provar `node --test games/drawing-studio/tests/project-store-browser.mjs` IndexedDB i Edge eller Chrome med två flikar, versionskonflikt, korruption och borttagning.
 
 Lokala modulprov för game-engine kontrollerar deadlines, paus, återupptagning och gamla jobb med FakeClock. Drawing-sync provar revisionsluckor, dubbletter, hashfel och återkallelse med testviewer. Awards provar exakta poäng, delade bildpriser och dubbla röster. Kör respektive pakets `check:module`.

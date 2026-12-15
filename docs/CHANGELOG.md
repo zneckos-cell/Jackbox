@@ -1,5 +1,11 @@
 # Ändringshistorik
 
+## 2026-12-15 | Lokal spelserver och webbläge
+
+PostgreSQL lagrar rum, spelstatus och ritjournaler. Webbklienten kan spela mot den lokala servern med gästidentitet, återanslutning och behörighetsstyrd livevisning. Spelen visar resultat och galleri. En Windows-startare hanterar ett separat lokalt databaskluster.
+
+Spelvyn använder ritstudions redigerare med serverkontrollerade lager. Galleriurval sorteras och filtreras före sidindelning och hela sessionens bilder kan exporteras som ZIP.
+
 ## 2026-12-15 | Lokala studioprojekt och spelfundament
 
 Studion sparar redigerbara projekt i IndexedDB och kan importera fristående kopior. Ritmotorns journaladapter används av den lokala synkmottagaren. Faslogik, bildpriser och spelens lokala valideringshjälpare har separata modulprov. Serverdrift och riktiga konton återstår.

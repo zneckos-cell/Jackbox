@@ -1,5 +1,7 @@
 # Spelregler
 
+**Beslutat 2026-12-15.** Utebliven teckning ger noll poäng. Utebliven röst skapar ingen röst och ger inga poäng. Endast bekräftade inlämningar fryses vid sluttiden. I öppet läge avslutar värden från omgångsresultatet. Se [ADR 0032](decisions/0032-session-results.md).
+
 ## Gemensam plattform
 Host väljer spel, inställningar, motivspråk, privat rum. En aktiv spelarlista skiljs från åskådare. Ready → alla Ready → Start → alla bekräftat → atomärt start. Min 2 aktiva som förslag. Auktoritativ server styr fas, deadline, paus, start och vem som får skriva. Host kan lämna vidare eller överlåta kontroll. Frys regelförutsättningar vid start, ändringar till nästa spel (paus/skip/rollhantering är definierade undantag). Alla övergångar måste vara idempotenta och skyddade mot gamla händelser.
 
@@ -16,7 +18,7 @@ Host väljer spel, inställningar, motivspråk, privat rum. En aktiv spelarlista
 8. Efter sessionen: totalvinnare, prisutdelning en utmärkelse i taget (host Nästa), galleri. Möjlighet spela igen eller byt spel med samma rum.
 
 ## Betyg och utmärkelser
-Föreslaget rättvist poängsystem: genomsnittet beräknat exakt från giltiga frysta röster (inte avrundat upprepade gånger); summa av omgångarnas exakta snitt för den ursprungliga tävlingslistans fullföljande spelare, visas avrundat. 5 omgångar ger max 50p. Vid lika exakt resultat delad placering. Visa antal röster. Bild utan giltig röst är ej bedömd, inte en påhittad etta. Arkitekturagent och Robert fastställer hur noll röster, utebliven bild och ofullföljd spelare markeras (förslag: exkludera från ordinarie totalrankning om inte alla planerade tävlingsrundor fått giltigt resultat, visa egna delresultat; detta undviker orättvis jämförelse).
+Poängen är summan av omgångarnas exakta snitt, med noll för uteblivna bilder och bilder utan giltiga röster. Visningen avrundas. Fem omgångar ger max 50 poäng. Vid lika exakt resultat delas placeringen. Visa antal röster och markera bilder utan giltig röst som ej bedömda.
 Om någon ansluter sent eller återgår som ritare vid nästa omgång: får delta, men markera nytillkommen som separat/gäst i totalrankning eller enbart omgångsresultat som förslag; besluta i fas 0. Rotation och antal rundor måste vara invarianta eller explicit justeras av host med tydlig förklaring. Återanslutning med samma låsta plats är inte ny spelare.
 Vid lika reaktionsantal kan flera bilder dela pris. Samma bild kan vinna flera priser. Kategorier med noll reaktioner hoppas över. Reaktioner påverkar inte tävlingspoäng.
 

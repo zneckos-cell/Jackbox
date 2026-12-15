@@ -8,6 +8,7 @@ import type { Dictionary, Locale, PlayerSummary } from "@jackbox/types";
 import { roomFixture } from "@jackbox/types/testing";
 import { studioMessages, guestMessages, type GuestKey } from "../../../modules/localization/index.ts";
 import { joinPreview } from "./guest.ts";
+import { configuredLocalPlay, localPlayLabels } from "./local-play.ts";
 
 const messages: Dictionary<GuestKey> = guestMessages;
 const styles = readFileSync(new URL("./preview.css", import.meta.url), "utf8");
@@ -58,6 +59,7 @@ function render(fields: URLSearchParams) {
  <form method="post" autocomplete="off">
  ${result?.room ? "" : '<button type="submit" hidden name="action" value="join"></button>'}<header><span>${t.preview}</span><button class="locale" lang="${other}" name="switchTo" value="${other}">${t.language}</button></header>
  <input type="hidden" name="lang" value="${locale}">${body}
+ <a class="drawing-link" href="/play/${locale}">${localPlayLabels[locale].title} →</a>
  <a class="drawing-link" href="/draw/${locale}">${t.draw} →</a>
  <a class="drawing-link" href="/studio/${locale}">${studioMessages[locale].title} →</a></form>
 
@@ -65,7 +67,9 @@ function render(fields: URLSearchParams) {
 }
 
 export async function startPreview(port = 0) {
+  const localPlay = configuredLocalPlay();
   const server = createServer(async (req, res) => {
+    if (await localPlay(req, res)) return;
     res.setHeader(
       "Content-Security-Policy",
       "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",

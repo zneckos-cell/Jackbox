@@ -1,4 +1,12 @@
-# Samarbetskontrakt · 0.15.0 lokal lagerförflyttning
+# Samarbetskontrakt · 0.17.0 galleriurval
+
+Version 0.17.0 lägger till `setGalleryQuery`, valfritt galleriurval och skaparförteckning samt reaktionsdata i avslöjanden. Äldre gallerivyer utan de valfria fälten förblir läsbara. Se [ADR 0033](decisions/0033-gallery-and-history.md).
+
+## 0.16.0 lokala spelpresentationer
+
+Version 0.16.0 lägger till `finishSession`, `setGalleryPage` och `relayVote` samt valfri presentationsdata för resultat, priser, galleri, stafettavslöjande och slutomröstning. Befintliga fasvyer utan presentation förblir läsbara. SchemaVersion är fortsatt 1. Äldre klienter behöver uppdateras innan de skickar de nya kommandona. Servern projicerar endast tillåtna referenser.
+
+## Tidigare lokal lagerförflyttning
 
 Kontrakt 0.15.0 läser engineVersion 0.1–0.14. Lagertransform i 0.14 kan ange valfri normaliserad förflyttning efter rotation och skalning. Se [ADR 0026](decisions/0026-local-layer-translation.md).
 

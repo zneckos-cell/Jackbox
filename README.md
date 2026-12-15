@@ -2,7 +2,9 @@
 
 Startpaket för Roberts privata spelplattform. Arbetsnamnet Jackbox används internt; välj ett eget publikt namn, logotyp och formspråk innan eventuell offentlig lansering. Vi bygger egna spel, inte en kopia av en befintlig spelprodukt.
 
-**Fas 0 godkänd. Grupp 1 börjar med ritmotorn.** [Granska beslut, prov och återstående arbete](docs/PHASE_0.md). I arbetsytan finns nu gemensamma TypeScript-kontrakt, lokala tester och ett litet Canvas-prov. Ingen tjänst är ansluten. Databas, ritmotor, frontend och multiplayer återstår.
+**Lokal spelserver och webbklient finns.** Se [roadmapen](docs/ROADMAP.md) för verifierat läge och återstående arbete. [Fas 0](docs/PHASE_0.md) dokumenterar grundbesluten.
+
+För lokalt spel med PostgreSQL på Windows, följ [lokalguiden](apps/server/LOCAL_SETUP.md) och kör `.\scripts\Start-LocalGame.ps1`. Webbens adress visas när tjänsterna är redo. Två gäster kan använda separata webbläsarprofiler.
 
 ## Prova grunden lokalt
 
