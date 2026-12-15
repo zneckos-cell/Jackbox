@@ -6,6 +6,7 @@ import { bindEditorHistory } from "@jackbox/drawing-ui/history";
 import { bindEditorTools } from "@jackbox/drawing-ui/tools";
 import { bindEditorViewport } from "@jackbox/drawing-ui/viewport";
 import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
+import { bindEditorColor } from "@jackbox/drawing-ui/color";
 import {
   DrawingId,
   LayerId,
@@ -15,7 +16,7 @@ import {
   type DrawingDocument,
 } from "@jackbox/types/drawing";
 import type { Locale } from "@jackbox/types";
-import { drawingMessages, drawingTools } from "../../../modules/localization/index.ts";
+import { drawingMessages, drawingPalette, drawingTools } from "../../../modules/localization/index.ts";
 
 function element<T extends HTMLElement>(selector: string) {
   const node = document.querySelector<T>(selector);
@@ -180,6 +181,14 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     },
     canUndo: applied > 0,
     canRedo: reverted > 0,
+  });
+  const colorControls = bindEditorColor({
+    color,
+    hex: element("#colorHex"),
+    alpha: element("#colorAlpha"),
+    alphaOutput: element('output[for="colorAlpha"]'),
+    palette: element("#palette"),
+    onChange: () => updateTool(),
   });
   element("#workspace").hidden = false;
   element("#unavailable").hidden = true;
@@ -352,6 +361,12 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     element("#textSizeLabel").textContent = t.textSize;
     textError.textContent = t.textError;
     element("#colorLabel").textContent = t.color;
+    for (const [id, key] of [
+      ["paletteLabel", "paletteLabel"], ["paletteCustom", "paletteCustom"],
+      ["colorDetailsLabel", "colorDetails"], ["colorHexLabel", "colorHex"],
+      ["colorAlphaLabel", "colorAlpha"], ["colorHexHint", "colorHexHint"],
+    ] as const) element(`#${id}`).textContent = t[key];
+    for (const { key } of drawingPalette) element(`#${key}`).textContent = t[key];
     element("#sizeLabel").textContent = t.width;
     element("#toolLabel").textContent = t.tool;
     element("#filledLabel").textContent = t.filled;
@@ -417,7 +432,6 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     hint.textContent = text;
   }
   let previousTool: ShortcutTool = "pen";
-  let alpha = "ff";
   function updateTool() {
     const selected = drawingTools.find((key) => key === tool.value) ?? "pen";
     const canFill = selected === "rectangle" || selected === "ellipse";
@@ -426,13 +440,13 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     element("#widthControl").hidden = selected === "fill" || selected === "text" || selected === "picker";
     element("#textControl").hidden = selected !== "text";
     element("#textSizeControl").hidden = selected !== "text";
-    color.disabled = selected === "eraser";
+    colorControls.setDisabled(selected === "eraser");
     output.value = size.value;
     toleranceOutput.value = `${tolerance.value}%`;
     if (selected === "picker") return;
     previousTool = selected === "eraser" ? "pen" : selected;
     if (selected === "text") return;
-    const common = { layerId: engine.getActiveLayer(), color: `${color.value}${alpha}` };
+    const common = { layerId: engine.getActiveLayer(), color: colorControls.getColor() };
     const sizePx = size.valueAsNumber;
     if (selected === "fill") {
       engine.setTool({ tool: selected, ...common, tolerance: tolerance.valueAsNumber / 100 });
@@ -461,8 +475,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       const at = { ...point, pressure: 1 };
       if (tool.value === "picker") {
         const picked = engine.sampleColor(at);
-        color.value = picked.slice(0, 7);
-        alpha = picked.slice(7);
+        colorControls.setColor(picked);
         toolControls.selectTool(previousTool);
         return;
       }
@@ -475,7 +488,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
         payload: {
           layerId: engine.getActiveLayer(),
           text: caption.value,
-          color: `${color.value}${alpha}`,
+          color: colorControls.getColor(),
           sizePx: textSize.valueAsNumber,
           font: "default",
           at,
@@ -501,10 +514,6 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       updateHint();
     },
   });
-  color.oninput = () => {
-    alpha = "ff";
-    updateTool();
-  };
   for (const input of [size, tolerance, filled]) input.oninput = updateTool;
   updateTool();
   updateHint();
@@ -858,6 +867,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       toolControls.destroy();
       viewportControls.destroy();
       readonlyView?.destroy();
+      colorControls.destroy();
       view.dispose();
     }
   });

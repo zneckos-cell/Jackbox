@@ -1,5 +1,7 @@
 # drawing-ui
 
+`@jackbox/drawing-ui/color` exporterar `bindEditorColor` för färgväljare, snabbpalett, HEX och opacitet. Bindningen lämnar färgen som `#rrggbbaa` till anroparen. Sexsiffrig HEX bevarar alfa, ogiltig HEX markeras och ändrar inte färgen. `setColor()` kan ta emot pipettens exakta färg. `setDisabled()` och `destroy()` styr kontroller och lyssnare.
+
 `@jackbox/drawing-ui/readonly` exporterar `bindReadonlyCanvas` för en bild utan inmatningslyssnare. Anroparen ger en renderkälla, anropar `refresh()` vid ändring och kan byta källa med `setSource()`. Uppdateringar samlas per bildruta. `destroy()` avbryter väntande rendering. Behörighet och synk tillhör anroparen.
 
 `@jackbox/drawing-ui/tools` exporterar `bindEditorTools` för verktygsväljaren. Den validerar tillgängliga alternativ och skickar samma ändringssignal för användarval och programstyrda val. `destroy()` tar bort lyssnaren.

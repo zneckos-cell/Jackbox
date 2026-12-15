@@ -13,6 +13,7 @@
 * `@jackbox/drawing-ui/history` styr nu tillgänglighet och handlingar för ångra/gör om i webbeditorn. Edge-provet kontrollerar att samma canvas och historik består genom lägesbyte och att tangentbord och knappar använder samma handlingar. Motorn äger fortsatt historiken.
 * Verktygsväljare och zoom/panorering har flyttats till `@jackbox/drawing-ui/tools` och `viewport`. Webbprovet använder befintlig canvasadapter. Modulproven täcker ogiltiga val, zoomgränser, panorering och städning. Edge kontrollerar även pipett, text och dokumentkoordinater efter zoom.
 * `@jackbox/drawing-ui/readonly` visar en renderkälla utan inmatningslyssnare och kan byta källa. Webbeditorns lokala förhandsvisning provar pixlar och att klick och historikgenvägar inte ändrar dokumentet. Behörig åskådarsynk återstår i fas 3.
+* `@jackbox/drawing-ui/color` kopplar snabbpalett, fri färg, HEX och opacitet till RGBA. Edge-provet kontrollerar färgad pixel med alfa och att pipetten återgår till föregående verktyg. Ogiltig HEX bevarar föregående färg.
 * Ritmotorns tvåfärgade 1/2-ytprov ligger på 16,2–18,8 ms p95 och hel editor/mobil är inte mätt; 60-FPS-målet är inte stabilt visat. Ändringar över 1/2 yta, över 2 048 rader, fler färger och exponerade buffertar följer fortsatt exakt reservväg. Renderingsprestandaarbetet är inte klart.
 
 **2026-12-13 · Robert godkände fas 0.** [Beslut och avgränsningar](PHASE_0.md). Grupp 1 utgår från bascommitten på main. Prioritera drawing-engine och dess första lokala prov före integration av övriga grenar.

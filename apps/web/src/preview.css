@@ -320,6 +320,22 @@ canvas {
   min-width: 3rem;
   accent-color: #b9a7ff;
 }
+#colorDetails {
+  border: 1px solid #494564;
+  border-radius: 0.6rem;
+  padding: 0.4rem 0.6rem;
+}
+#colorDetails summary {
+  cursor: pointer;
+}
+#colorHex {
+  width: 10ch;
+  min-width: 10ch;
+  padding: 0.35rem;
+}
+#colorHex[aria-invalid="true"] {
+  border-color: #ff9f9f;
+}
 .tools input[type="checkbox"] {
   width: 1.55rem;
   height: 1.55rem;

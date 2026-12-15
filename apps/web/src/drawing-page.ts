@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import type { Locale } from "@jackbox/types";
-import { drawingMessages, drawingTools } from "../../../modules/localization/index.ts";
+import { drawingMessages, drawingPalette, drawingTools } from "../../../modules/localization/index.ts";
 
 const engine = import.meta.resolve("@jackbox/drawing-engine");
 const drawingUiMode = import.meta.resolve("@jackbox/drawing-ui/mode");
@@ -10,6 +10,7 @@ const drawingUiHistory = import.meta.resolve("@jackbox/drawing-ui/history");
 const drawingUiTools = import.meta.resolve("@jackbox/drawing-ui/tools");
 const drawingUiViewport = import.meta.resolve("@jackbox/drawing-ui/viewport");
 const drawingUiReadonly = import.meta.resolve("@jackbox/drawing-ui/readonly");
+const drawingUiColor = import.meta.resolve("@jackbox/drawing-ui/color");
 const types = import.meta.resolve("@jackbox/types/drawing");
 const zod = pathToFileURL(createRequire(types).resolve("zod"));
 const modules = new Map([
@@ -22,6 +23,7 @@ const modules = new Map([
   ["/drawing-ui/tools.js", new URL(drawingUiTools)],
   ["/drawing-ui/viewport.js", new URL(drawingUiViewport)],
   ["/drawing-ui/readonly.js", new URL(drawingUiReadonly)],
+  ["/drawing-ui/color.js", new URL(drawingUiColor)],
   ["/engine/storage/journal.js", new URL(import.meta.resolve("@jackbox/drawing-engine/journal"))],
   ["/engine/input/canvas.js", new URL("input/canvas.js", engine)],
   ["/engine/tools/shapes/render.js", new URL("tools/shapes/render.js", engine)],
@@ -47,7 +49,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string) {
   return `<!doctype html><html lang="${locale}"><head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>${t.title}</title><style nonce="${nonce}">${styles}</style>
- <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/drawing-ui/history":"/drawing-ui/history.js","@jackbox/drawing-ui/tools":"/drawing-ui/tools.js","@jackbox/drawing-ui/viewport":"/drawing-ui/viewport.js","@jackbox/drawing-ui/readonly":"/drawing-ui/readonly.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
+ <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/drawing-ui/history":"/drawing-ui/history.js","@jackbox/drawing-ui/tools":"/drawing-ui/tools.js","@jackbox/drawing-ui/viewport":"/drawing-ui/viewport.js","@jackbox/drawing-ui/readonly":"/drawing-ui/readonly.js","@jackbox/drawing-ui/color":"/drawing-ui/color.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
  <script type="module" src="/playground.js"></script>
  </head><body>
  <main class="studio">
@@ -101,6 +103,15 @@ ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</optio
  <label id="textControl" class="adjustment" hidden><span id="textLabel">${t.textLabel}</span><input id="caption" type="text" maxlength="256" autocomplete="off" aria-describedby="toolHint textError"></label>
  <label id="textSizeControl" class="adjustment" hidden><span id="textSizeLabel">${t.textSize}</span><input id="textSize" type="range" min="1" max="256" value="72"><output for="textSize">72</output></label>
  <label><span id="colorLabel">${t.color}</span> <input type="color" id="color" value="#30204b"></label>
+ <label><span id="paletteLabel">${t.paletteLabel}</span><select id="palette">
+ <option id="paletteCustom" value="">${t.paletteCustom}</option>
+ ${drawingPalette.map(({ key, value }) => `<option id="${key}" value="${value}">${t[key]}</option>`).join("")}
+ </select></label>
+ <details id="colorDetails"><summary id="colorDetailsLabel">${t.colorDetails}</summary>
+ <label><span id="colorHexLabel">${t.colorHex}</span><input id="colorHex" type="text" value="#30204bff" maxlength="9" spellcheck="false" aria-describedby="colorHexHint"></label>
+ <small id="colorHexHint">${t.colorHexHint}</small>
+ <label><span id="colorAlphaLabel">${t.colorAlpha}</span><input id="colorAlpha" type="range" min="0" max="100" value="100"><output for="colorAlpha">100%</output></label>
+ </details>
  <label class="adjustment" id="widthControl"><span id="sizeLabel">${t.width}</span> <input id="size" type="range" min="1" max="100" value="16"><output for="size">16</output></label>
  <label class="adjustment" id="toleranceControl" hidden><span id="toleranceLabel">${t.tolerance}</span> <input id="tolerance" type="range" min="0" max="100" value="0"><output for="tolerance">0%</output></label>
  <label id="filledControl" hidden><input type="checkbox" id="filled"><span id="filledLabel">${t.filled}</span></label>

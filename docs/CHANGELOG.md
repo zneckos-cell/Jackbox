@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Återanvändbara färgkontroller
+
+* Webbeditorn använder `@jackbox/drawing-ui/color` för snabbpalett, HEX, fri färg och opacitet. Pipetten återför färgen genom samma bindning. Modulprov och Edge kontrollerar färg, alfa och ogiltig HEX.
+
 ## 2026-12-15 | Fas 2 · Skrivskyddad bildvisning
 
 * Lokal förhandsvisning använder `@jackbox/drawing-ui/readonly` och samma ritmotor. Visningen samlar rendering per bildruta och stöder källbyte. Edge-provet kontrollerar bildpixlar och att inmatning inte ändrar historiken. Åskådarbehörighet och nätverk är fortsatt öppna.

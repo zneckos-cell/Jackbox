@@ -4,6 +4,52 @@ import { chromium } from "playwright-core";
 import { roomFixture } from "@jackbox/types/testing";
 import { startPreview } from "../src/preview.ts";
 
+test("D01 color palette, HEX opacity and eyedropper share the drawing color", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const module = page.waitForResponse((response) => new URL(response.url()).pathname === "/drawing-ui/color.js");
+  await page.goto(new URL("/draw/sv", url).href);
+  assert.equal((await module).status(), 200);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.locator("#palette").selectOption("#e53935ff");
+  await page.locator("#colorDetails summary").click();
+  const hex = page.locator("#colorHex");
+  assert.equal(await hex.inputValue(), "#e53935ff");
+  await hex.fill("invalid");
+  await hex.press("Tab");
+  assert.equal(await hex.getAttribute("aria-invalid"), "true");
+  await hex.fill("#ff000080");
+  await hex.press("Tab");
+  assert.equal(await page.locator('output[for="colorAlpha"]').innerText(), "50%");
+  assert.equal(await page.locator("#color").inputValue(), "#ff0000");
+  await page.locator("#tool").selectOption("fill");
+  await page.locator(".paper canvas").click();
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  const pixel = await page.locator(".paper canvas").evaluate((canvas: HTMLCanvasElement) => {
+    const data = canvas.getContext("2d")?.getImageData(Math.round(canvas.width / 2), Math.round(canvas.height / 2), 1, 1).data;
+    return [...(data ?? [])];
+  });
+  assert.equal(pixel[0], 255);
+  assert.ok((pixel[1] ?? 0) > 0 && (pixel[1] ?? 255) < 255);
+  await page.locator("#tool").selectOption("picker");
+  await page.locator(".paper canvas").click();
+  assert.equal(await page.locator("#tool").inputValue(), "fill");
+  const picked = `#${pixel.slice(0, 3).map((value) => value.toString(16).padStart(2, "0")).join("")}ff`;
+  assert.equal(await hex.inputValue(), picked);
+  await page.locator("#language").click();
+  assert.equal(await page.locator("#paletteLabel").innerText(), "Quick palette");
+  assert.deepEqual(errors, []);
+});
+
 test("D02 readonly preview displays the drawing and cannot edit its history", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());
@@ -800,7 +846,7 @@ test("D01 D03 D08 line, closed shapes and contiguous fill survive history and re
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(new URL("/draw/sv", url).href);
   const canvas = page.locator("canvas");
-  const tool = page.getByRole("combobox");
+  const tool = page.locator("#tool");
   const color = page.locator("#color");
   const filled = page.getByRole("checkbox", { name: /Fylld form/ });
   const saved = () => page.locator('#notice[data-state="saved"]').waitFor();
@@ -896,7 +942,7 @@ test("D01 D03 D08 text placement and language switching survive history and relo
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(new URL("/draw/sv", url).href);
   const canvas = page.locator("canvas");
-  const tool = page.getByRole("combobox");
+  const tool = page.locator("#tool");
   await tool.selectOption("text");
   const field = page.getByRole("textbox", { name: "Din text" });
   await field.fill("<hej>");
@@ -953,7 +999,7 @@ test("D01 D03 D08 eyedropper and confirmed clearing survive history and reload",
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(new URL("/draw/sv", url).href);
   const canvas = page.locator("canvas");
-  const tool = page.getByRole("combobox");
+  const tool = page.locator("#tool");
   const color = page.locator("#color");
   const saved = () => page.locator('#notice[data-state="saved"]').waitFor();
   const white = [255, 255, 255],
