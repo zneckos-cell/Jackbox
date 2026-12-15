@@ -953,6 +953,7 @@ test("D01 D03 D08 text placement and language switching survive history and relo
   await page.locator("#language").click();
   assert.equal(await page.getByRole("textbox", { name: "Your text" }).inputValue(), "Hej Åsa");
   await page.getByRole("slider", { name: /Text size/ }).press("ArrowRight");
+  assert.equal(await page.locator('output[for="textSize"]').innerText(), "73");
   await page.locator("#color").fill("#ff0000");
   const ink = (visible: boolean) =>
     page.waitForFunction((visible) => {

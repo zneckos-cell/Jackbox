@@ -10,6 +10,7 @@
     "./mode": "./dist/editor-mode.js",
     "./readonly": "./dist/readonly-canvas.js",
     "./shortcuts": "./dist/editor-shortcuts.js",
+    "./tool-settings": "./dist/tool-settings.js",
     "./tools": "./dist/editor-tools.js",
     "./viewport": "./dist/editor-viewport.js"
   },

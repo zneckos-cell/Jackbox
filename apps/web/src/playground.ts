@@ -7,6 +7,7 @@ import { bindEditorTools } from "@jackbox/drawing-ui/tools";
 import { bindEditorViewport } from "@jackbox/drawing-ui/viewport";
 import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
 import { bindEditorColor } from "@jackbox/drawing-ui/color";
+import { bindEditorToolSettings } from "@jackbox/drawing-ui/tool-settings";
 import {
   DrawingId,
   LayerId,
@@ -188,6 +189,16 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     alpha: element("#colorAlpha"),
     alphaOutput: element('output[for="colorAlpha"]'),
     palette: element("#palette"),
+    onChange: () => updateTool(),
+  });
+  const toolSettings = bindEditorToolSettings({
+    size,
+    sizeOutput: output,
+    tolerance,
+    toleranceOutput,
+    filled,
+    textSize,
+    textSizeOutput: element('output[for="textSize"]'),
     onChange: () => updateTool(),
   });
   element("#workspace").hidden = false;
@@ -441,24 +452,19 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     element("#textControl").hidden = selected !== "text";
     element("#textSizeControl").hidden = selected !== "text";
     colorControls.setDisabled(selected === "eraser");
-    output.value = size.value;
-    toleranceOutput.value = `${tolerance.value}%`;
     if (selected === "picker") return;
     previousTool = selected === "eraser" ? "pen" : selected;
     if (selected === "text") return;
     const common = { layerId: engine.getActiveLayer(), color: colorControls.getColor() };
-    const sizePx = size.valueAsNumber;
+    const { sizePx, tolerance: fillTolerance, filled: shapeFilled } = toolSettings.getSettings();
     if (selected === "fill") {
-      engine.setTool({ tool: selected, ...common, tolerance: tolerance.valueAsNumber / 100 });
+      engine.setTool({ tool: selected, ...common, tolerance: fillTolerance });
     } else if (selected === "line" || canFill) {
-      engine.setTool({ tool: selected, ...common, sizePx, filled: canFill && filled.checked });
+      engine.setTool({ tool: selected, ...common, sizePx, filled: canFill && shapeFilled });
     } else {
       engine.setTool({ tool: selected, ...common, sizePx });
     }
   }
-  textSize.oninput = () => {
-    element<HTMLOutputElement>('output[for="textSize"]').value = textSize.value;
-  };
   caption.oninput = () => {
     textError.hidden = true;
     caption.removeAttribute("aria-invalid");
@@ -489,7 +495,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
           layerId: engine.getActiveLayer(),
           text: caption.value,
           color: colorControls.getColor(),
-          sizePx: textSize.valueAsNumber,
+          sizePx: toolSettings.getSettings().textSizePx,
           font: "default",
           at,
         },
@@ -514,7 +520,6 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       updateHint();
     },
   });
-  for (const input of [size, tolerance, filled]) input.oninput = updateTool;
   updateTool();
   updateHint();
 
@@ -868,6 +873,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       viewportControls.destroy();
       readonlyView?.destroy();
       colorControls.destroy();
+      toolSettings.destroy();
       view.dispose();
     }
   });

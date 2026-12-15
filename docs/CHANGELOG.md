@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Verktygsinställningar
+
+* Webbeditorn använder återanvändbara bindningar för bredd, fyllning, tolerans och textstorlek. Inställningarna kontrolleras i modul- och webbläsarprov.
+
 ## 2026-12-15 | Fas 2 · Återanvändbara färgkontroller
 
 * Webbeditorn använder `@jackbox/drawing-ui/color` för snabbpalett, HEX, fri färg och opacitet. Pipetten återför färgen genom samma bindning. Modulprov och Edge kontrollerar färg, alfa och ogiltig HEX.
