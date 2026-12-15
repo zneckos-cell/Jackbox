@@ -32,7 +32,7 @@ Windows, Edge 159.0.4402.55, 1920×1080 och DPR 2. Ett aktivt ritlager komplette
 
 ### Pipett och rensa
 
-`engine.sampleColor({ x, y })` läser den synliga kompositen inklusive eventuell förhandsvisning och returnerar `#rrggbbaa` utan att skapa historik. Koordinaterna 0 och 1 motsvarar första respektive sista pixeln längs varje axel. Motorn avrundar till närmaste pixel och kastar `RangeError` för värden utanför intervallet eller icke-ändliga tal.
+`engine.sampleColor({ x, y })` läser den synliga kompositen inklusive eventuell förhandsvisning och returnerar `#rrggbbaa` utan att skapa historik. Koordinaterna 0 och 1 motsvarar första respektive sista pixeln längs varje axel. Motorn avrundar till närmaste pixel och kastar `RangeError` för värden utanför intervallet eller icke-ändliga tal. Ange `"activeLayer"` som andra argument för att läsa det aktiva lagrets filtrerade pixel inklusive eventuell filterförhandsvisning. Pixelns egen alfa bevaras. Lageropacitet, blandningsläge och synlighet påverkar inte provet. Helt transparenta pixlar returneras som `#00000000`. Standardvärdet `"composite"` behåller tidigare beteende.
 
 Gränssnittet ska be om bekräftelse före `engine.clear()`. Anropet rensar dokumentets enda lager till bakgrunden i ett ångrabart steg. Låst lager och pågående drag stoppar rensningen. Journal och återspelning stöder både lagrets id och `composite` som mål i denna enlagersversion.
 

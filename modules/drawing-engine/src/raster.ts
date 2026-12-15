@@ -136,6 +136,17 @@ export class Raster {
     this.composite[i + 3] = 255 * out;
   }
 
+  // Read straight layer RGBA without exposing the writable pixel buffer.
+  sampleLayerColor({ x, y }: Pick<Point, "x" | "y">, table?: ColorTable): string {
+    if (![x, y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1)) throw new RangeError("invalidPoint");
+    const column = Math.round(x * (this.width - 1));
+    const row = Math.round(y * (this.height - 1));
+    const start = (row * this.width + column) * 4;
+    const alpha = this.#raw[start + 3] ?? 0;
+    if (!alpha) return "#00000000";
+    const [red, green, blue] = transformColor(table, this.#raw[start] ?? 0, this.#raw[start + 1] ?? 0, this.#raw[start + 2] ?? 0);
+    return `#${[red, green, blue, alpha].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+  }
   sampleColor({ x, y }: Pick<Point, "x" | "y">): string {
     if (![x, y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1)) throw new RangeError("invalidPoint");
     const column = Math.round(x * (this.width - 1));

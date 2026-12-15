@@ -24,7 +24,7 @@ type PenDocument = Pick<
   commitFilter(): DrawingResult;
   getActiveLayer(): LayerId;
   selectLayer(layerId: LayerId): DrawingResult;
-  sampleColor(point: { x: number; y: number; pressure?: number }): string;
+  sampleColor(point: { x: number; y: number; pressure?: number }, source?: "composite" | "activeLayer"): string;
   clear(): DrawingResult;
   input(event: Parameters<DrawingEngine["input"]>[0] & { shiftKey?: boolean }): DrawingResult;
   setTool(tool: Style | Parameters<DrawingEngine["setTool"]>[0]): DrawingResult;
@@ -585,7 +585,17 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     cancelFilterPreview,
     commitFilter: () => filterPreview ? apply(filterPreview, true) : invalid,
     getDocumentMeta: () => structuredClone(doc),
-    sampleColor: (point) => visibleRaster().sampleColor(point),
+    sampleColor(point, source = "composite") {
+      if (source === "composite") return visibleRaster().sampleColor(point);
+      const raster = rasters.get(activeLayerId);
+      // The layer sample retains pixel alpha, independently of visibility, opacity and blend mode.
+      if (!raster) return new Raster(1, 1, "#00000000").sampleColor(point);
+      const filters = doc.committedFilters.filter((filter) => filter.target === activeLayerId);
+      if (filterPreview?.payload.target === activeLayerId) filters.push(filterPreview.payload);
+      if (filters.some((filter) => filter.preset === "pixelate" || filter.preset === "blur" || filter.preset === "neon"))
+        return raster.filtered(filters).sampleLayerColor(point);
+      return raster.sampleLayerColor(point, channelTable(activeLayerId, doc.committedFilters, filterPreview?.payload));
+    },
     clear: () => apply({ ...envelope(), kind: "clear", payload: { target: activeLayerId } }, true),
     getActiveLayer: () => activeLayerId,
     selectLayer(layerId) {
