@@ -183,3 +183,34 @@ test("R05 mock lock gates new joins, survives host transfer and rejects stale un
   assert.equal(checkMockJoin(unlocked, join), null);
   assert.equal(checkMockJoin(unlocked, { ...join, payload: { ...join.payload, code: "DEF234" } }), "denied");
 });
+
+test("R05 disconnected active players block consensus and disconnected actors cannot command", () => {
+  const started = accept(oneConfirmed, guest, "confirmStart");
+  const offline = RoomSnapshot.parse({
+    ...started,
+    players: started.players.map((player) => player.playerId === guest ? { ...player, connected: false } : player),
+  });
+  assert.equal(hasStartConsensus(offline), false);
+  assert.equal(applyLobbyCommand(offline, guest, command(offline, "setReady", { ready: false })), "denied");
+  assert.equal(applyLobbyCommand(offline, host, command(offline, "confirmStart")), "notReady");
+  const offlineHost = RoomSnapshot.parse({
+    ...initial,
+    players: initial.players.map((player) => player.playerId === host ? { ...player, connected: false } : player),
+  });
+  assert.equal(applyLobbyCommand(offlineHost, host, command(offlineHost, "kick", { targetPlayerId: guest })), "denied");
+  const reconnected = RoomSnapshot.parse({
+    ...offline,
+    players: offline.players.map((player) => player.playerId === guest ? { ...player, connected: true } : player),
+  });
+  assert.equal(hasStartConsensus(reconnected), true);
+});
+
+test("R05 connected host can remove a disconnected active player", () => {
+  const offline = RoomSnapshot.parse({
+    ...oneConfirmed,
+    players: oneConfirmed.players.map((player) => player.playerId === guest ? { ...player, connected: false } : player),
+  });
+  const removed = accept(offline, host, "kick", { targetPlayerId: guest });
+  assert.equal(removed.players.some((player) => player.playerId === guest), false);
+  assert.ok(removed.players.every((player) => !player.startConfirmed));
+});

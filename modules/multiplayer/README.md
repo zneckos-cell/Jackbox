@@ -28,3 +28,7 @@ En ny aktiv deltagare i testlobbyn nollställer Start för alla men behåller ti
 Kör `pnpm --filter @jackbox/multiplayer run test:browser` på Windows med installerad Edge. Provet startar en loopback-HTTP-server och två Playwright-kontexter. De delar enbart minnesbaserad testfixture: en klient går med i rummet, båda ändrar Ready och bekräftar Start, och den ena kopplar från och återansluter efter omladdning med samma `PlayerId`. Provet når lobbykonsensus men skapar ingen spelsession.
 
 Detta verifierar isolerad webbläsarlagring och gemensamt lobbytillstånd i en lokal mock. Det verifierar inte riktig backend, nätverksåterhämtning, autentisering, atomära databasskrivningar eller fysisk mobil. Fixture, HTTP-server och klientgränssnittet i provet är testkod; de är inte produktions-API:er.
+
+## Anslutning i lokalt lobbyprov
+
+En frånkopplad aktiv deltagare blockerar startkonsensus tills deltagaren återansluter eller värden ändrar uppställningen. Frånkopplade aktörer får inte utföra lobbykommandon. Åskådare blockerar aldrig start. Detta är en ren minnesmodell. Servern måste verifiera identitet, närvaro och revision atomärt före start.

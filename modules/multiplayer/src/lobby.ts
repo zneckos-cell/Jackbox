@@ -2,7 +2,7 @@ import { CommandEnvelope, type ErrorCode, type PlayerId, RoomSnapshot } from "@j
 
 function readyToConfirm(room: RoomSnapshot) {
   const active = room.players.filter((player) => player.role === "active");
-  return active.length >= 2 && active.every((player) => player.ready);
+  return active.length >= 2 && active.every((player) => player.connected && player.ready);
 }
 
 // A server transaction must consume this condition under the same lock as the last confirmation.
@@ -22,7 +22,7 @@ function validateLobbyCommand(room: RoomSnapshot, actorId: PlayerId, input: unkn
   if (command.roomId !== room.roomId) return "denied";
   const next = RoomSnapshot.parse(room);
   const actor = next.players.find((player) => player.playerId === actorId);
-  if (!actor) return "denied";
+  if (!actor?.connected) return "denied";
   if (
     command.expectedLobbyRevision !== room.lobbyRevision ||
     room.activeSessionSummary !== null ||
