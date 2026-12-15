@@ -76,9 +76,15 @@ test("D02 simple and advanced modes preserve the same drawing and undo history",
   const modeModule = page.waitForResponse(
     (response) => new URL(response.url()).pathname === "/drawing-ui/mode.js",
   );
+  const historyModule = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/drawing-ui/history.js",
+  );
   await page.goto(new URL("/draw/sv", url).href);
   assert.equal((await modeModule).status(), 200);
+  assert.equal((await historyModule).status(), 200);
   await page.locator('#notice[data-state="notice"]').waitFor();
+  assert.ok(await page.locator("#undo").isDisabled());
+  assert.ok(await page.locator("#redo").isDisabled());
   assert.ok(await page.locator("#layerPanel").isHidden());
   assert.ok(await page.locator("#filterPanel").isHidden());
   assert.equal(await page.locator("#modeStatus").innerText(), "Enkelt läge är aktivt.");
@@ -166,7 +172,7 @@ test("D02 simple and advanced modes preserve the same drawing and undo history",
   assert.ok(await page.locator("#filterPanel").isVisible());
   assert.equal(await revision(), afterFilter);
   assert.ok(await page.locator("#undo").isEnabled());
-  await commit(() => page.locator("#undo").click());
+  await commit(() => page.keyboard.press("Control+z"));
   await pixel([255, 0, 0, 255]);
   assert.ok(await page.locator("#redo").isEnabled());
   await commit(() => page.locator("#redo").click());

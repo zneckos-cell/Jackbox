@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Återanvändbara historikkontroller
+
+* Webbeditorn använder `@jackbox/drawing-ui/history` för ångra och gör om. Bindningen uppdaterar knapparnas tillgänglighet och tar bort lyssnare vid stängning. Modulen äger ingen ritdata. Edge-provet kontrollerar laddad export, tangentbord, knappar och bevarad ritning genom lägesbyte.
+
 ## 2026-12-15 | Fas 2 · Lokal gråskala
 
 * Delat `grayscale`-preset aktiveras för engine 0.2 på synliga, olåsta rasterlager. Filterformeln och avrundning dokumenteras i ADR 0011; preview, cancel, commit, undo/redo och journal/replay verifieras i fas 2. Schemaformatet för operationer består, nya dokument får engineVersion 0.2 och 0.1-dokument kan läsas men kan inte lägga till gråskala. Nätverk och server ska kontrollera version innan synk.

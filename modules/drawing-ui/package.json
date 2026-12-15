@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Reusable drawing editor UI primitives",
   "exports": {
+    "./history": "./dist/editor-history.js",
     "./mode": "./dist/editor-mode.js",
     "./shortcuts": "./dist/editor-shortcuts.js"
   },

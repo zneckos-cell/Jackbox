@@ -2,6 +2,7 @@ import { createPenDocument, bindPenCanvas } from "@jackbox/drawing-engine";
 import { loadPenJournal, savePenJournal } from "@jackbox/drawing-engine/journal";
 import { bindEditorMode } from "@jackbox/drawing-ui/mode";
 import { bindEditorShortcuts } from "@jackbox/drawing-ui/shortcuts";
+import { bindEditorHistory } from "@jackbox/drawing-ui/history";
 import {
   DrawingId,
   LayerId,
@@ -157,10 +158,20 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   }
   for (const op of operations) track(op);
   if (!engine.getDocumentMeta().orderedLayers[0]) throw Error("missingLayer");
-  undo.disabled = applied === 0;
   clear.disabled = applied === 0;
-  redo.disabled = reverted === 0;
   const view = bindPenCanvas(canvas, engine);
+  const history = bindEditorHistory({
+    undoButton: undo,
+    redoButton: redo,
+    undo: () => {
+      if (engine.undo().ok) view.refresh();
+    },
+    redo: () => {
+      if (engine.redo().ok) view.refresh();
+    },
+    canUndo: applied > 0,
+    canRedo: reverted > 0,
+  });
   element("#workspace").hidden = false;
   element("#unavailable").hidden = true;
   view.refresh();
@@ -797,9 +808,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     if (op.kind === "stroke" && !op.payload.last) return;
     track(op);
     queueSave();
-    undo.disabled = applied === 0;
+    history.setAvailability({ canUndo: applied > 0, canRedo: reverted > 0 });
     clear.disabled = applied === 0;
-    redo.disabled = reverted === 0;
     if (
       op.kind === "layerCreate" ||
       op.kind === "layerVisibility" ||
@@ -844,12 +854,6 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       exportPng.disabled = false;
     }
   };
-  undo.onclick = () => {
-    if (engine.undo().ok) view.refresh();
-  };
-  redo.onclick = () => {
-    if (engine.redo().ok) view.refresh();
-  };
   const shortcuts = bindEditorShortcuts({
     target: window,
     shouldIgnore: () => clearDialog.open,
@@ -863,6 +867,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   window.addEventListener("pagehide", (e) => {
     if (!e.persisted) {
       shortcuts.destroy();
+      history.destroy();
+      editorMode.destroy();
       view.dispose();
     }
   });
