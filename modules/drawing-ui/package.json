@@ -26,7 +26,8 @@
     "./tool-actions": "./dist/tool-actions.js",
     "./tools": "./dist/editor-tools.js",
     "./touch-viewport": "./dist/touch-viewport.js",
-    "./viewport": "./dist/editor-viewport.js"
+    "./viewport": "./dist/editor-viewport.js",
+    "./text-draft": "./dist/text-draft.js"
   },
   "dependencies": {
     "@jackbox/types": "workspace:*"
