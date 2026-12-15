@@ -69,9 +69,9 @@ export async function mountAccountSecurity(root: HTMLElement, auth: AuthGateway,
       form.remove();
       emailForm.remove();
       status.textContent = t.passwordChanged;
-    }, () => {
+    }, (error: unknown) => {
       pending(false);
-      status.textContent = t.error;
+      status.textContent = error instanceof Error && error.message === "accountChanged" ? t.accountChanged : t.error;
     });
   });
   emailForm.addEventListener("submit", (event) => {
@@ -85,9 +85,9 @@ export async function mountAccountSecurity(root: HTMLElement, auth: AuthGateway,
       emailForm.remove();
       pending(false);
       status.textContent = t.emailChangeRequested;
-    }, () => {
+    }, (error: unknown) => {
       pending(false);
-      status.textContent = t.error;
+      status.textContent = error instanceof Error && error.message === "accountChanged" ? t.accountChanged : t.error;
     });
   });
 }

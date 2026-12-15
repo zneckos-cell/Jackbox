@@ -15,9 +15,9 @@ Kontointegrationen är avstängd som standard. För en separat lokal Supabase Au
 * `JACKBOX_SUPABASE_URL` anger den lokala Auth-gatewayens loopback-ursprung.
 * `JACKBOX_SUPABASE_PUBLISHABLE_KEY` anger den lokala miljöns publicerbara nyckel. Lägg aldrig nycklar eller anslutningssträngar i Git eller loggar.
 
-Konfigurera Auths tillåtna omdirigeringar för `/accounts/callback` med flödesparametern `verification`, `reset` eller `email-change` på webbens ursprung. E-post måste fångas i den lokala testmiljön. Öppna länken i samma webbläsarprofil som startade flödet inom 15 minuter. Vid adressbyte måste samma kontosession vara inloggad. Webbens kontosida finns på `/accounts/sv` och `/accounts/en`. Konton är ännu fristående från gästens spelidentitet.
+Konfigurera Auths tillåtna omdirigeringar för `/accounts/callback` med flödesparametern `verification`, `reset` eller `email-change` på webbens ursprung. E-post måste fångas i den lokala testmiljön. Öppna länken i samma webbläsarprofil som startade flödet inom 15 minuter. Vid adressbyte måste samma kontosession vara inloggad. Webbens kontosida finns på `/accounts/sv` och `/accounts/en`. Logga in och välj länken till spelrummen för att spela med kontot. Gäster spelar vidare med en separat identitet. Gästdata flyttas inte till kontot.
 
-Sessionsvalvet är processlokalt. Om servern startas om behöver kontot logga in igen även om ihågkomst valdes. Ingen miljö startas eller migreras automatiskt. Se [ADR 0034](../../docs/decisions/0034-local-account-adapter.md).
+Sessionsvalvet är processlokalt. Om servern startas om behöver kontot logga in igen även om ihågkomst valdes. Lokal utloggning och lösenordsbyte spärrar även kontots spelreferens. Ingen miljö startas eller migreras automatiskt. Se [ADR 0034](../../docs/decisions/0034-local-account-adapter.md) och [ADR 0036](../../docs/decisions/0036-local-account-game-identity.md).
 
 Gästutfärdande och rumsanslutningar har separata processlokala gränser på 120 respektive 30 försök per minut och socketadress. Vid gränsen svarar API:t med 429 och `Retry-After`. Vidarebefordrade IP-rubriker används inte. Gränserna gäller loopback-prototypen och behöver omprövas för flera processer eller extern drift. Se [OWASP:s vägledning](https://cheatsheetseries.owasp.org/cheatsheets/Nodejs_Security_Cheat_Sheet.html).
 

@@ -60,6 +60,15 @@ export function createAccountService(vault: Vault, provider: ProviderFactory, st
     });
   }
   return {
+    ownsSession(ref: string, accountId: AccountId) {
+      try { return vault.owner(ref) === accountId; } catch { return false; }
+    },
+    revokeLocalSession(ref: string, scope: "local" | "all" = "local") {
+      try { vault.owner(ref); } catch { return; }
+      vault.revoke(ref, scope);
+      providers.delete(ref);
+      if (scope === "all") for (const key of providers.keys()) if (!vault.has(key)) providers.delete(key);
+    },
     async signIn(email: string, password: string, remember: boolean) {
       const ref = vault.createFlow("login");
       try {

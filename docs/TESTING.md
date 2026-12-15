@@ -1,5 +1,14 @@
 # Testning och acceptanskriterier
 
+## Konton i spelrum · 2026-12-15
+
+* `pnpm --config.verify-deps-before-run=false check` passerade med lint, typkontroll, bygge och modulprov.
+* `apps/server/tests/account-game-access.test.ts` provar två konton och en gäst i ett isolerat rum genom start, ritning, röstning och slutresultat. Provet kontrollerar även nekad korsåtkomst, förfalskad referens och återkallad session.
+* `pnpm --filter @jackbox/web run test:account-browser` passerade 2/2 i Edge med simulerad API-server. Konto och gäst använde separata kontexter. Återinträde och utloggning provades.
+* `.\scripts\Test-LocalAccounts.ps1 -SkipBuild` passerade mot lokal Supabase. Konto skapade rum, ett annat konto nekades före anslutning och lösenordsbyte spärrade spelreferensen. Speldata låg i tillfällig PGlite. Testkonton rensades.
+* `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\apps\server\tests\real-supabase\Run-BrowserGame.ps1` passerade i Edge med två riktiga lokala konton och en gäst genom ritning, röstning och slutresultat. Provet använde en separat PostgreSQL-databas och kontrollerade poängen. Testdatabasen och testkontona rensades. Kör efter bygge med lokal Supabase igång.
+* Fysisk mobil och extern drift återstår.
+
 ## Lokala konton och privata profiler · 2026-12-15
 
 Riktig lokal Supabase 3.6.0 med Mailpit, Auth, PostgreSQL och PostgREST har verifierats. `.\scripts\Test-LocalAccounts.ps1` provar registrering, verifiering, inloggning, profil, RLS mellan två konton, adressbyte, lösenordsbyte, återställning och global utloggning. Testkonton har slumpmässiga adresser och raderas efter provet.

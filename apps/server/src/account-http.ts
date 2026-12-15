@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { PrivateProfile } from "@jackbox/types";
+import { type AccountId, PrivateProfile } from "@jackbox/types";
 import { z } from "zod";
 import type { createAccountService } from "./account-service.ts";
 
@@ -11,6 +11,7 @@ const email = z.email().max(254);
 const password = z.string().min(1).max(1024);
 const code = z.string().min(1).max(2048);
 const changes = PrivateProfile.omit({ accountId: true });
+const isSessionBusy = (error: unknown) => error instanceof Error && error.message === "sessionBusy";
 const schemas = {
   "sign-in": z.strictObject({ email, password, remember: z.boolean() }),
   "sign-up": z.strictObject({ email, password }),
@@ -22,6 +23,7 @@ const schemas = {
   "email-change": z.strictObject({ email, currentPassword: password }),
   "complete-email-change": z.strictObject({ code }),
   profile: z.strictObject({ changes }),
+  "game-token": z.strictObject({}),
 };
 
 function cookieValue(req: IncomingMessage, name: string) {
@@ -44,7 +46,8 @@ async function jsonBody(req: IncomingMessage) {
   return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))) as unknown;
 }
 
-export function createAccountHttp(service: AccountService, browserOrigin: string, options: { now?: () => number } = {}) {
+export function createAccountHttp(service: AccountService, browserOrigin: string,
+  options: { now?: () => number; issueGameToken?: (ref: string, accountId: AccountId) => string } = {}) {
   const origin = new URL(browserOrigin);
   if (origin.origin !== browserOrigin || !["http:", "https:"].includes(origin.protocol) ||
     !["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname)) throw Error("invalidBrowserOrigin");
@@ -66,7 +69,7 @@ export function createAccountHttp(service: AccountService, browserOrigin: string
     return false;
   }
   return async function accountHttp(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
-    const match = /^\/account\/(sign-in|sign-up|reset|verify|complete-reset|sign-out|change-password|email-change|complete-email-change|session|profile)$/.exec(req.url ?? "");
+    const match = /^\/account\/(sign-in|sign-up|reset|verify|complete-reset|sign-out|change-password|email-change|complete-email-change|session|profile|game-token)$/.exec(req.url ?? "");
     if (!match) return false;
     const route = match[1] as keyof typeof schemas | "session";
     const cookies: string[] = [];
@@ -86,7 +89,11 @@ export function createAccountHttp(service: AccountService, browserOrigin: string
       const ref = cookieValue(req, sessionCookie);
       if (route === "session") {
         try { return reply(200, { subject: ref ? await service.resume(ref) : null }); }
-        catch { clear(sessionCookie); return reply(200, { subject: null }); }
+        catch (error) {
+          if (isSessionBusy(error)) return reply(503, { error: "unavailable" });
+          clear(sessionCookie);
+          return reply(200, { subject: null });
+        }
       }
       if (!ref) return reply(401, { error: "unavailable" });
       try { return reply(200, { profile: await service.profiles(ref).getMine() }); }
@@ -108,10 +115,18 @@ export function createAccountHttp(service: AccountService, browserOrigin: string
     try {
       const raw = await jsonBody(req);
       switch (route) {
+        case "game-token": {
+          schemas[route].parse(raw);
+          if (!ref || !options.issueGameToken) throw Error();
+          const subject = await service.resume(ref);
+          const token = options.issueGameToken(ref, subject.accountId);
+          return reply(200, { token, accountId: subject.accountId });
+        }
         case "sign-in": {
           const input = schemas[route].parse(raw);
           const session = await service.signIn(input.email, input.password, input.remember);
           const subject = await service.resume(session);
+          if (ref && ref !== session) service.revokeLocalSession(ref);
           setCookie(sessionCookie, session, input.remember ? 30 * 24 * 60 * 60 : undefined);
           return reply(200, { subject });
         }
@@ -140,7 +155,8 @@ export function createAccountHttp(service: AccountService, browserOrigin: string
         case "sign-out": {
           const input = schemas[route].parse(raw);
           if (!ref) throw Error();
-          await service.signOut(ref, input.scope);
+          try { await service.signOut(ref, input.scope); }
+          finally { service.revokeLocalSession(ref, input.scope); }
           return reply(200, {});
         }
         case "change-password": {
@@ -169,6 +185,7 @@ export function createAccountHttp(service: AccountService, browserOrigin: string
         }
       }
     } catch (error) {
+      if (isSessionBusy(error)) return reply(503, { error: "unavailable" });
       return reply(error instanceof RangeError ? 413 : error instanceof z.ZodError || error instanceof SyntaxError ? 400 : 401,
         { error: "unavailable" });
     }

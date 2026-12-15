@@ -1,5 +1,5 @@
 import type { Locale, Profiles } from "@jackbox/types";
-import { profileMessages } from "../../../modules/localization/index.ts";
+import { accountMessages, profileMessages } from "../../../modules/localization/index.ts";
 import { createProfileFlow } from "./profile-flow.ts";
 
 export function mountProfilePanel(root: HTMLElement, profiles: Profiles, locale: Locale) {
@@ -63,7 +63,8 @@ export function mountProfilePanel(root: HTMLElement, profiles: Profiles, locale:
       mode.value = state.profile.drawingMode;
       sound.checked = state.profile.sound;
     }
-    status.textContent = state.pending ? t.pending : state.error ? (state.error === "invalid" ? t.invalid : t.error) : saved ? t.saved : "";
+    status.textContent = state.pending ? t.pending : state.error ? (state.error === "accountChanged"
+      ? accountMessages[locale].accountChanged : state.error === "invalid" ? t.invalid : t.error) : saved ? t.saved : "";
   }
   async function load() {
     const result = flow.load();

@@ -1,6 +1,6 @@
 import { Pool } from "pg";
 import { createApi } from "./http.ts";
-import { GuestIdentity } from "./identity.ts";
+import { GameIdentity, GuestIdentity } from "./identity.ts";
 import { RoomRepository, SessionRepository } from "./repository.ts";
 import { createPlatform } from "./platform/index.ts";
 import { DeadlineWorker } from "./worker.ts";
@@ -13,7 +13,8 @@ async function main() {
   const parsed = new URL(url);
   if (!["postgres:", "postgresql:"].includes(parsed.protocol) ||
     !["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname)) throw new Error("localDatabaseRequired");
-  const identity = new GuestIdentity(secret);
+  let accounts: ReturnType<typeof createLocalAccounts> = null;
+  const identity = new GameIdentity(new GuestIdentity(secret), (ref, id) => accounts?.ownsSession(ref, id) ?? false);
   const pool = new Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 5000 });
   pool.on("error", () => { process.stderr.write("Database connection error\n"); });
   const repository = new SessionRepository(pool);
@@ -21,10 +22,9 @@ async function main() {
     try { await repository.migrate(); } finally { await pool.end(); }
     return;
   }
-  let accounts: ReturnType<typeof createLocalAccounts> = null;
   try {
     await pool.query("SELECT 1 FROM jb_sessions LIMIT 1");
-    accounts = createLocalAccounts(process.env);
+    accounts = createLocalAccounts(process.env, identity);
     const rooms = new RoomRepository(pool, repository);
     const platform = createPlatform(pool, repository, rooms);
     const worker = new DeadlineWorker(repository, platform.expire, () => process.stderr.write("Deadline worker error\n"),

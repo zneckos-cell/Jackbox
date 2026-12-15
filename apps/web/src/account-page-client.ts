@@ -15,12 +15,13 @@ const params = new URLSearchParams(location.search);
 const code = callback ? params.get("code") : null;
 const flow = callback ? params.get("flow") : null;
 if (callback) history.replaceState(null, "", "/accounts/callback");
-const { auth, profiles, security } = createAccountHttpClient(async () => { throw Error("separateGuestRequired"); });
+const { auth, security } = createAccountHttpClient(async () => { throw Error("separateGuestRequired"); });
 function link(text: string, href: string) {
   const a = document.createElement("a");
   a.textContent = text;
   a.href = href;
   root?.append(a);
+  return a;
 }
 if (callback) {
   const status = document.createElement("p");
@@ -65,15 +66,47 @@ if (callback) {
     });
   }
   link(t.backToAccount, `/accounts/${locale}`);
-} else if (location.pathname.endsWith("/profile")) {
-  mountProfilePanel(root, profiles, locale);
-  link(t.backToAccount, `/accounts/${locale}`);
-} else if (location.pathname.endsWith("/security")) {
-  void mountAccountSecurity(root, auth, security, locale);
+} else if (location.pathname.endsWith("/profile") || location.pathname.endsWith("/security")) {
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  status.textContent = t.pending;
+  root.append(status);
+  void auth.resumeSession().then((subject) => {
+    if (subject?.kind !== "account") { status.textContent = t.signedOut; return; }
+    const bound = createAccountHttpClient(async () => { throw Error("separateGuestRequired"); }, fetch, subject.accountId);
+    status.remove();
+    if (location.pathname.endsWith("/profile")) mountProfilePanel(root, bound.profiles, locale);
+    else void mountAccountSecurity(root, bound.auth, bound.security, locale);
+  }, () => { status.textContent = t.error; });
   link(t.backToAccount, `/accounts/${locale}`);
 } else {
+  const heading = document.createElement("h1");
+  heading.textContent = t.title;
+  const intro = document.createElement("p");
+  intro.textContent = t.intro;
+  root.append(heading, intro);
   mountAccountPanel(root, auth, locale, true);
   link(t.profile, `/accounts/${locale}/profile`);
   link(t.security, `/accounts/${locale}/security`);
-  link(t.playAsGuest, `/play/${locale}`);
+  const play = link(t.play, `/play/${locale}`);
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  root.append(status);
+  play.addEventListener("click", (event) => {
+    event.preventDefault();
+    status.textContent = t.pending;
+    void (async () => {
+      try {
+        const subject = await auth.resumeSession();
+        if (subject?.kind === "account") {
+          const response = await fetch("/account/game-session", {
+            method: "POST", credentials: "same-origin", cache: "no-store",
+            headers: { "content-type": "application/json" }, body: "{}",
+          });
+          if (!response.ok) throw Error();
+        }
+        location.assign(`/play/${locale}`);
+      } catch { status.textContent = t.error; }
+    })();
+  });
 }

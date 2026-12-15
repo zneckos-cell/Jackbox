@@ -7,18 +7,26 @@ function field(value: unknown, key: string): unknown {
 }
 
 // The server owns the session and flow cookies. No credentials or tokens are retained here.
-export function createAccountHttpClient(startGuest: AuthGateway["startGuest"], request: typeof fetch = fetch):
+export function createAccountHttpClient(startGuest: AuthGateway["startGuest"], request: typeof fetch = fetch,
+  expectedAccountId?: string):
   { auth: AuthGateway; profiles: Profiles; security: AccountSecurity } {
   async function send(path: string, body?: Record<string, unknown>): Promise<unknown> {
     try {
       const response = await request(`/account/${path}`, {
         method: body === undefined ? "GET" : "POST",
         credentials: "same-origin", cache: "no-store", redirect: "error",
-        ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+        headers: { ...(body === undefined ? {} : { "content-type": "application/json" }),
+          ...(expectedAccountId && ["profile", "change-password", "email-change"].includes(path)
+            ? { "x-jackbox-account-id": expectedAccountId } : {}) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
+      if (response.status === 409) throw Error("accountChanged");
       if (!response.ok) throw Error();
       return await response.json() as unknown;
-    } catch { throw Error("accountUnavailable"); }
+    } catch (error) {
+      if (error instanceof Error && error.message === "accountChanged") throw error;
+      throw Error("accountUnavailable");
+    }
   }
   async function command(path: string, body: Record<string, unknown>) {
     const result = await send(path, body);

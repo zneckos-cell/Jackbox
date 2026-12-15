@@ -7,6 +7,7 @@ import { AccountId } from "@jackbox/types";
 import { createAccountHttp } from "../src/account-http.ts";
 import { createAccountService } from "../src/account-service.ts";
 import { createAccountSessionVault } from "../src/account-session-vault.ts";
+import { GameIdentity, GuestIdentity } from "../src/identity.ts";
 
 test("account HTTP isolates cookies, checks origin and consumes flows", async () => {
   const accountId = AccountId.parse(randomUUID());
@@ -87,4 +88,137 @@ test("account origin must be explicit loopback and HTTPS cookies are secure", as
   assert.throws(() => createAccountHttp(service, "https://example.com"));
   assert.throws(() => createAccountHttp(service, "http://localhost:4173/path"));
   assert.equal(typeof createAccountHttp(service, "https://localhost:4173"), "function");
+});
+
+test("successful sign-in revokes only the previous browser session", async () => {
+  const first = AccountId.parse(randomUUID());
+  const second = AccountId.parse(randomUUID());
+  const service = createAccountService(createAccountSessionVault(), (storage) => ({
+    async startGuest() { throw Error("unused"); },
+    async signIn(email, password) {
+      if (password !== "pass") throw Error("invalid");
+      const accountId = email === "first@example.com" ? first : second;
+      await storage.setItem("jackbox-local-auth", accountId);
+      return { kind: "account", accountId };
+    },
+    async resumeSession() {
+      const id = await storage.getItem("jackbox-local-auth");
+      return id ? { kind: "account", accountId: AccountId.parse(id) } : null;
+    },
+    async signOut() {},
+    async signUp() {},
+    async resetPassword() {},
+    async completeVerification() {},
+    async completePasswordReset() {},
+    async upgradeGuest() { throw Error("unused"); },
+  }), {
+    async read(id) { return { accountId: id, locale: "sv", sound: true, drawingMode: "simple" }; },
+    async write(id, changes) { return { ...changes, accountId: id }; },
+  });
+  const identity = new GameIdentity(new GuestIdentity("x".repeat(32)), service.ownsSession);
+  const origin = "http://127.0.0.1:4173";
+  const handler = createAccountHttp(service, origin, { issueGameToken: (ref, id) => identity.issueAccount(ref, id) });
+  const server = createServer((req, res) => { void handler(req, res).then((handled) => { if (!handled) res.writeHead(404).end(); }); });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const url = `http://127.0.0.1:${address.port}/account`;
+  const post = (path: string, value: unknown, cookie?: string) => fetch(`${url}/${path}`, {
+    method: "POST", headers: { origin, "content-type": "application/json", ...(cookie ? { cookie } : {}) },
+    body: JSON.stringify(value),
+  });
+  const cookie = (response: Response) => response.headers.getSetCookie()[0]?.split(";")[0] ?? "";
+  try {
+    const login = await post("sign-in", { email: "first@example.com", password: "pass", remember: false });
+    assert.equal(login.status, 200);
+    const old = cookie(login);
+    const tokenResponse = await post("game-token", {}, old);
+    const { token } = await tokenResponse.json() as { token: string };
+    assert.equal(identity.verify(token), `account:${first}`);
+    assert.equal((await post("sign-in", { email: "second@example.com", password: "bad", remember: false }, old)).status, 401);
+    assert.equal(identity.verify(token), `account:${first}`);
+    assert.equal((await fetch(`${url}/profile`, { headers: { cookie: old } })).status, 200);
+    const switched = await post("sign-in", { email: "second@example.com", password: "pass", remember: false }, old);
+    assert.equal(switched.status, 200);
+    assert.equal(identity.verify(token), null);
+    assert.equal((await fetch(`${url}/profile`, { headers: { cookie: old } })).status, 401);
+    assert.equal((await fetch(`${url}/profile`, { headers: { cookie: cookie(switched) } })).status, 200);
+    const next = await post("game-token", {}, cookie(switched));
+    assert.equal((await next.json() as { accountId: string }).accountId, second);
+  } finally { server.close(); }
+});
+
+test("concurrent session requests do not clear a valid account cookie", async () => {
+  const accountId = AccountId.parse(randomUUID());
+  let hold = false;
+  let enter = () => {};
+  let release = () => {};
+  let entered = new Promise<void>((resolve) => { enter = resolve; });
+  let gate = new Promise<void>((resolve) => { release = resolve; });
+  const service = createAccountService(createAccountSessionVault(), (storage) => ({
+    async startGuest() { throw Error("unused"); },
+    async signIn() {
+      await storage.setItem("jackbox-local-auth", accountId);
+      return { kind: "account", accountId };
+    },
+    async resumeSession() {
+      if (hold) { enter(); await gate; }
+      return await storage.getItem("jackbox-local-auth") ? { kind: "account", accountId } : null;
+    },
+    async signOut() {},
+    async signUp() {},
+    async resetPassword() {},
+    async completeVerification() {},
+    async completePasswordReset() {},
+    async upgradeGuest() { throw Error("unused"); },
+  }), {
+    async read(id) { return { accountId: id, locale: "sv", sound: true, drawingMode: "simple" }; },
+    async write(id, changes) { return { ...changes, accountId: id }; },
+  });
+  const origin = "http://127.0.0.1:4173";
+  const handler = createAccountHttp(service, origin);
+  const server = createServer((req, res) => { void handler(req, res).then((handled) => { if (!handled) res.writeHead(404).end(); }); });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const url = `http://127.0.0.1:${address.port}/account`;
+  try {
+    const login = await fetch(`${url}/sign-in`, { method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ email: "a@example.com", password: "pass", remember: false }) });
+    assert.equal(login.status, 200);
+    const cookie = login.headers.getSetCookie()[0]?.split(";")[0] ?? "";
+    hold = true;
+    const first = fetch(`${url}/session`, { headers: { cookie } });
+    await entered;
+    const concurrent = await fetch(`${url}/session`, { headers: { cookie } });
+    assert.equal(concurrent.status, 503);
+    assert.equal(concurrent.headers.get("set-cookie"), null);
+    release();
+    assert.deepEqual(await (await first).json(), { subject: { kind: "account", accountId } });
+    assert.deepEqual(await (await fetch(`${url}/session`, { headers: { cookie } })).json(),
+      { subject: { kind: "account", accountId } });
+    hold = false;
+    const otherLogin = await fetch(`${url}/sign-in`, { method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ email: "a@example.com", password: "pass", remember: false }) });
+    assert.equal(otherLogin.status, 200);
+    const otherCookie = otherLogin.headers.getSetCookie()[0]?.split(";")[0] ?? "";
+    entered = new Promise<void>((resolve) => { enter = resolve; });
+    gate = new Promise<void>((resolve) => { release = resolve; });
+    hold = true;
+    const pending = fetch(`${url}/session`, { headers: { cookie } });
+    await entered;
+    const signOut = await fetch(`${url}/sign-out`, { method: "POST",
+      headers: { origin, cookie, "content-type": "application/json" }, body: JSON.stringify({ scope: "all" }) });
+    assert.equal(signOut.status, 503);
+    assert.match(signOut.headers.get("set-cookie") ?? "", /Max-Age=0/);
+    hold = false;
+    release();
+    assert.deepEqual(await (await pending).json(), { subject: null });
+    assert.equal((await fetch(`${url}/profile`, { headers: { cookie } })).status, 401);
+    assert.equal((await fetch(`${url}/profile`, { headers: { cookie: otherCookie } })).status, 401);
+  } finally { release(); server.close(); }
 });

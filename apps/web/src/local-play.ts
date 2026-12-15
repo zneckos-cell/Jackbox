@@ -6,6 +6,7 @@ import { gameDrawingPage } from "./drawing-page.ts";
 import { defaultSettings, LocalGameGateway } from "./local-game-gateway.ts";
 import { LocalSessionCookie } from "./local-session-cookie.ts";
 import { lobbyControlCommand, lobbyControls } from "./local-lobby-settings.ts";
+import { accountMessages } from "../../../modules/localization/index.ts";
 
 export const localPlayLabels = {
   sv: { title: "Lokalt spelrum", name: "Smeknamn", code: "Rumskod", create: "Skapa rum", join: "Gå med",
@@ -69,8 +70,7 @@ function viewSignature(room: RoomSnapshot, view?: GameView) {
   ])).digest("hex");
 }
 
-export function localPlayHandler(gateway: LocalGameGateway) {
-  const cookies = new LocalSessionCookie(process.env.JACKBOX_WEB_SECRET);
+export function localPlayHandler(gateway: LocalGameGateway, cookies = new LocalSessionCookie(process.env.JACKBOX_WEB_SECRET)) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     if (req.url === "/play/api/gallery.zip") {
       res.setHeader("Cache-Control", "no-store");
@@ -230,6 +230,7 @@ export function localPlayHandler(gateway: LocalGameGateway) {
     const locale: Locale = route[1] === "en" ? "en" : "sv";
     const t = localPlayLabels[locale];
     const requestedCode = new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("code")?.trim().toUpperCase() ?? "";
+    const ended = new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("session") === "ended";
     const inviteCode = RoomCode.safeParse(requestedCode);
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Referrer-Policy", "same-origin");
@@ -254,7 +255,9 @@ export function localPlayHandler(gateway: LocalGameGateway) {
         const fields = new URLSearchParams(raw);
         if (fields.get("csrf") !== session.csrf) { res.writeHead(403).end(); return true; }
         const action = fields.get("action");
-        if (action === "create" || action === "join") {
+        if (action === "guest" && session.accountId) {
+          session = { token: await gateway.guest(), csrf: randomBytes(32).toString("hex"), touched: Date.now() };
+        } else if (action === "create" || action === "join") {
           const nickname = fields.get("name") ?? "";
           const command = gateway.command(action === "create"
             ? { kind: "createRoom", payload: { nickname, settings: defaultSettings(locale) } }
@@ -311,17 +314,23 @@ export function localPlayHandler(gateway: LocalGameGateway) {
           if (!command) throw new Error("invalid");
           await gateway.send(session.token, gateway.command(command) as Parameters<LocalGameGateway["send"]>[1]);
         }
-        res.setHeader("Set-Cookie", cookies.header(session));
+        res.setHeader("Set-Cookie", [cookies.header(session), cookies.clearLegacyHeader()]);
         res.writeHead(303, { Location: `/play/${locale}` }).end(); return true;
       }
-    } catch { error = session ? t.error : t.offline; }
+    } catch (cause) {
+      error = session?.accountId && cause instanceof Error && cause.message === "denied"
+        ? accountMessages[locale].sessionExpired : session ? t.error : t.offline;
+    }
     let room: RoomSnapshot | undefined;
     let view: GameView | undefined;
     if (session?.roomId) {
       try {
         room = await gateway.room(session.token, session.roomId);
         if (room.activeSessionSummary) view = await gateway.session(session.token, room.activeSessionSummary.sessionId);
-      } catch { error = t.error; }
+      } catch (cause) {
+        error = session.accountId && cause instanceof Error && cause.message === "denied"
+          ? accountMessages[locale].sessionExpired : t.error;
+      }
     }
     const csrf = `<input type="hidden" name="csrf" value="${session?.csrf ?? ""}">`;
     const form = (action: string, label: string, disabled = false) => `<form method="post">${csrf}<button name="action" value="${action}"${action === "start" ? ' aria-describedby="start-hint"' : ""}${disabled ? " disabled" : ""}>${label}</button></form>`;
@@ -480,18 +489,20 @@ export function localPlayHandler(gateway: LocalGameGateway) {
       <label>${t.code}<input name="code" maxlength="6" autocomplete="off" value="${inviteCode.success ? inviteCode.data : ""}"></label>
       <button name="action" value="create">${t.create}</button>
       <button name="action" value="join">${t.join}</button></form>`;
-    if (session) res.setHeader("Set-Cookie", cookies.header(session));
+    if (session) res.setHeader("Set-Cookie", [cookies.header(session), cookies.clearLegacyHeader()]);
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><html lang="${locale}"><head>
       <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.title}</title>
       <script type="module" src="/local-invites.js"></script>
       ${room ? '<script type="module" src="/local-heartbeat.js"></script>' : ""}
       <style>body{background:#121722;color:#f5f7fc;font:1rem system-ui;margin:2rem auto;max-width:38rem;padding:1rem}a{color:#bdb2ff}button,input{font:inherit;padding:.7rem;margin:.3rem;border-radius:.4rem}label{display:block}button{cursor:pointer}form{margin:.5rem 0}.result-image,article img{max-width:100%;height:auto}</style></head>
-      <body data-heartbeat="${room ? "view" : ""}" data-signature="${room ? viewSignature(room, view) : ""}"><main><nav><a href="/play/${locale === "sv" ? "en" : "sv"}${!room && inviteCode.success ? `?code=${inviteCode.data}` : ""}">${t.switch}</a> · <a href="/">${t.back}</a></nav>
-      <h1>${t.title}</h1>${error ? `<p role="alert">${error}</p>` : ""}${content}</main></body></html>`);
+      <body data-heartbeat="${room ? "view" : ""}" data-signature="${room ? viewSignature(room, view) : ""}"><main><nav><a href="/play/${locale === "sv" ? "en" : "sv"}${!room && inviteCode.success ? `?code=${inviteCode.data}` : ""}">${t.switch}</a> · <a href="/">${t.back}</a>${process.env.JACKBOX_ACCOUNT_ORIGIN ? ` · <a href="/accounts/${locale}">${accountMessages[locale].title}</a>` : ""}</nav>
+      <h1>${t.title}</h1>${error || ended ? `<p role="alert">${error || accountMessages[locale].gameSessionEnded}</p>` : ""}${content}
+      ${session?.accountId ? `<section><a href="/accounts/${locale}">${accountMessages[locale].title}</a>
+        ${form("guest", accountMessages[locale].playAsGuest)}</section>` : ""}</main></body></html>`);
     return true;
   };
 }
 
-export function configuredLocalPlay() {
-  return localPlayHandler(new LocalGameGateway(process.env.JACKBOX_API_URL ?? "http://127.0.0.1:3001"));
+export function configuredLocalPlay(cookies?: LocalSessionCookie) {
+  return localPlayHandler(new LocalGameGateway(process.env.JACKBOX_API_URL ?? "http://127.0.0.1:3001"), cookies);
 }

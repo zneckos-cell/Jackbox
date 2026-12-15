@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
-export type BrowserSession = { token: string; csrf: string; touched: number; roomId?: string; playerId?: string };
+export type BrowserSession = { token: string; csrf: string; touched: number; roomId?: string; playerId?: string; accountId?: string };
 const TTL = 86_400_000;
 
 // Keep the signed API credential on the server side of an authenticated encrypted cookie.
@@ -29,12 +29,15 @@ export class LocalSessionCookie {
       if (typeof session.token !== "string" || session.token.length > 1024 ||
         typeof session.csrf !== "string" || !/^[a-f0-9]{64}$/.test(session.csrf) ||
         !Number.isSafeInteger(session.touched) || session.touched > now || now - session.touched >= TTL ||
+        (session.accountId !== undefined && !/^[a-f0-9-]{36}$/i.test(session.accountId)) ||
         (session.roomId !== undefined && !/^[a-f0-9-]{36}$/i.test(session.roomId)) ||
         (session.playerId !== undefined && !/^[a-f0-9-]{36}$/i.test(session.playerId))) return null;
       return session;
     } catch { return null; }
   }
   header(session: BrowserSession) {
-    return `jb_local=${this.encode(session)}; HttpOnly; SameSite=Strict; Path=/play; Max-Age=86400`;
+    return `jb_local=${this.encode(session)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400`;
   }
+  clearHeader() { return "jb_local=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"; }
+  clearLegacyHeader() { return "jb_local=; HttpOnly; SameSite=Strict; Path=/play; Max-Age=0"; }
 }

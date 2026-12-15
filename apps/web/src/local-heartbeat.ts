@@ -24,7 +24,8 @@ if (data.heartbeat) {
     try {
       const response = await fetch("/play/api/heartbeat", { cache: "no-store" });
       if (!response.ok) {
-        if (data.heartbeat === "drawing") location.href = `/play/${document.documentElement.lang === "en" ? "en" : "sv"}`;
+        if (response.status === 403 || data.heartbeat === "drawing")
+          location.href = `/play/${document.documentElement.lang === "en" ? "en" : "sv"}?session=ended`;
         stopped = true;
         return;
       }

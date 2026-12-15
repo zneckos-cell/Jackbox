@@ -10,6 +10,7 @@ import { accountMessages, studioMessages, guestMessages, type GuestKey } from ".
 import { joinPreview } from "./guest.ts";
 import { configuredLocalPlay, localPlayLabels } from "./local-play.ts";
 import { configuredAccounts } from "./account-pages.ts";
+import { LocalSessionCookie } from "./local-session-cookie.ts";
 
 const messages: Dictionary<GuestKey> = guestMessages;
 const styles = readFileSync(new URL("./preview.css", import.meta.url), "utf8");
@@ -69,8 +70,9 @@ function render(fields: URLSearchParams) {
 }
 
 export async function startPreview(port = 0) {
-  const localPlay = configuredLocalPlay();
-  const accounts = configuredAccounts();
+  const cookies = new LocalSessionCookie(process.env.JACKBOX_WEB_SECRET);
+  const localPlay = configuredLocalPlay(cookies);
+  const accounts = configuredAccounts(cookies);
   const server = createServer(async (req, res) => {
     if (accounts && await accounts(req, res)) return;
     if (await localPlay(req, res)) return;

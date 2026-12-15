@@ -5,7 +5,7 @@ export type ProfileEdits = Partial<Settings> & { nickname?: string | null };
 export type ProfileFlowState = {
   profile: PrivateProfile | null;
   pending: boolean;
-  error: "load" | "invalid" | "save" | null;
+  error: "load" | "invalid" | "save" | "accountChanged" | null;
 };
 
 // The gateway owns authorization. A response must still match the loaded account.
@@ -21,8 +21,8 @@ export function createProfileFlow(profiles: Profiles) {
     try {
       state = { ...state, profile: PrivateProfile.parse(await profiles.getMine()) };
       return true;
-    } catch {
-      state = { ...state, profile: null, error: "load" };
+    } catch (error) {
+      state = { ...state, profile: null, error: error instanceof Error && error.message === "accountChanged" ? "accountChanged" : "load" };
       return false;
     } finally {
       state = { ...state, pending: false };
@@ -59,8 +59,9 @@ export function createProfileFlow(profiles: Profiles) {
       }
       state = { ...state, profile: updated };
       return true;
-    } catch {
-      state = { ...state, error: "save" };
+    } catch (error) {
+      state = error instanceof Error && error.message === "accountChanged"
+        ? { ...state, profile: null, error: "accountChanged" } : { ...state, error: "save" };
       return false;
     } finally {
       state = { ...state, pending: false };

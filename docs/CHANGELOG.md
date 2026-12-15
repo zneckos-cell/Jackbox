@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Konton i lokala spelrum
+
+Verifierade konton kan skapa och gå med i spelrum. Gäster har kvar samma spelfunktioner. Kontosidan har tydligare formgivning och länkar till spelrummen. Lokala konto- och spelreferenser återkallas tillsammans vid utloggning. Två konton och en gäst har provats genom slutresultat i ett isolerat serverprov.
+
 ## 2026-12-15 | Riktig lokal Supabase
 
 En isolerad Supabase-konfiguration och startare gör det möjligt att prova konton med Auth, PostgREST och Mailpit. Lokala HTTP- och Edge-prov passerade. Inga molnprojekt anslöts.

@@ -1,5 +1,7 @@
 # Samarbetskontrakt · 0.19.0 kontosäkerhet
 
+Den lokala HTTP-gränsen `POST /account/game-token` kräver verifierad kontosession och rätt ursprung. Den svarar med `token` och `accountId`. Spelreferensen verifieras av servern och binds till den lokala sessionen. Webbens `POST /account/game-session` förmedlar referensen i en krypterad HttpOnly-kaka. Ingen ändring av delade typer krävs. Se [ADR 0036](decisions/0036-local-account-game-identity.md).
+
 `AccountSecurity` omfattar lösenordsbyte och begäran samt slutförande av adressbyte. Servern kräver återautentisering för ändringar och binder adressens kod till en väntande session. Se [ADR 0035](decisions/0035-local-account-security.md).
 
 ## 0.18.0 kontoflöden

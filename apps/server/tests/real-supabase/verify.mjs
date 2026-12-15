@@ -1,12 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { createServer } from "node:http";
+import { PGlite } from "@electric-sql/pglite";
 import { Pool } from "pg";
 import { createLocalSupabaseAuth } from "@jackbox/authentication/supabase";
+import { roomFixture } from "@jackbox/types/testing";
 import { createAccountHttp } from "../../dist/src/account-http.js";
 import { createAccountService } from "../../dist/src/account-service.js";
 import { createAccountSessionVault } from "../../dist/src/account-session-vault.js";
 import { createPostgresProfileStore } from "../../dist/src/profile-store.js";
+import { GameIdentity, GuestIdentity } from "../../dist/src/identity.js";
+import { createApi } from "../../dist/src/http.js";
+import { createPlatform } from "../../dist/src/platform/index.js";
+import { RoomRepository, SessionRepository } from "../../dist/src/repository.js";
 
 const api = process.env.JACKBOX_REAL_AUTH_URL;
 const mail = process.env.JACKBOX_REAL_MAIL_URL;
@@ -33,6 +38,7 @@ const nextPassword = `Next-${randomUUID()}!`;
 const origin = "http://127.0.0.1:4173";
 let stage = "setup";
 let server;
+let gameDb;
 function check(condition, message) { if (!condition) throw Error(message); }
 async function messageLink(address, excluded = new Set()) {
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -68,8 +74,20 @@ try {
       callbackUrl: `${origin}/accounts/callback`, setRemember() {},
       startGuest: async () => { throw Error("separateGuest"); },
     }), createPostgresProfileStore(pool));
-  const handler = createAccountHttp(service, origin);
-  server = createServer((req, res) => { void handler(req, res).then((ok) => { if (!ok) res.writeHead(404).end(); }); });
+  // Game state stays in an isolated in-memory database, never in the local game database.
+  gameDb = new PGlite();
+  const query = async (sql, args) => {
+    if (sql.includes("CREATE TABLE")) { await gameDb.exec(sql); return { rows: [] }; }
+    return gameDb.query(sql, args);
+  };
+  const client = { query, release() {} };
+  const gamePool = { query, connect: async () => client };
+  const sessions = new SessionRepository(gamePool);
+  const platform = createPlatform(gamePool, sessions, new RoomRepository(gamePool, sessions));
+  await sessions.migrate();
+  const identity = new GameIdentity(new GuestIdentity(randomUUID()), (ref, id) => service.ownsSession(ref, id));
+  const handler = createAccountHttp(service, origin, { issueGameToken: (ref, id) => identity.issueAccount(ref, id) });
+  server = createApi(identity, platform.handle, platform.view, platform.drawings, undefined, handler);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address();
@@ -89,6 +107,26 @@ try {
   const login = await post("sign-in", { email, password, remember: true });
   check(login.status === 200, "loginFailed");
   const session = cookie(login);
+  stage = "game-access";
+  const gameToken = async (sessionCookie) => {
+    const response = await post("game-token", {}, sessionCookie);
+    check(response.status === 200, "gameTokenFailed");
+    const result = await response.json();
+    check(typeof result.token === "string", "gameTokenMissing");
+    return result.token;
+  };
+  const bearer = await gameToken(session);
+  const gameBase = `http://127.0.0.1:${address.port}`;
+  const command = (kind, payload, token) => fetch(`${gameBase}/commands`, {
+    method: "POST", headers: { origin: gameBase, "content-type": "application/json", authorization: `Bearer ${token}` },
+    body: JSON.stringify({ schemaVersion: 1, commandId: randomUUID(), kind, payload }),
+  });
+  const created = await command("createRoom", { nickname: "Local test", settings: roomFixture().settings }, bearer);
+  check(created.status === 200, "gameRoomFailed");
+  const { room } = await created.json();
+  const readRoom = (token) => fetch(`${gameBase}/rooms/${room.roomId}`, { headers: { authorization: `Bearer ${token}` } });
+  check((await readRoom(await gameToken(session))).status === 200, "gameReconnectFailed");
+  check((await readRoom(`${bearer}x`)).status === 401, "gameTokenTamperingAllowed");
   stage = "profile";
   const update = await post("profile", { changes: { profile: { nickname: "Local test" },
     locale: "en", sound: false, drawingMode: "advanced" } }, session);
@@ -100,6 +138,12 @@ try {
   check((await post("verify", { code: otherCode }, cookie(otherSignup))).status === 200, "otherVerifyFailed");
   const otherLogin = await post("sign-in", { email: otherEmail, password, remember: false });
   check(otherLogin.status === 200, "otherLoginFailed");
+  stage = "game-isolation";
+  const otherBearer = await gameToken(cookie(otherLogin));
+  check((await readRoom(otherBearer)).status === 403, "foreignGameReadAllowed");
+  check((await command("join", { code: room.code, nickname: "Other test" }, otherBearer)).status === 200, "gameJoinFailed");
+  check((await readRoom(otherBearer)).status === 200, "joinedGameReadFailed");
+  stage = "row-security";
   const otherSubject = (await otherLogin.json()).subject;
   const otherUpdate = await post("profile", { changes: { profile: { nickname: "Other test" },
     locale: "sv", sound: true, drawingMode: "simple" } }, cookie(otherLogin));
@@ -141,6 +185,7 @@ try {
   stage = "password-change";
   check((await post("change-password", { currentPassword: password, newPassword: nextPassword }, session)).status === 200,
     "passwordChangeFailed");
+  check((await readRoom(bearer)).status === 401, "revokedGameTokenAllowed");
   check((await (await fetch(`${base}/session`, { headers: { cookie: session } })).json()).subject === null, "sessionNotRevoked");
   stage = "reset";
   const reset = await post("reset", { email: nextEmail });
@@ -150,13 +195,14 @@ try {
   const finalLogin = await post("sign-in", { email: nextEmail, password, remember: false });
   check(finalLogin.status === 200, "finalLoginFailed");
   check((await post("sign-out", { scope: "all" }, cookie(finalLogin))).status === 200, "signOutFailed");
-  console.log("Local Supabase registration, login, profile, email change, password change, reset and sign-out passed.");
+  console.log("Local Supabase registration, login, game access, profile, email change, password change, reset and sign-out passed.");
 } catch (error) {
   const safe = error instanceof Error && /^[A-Za-z]+$/.test(error.message) ? error.message : "checkFailed";
   console.error(`Local Supabase test failed at ${stage}: ${safe}`);
   process.exitCode = 1;
 } finally {
   server?.close();
+  await gameDb?.close();
   try { await pool.query("delete from auth.users where email = any($1::text[])", [[email, nextEmail, otherEmail]]); }
   finally { await pool.end(); }
 }

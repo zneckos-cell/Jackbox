@@ -1,7 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { MAX_COMMAND_BYTES, MAX_OPERATION_BYTES, parseCommand, type CommandEnvelope } from "@jackbox/types";
 import { ZodError } from "zod";
-import type { GuestIdentity } from "./identity.ts";
 import { ServerConflict, ServerDenied } from "./repository.ts";
 import { EntryRateLimiter } from "./entry-rate-limit.ts";
 
@@ -34,7 +33,7 @@ async function body(req: IncomingMessage, limit = MAX_COMMAND_BYTES) {
   }
   return Buffer.concat(chunks);
 }
-export function createApi(identity: GuestIdentity, handle?: CommandHandler, view?: ViewHandler, drawings?: DrawingHandlers,
+export function createApi(identity: { issue(): string; verify(token: string): string | null }, handle?: CommandHandler, view?: ViewHandler, drawings?: DrawingHandlers,
   entryLimits = new EntryRateLimiter(), accounts?: (req: import("node:http").IncomingMessage, res: ServerResponse) => Promise<boolean>) {
   return createServer(async (req, res) => {
     try {

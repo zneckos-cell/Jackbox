@@ -556,6 +556,10 @@ export const drawingMessages = {
 
 export const accountMessages = {
   sv: {
+    play: "Till spelrummen", intro: "Logga in för att använda din privata profil. Du kan alltid spela som gäst.",
+    sessionExpired: "Kontosessionen gäller inte längre. Logga in igen eller fortsätt som gäst.",
+    gameSessionEnded: "Spelsessionen avslutades. Logga in igen eller fortsätt som gäst.",
+    accountChanged: "Kontot har ändrats eller sessionen avslutats. Öppna sidan igen.",
     title: "Konto eller gäst", email: "E-post", password: "Lösenord",
     rememberHint: "På en delad dator, lämna rutan tom och logga ut när du är klar. Webbläsaren kan återställa sessioner.",
     remember: "Kom ihåg mig på den här datorn", signIn: "Logga in",
@@ -576,6 +580,10 @@ export const accountMessages = {
     error: "Åtgärden misslyckades. Försök igen.",
   },
   en: {
+    play: "Go to game rooms", intro: "Sign in to use your private profile. You can always play as a guest.",
+    sessionExpired: "Your account session is no longer valid. Sign in again or continue as a guest.",
+    gameSessionEnded: "Your game session ended. Sign in again or continue as a guest.",
+    accountChanged: "The account changed or the session ended. Open this page again.",
     title: "Account or guest", email: "Email", password: "Password",
     rememberHint: "On a shared computer, leave this unchecked and sign out when finished. Browsers may restore sessions.",
     remember: "Remember me on this computer", signIn: "Sign in",

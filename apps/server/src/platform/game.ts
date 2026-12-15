@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { subjectFromKey } from "../identity.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { createDrawVotePlugin, type DrawVoteSession } from "@jackbox/draw-and-vote/session";
 import { selectPromptChoices } from "@jackbox/draw-and-vote/prompts";
@@ -121,7 +122,7 @@ export function viewerFor(data: PlatformGame, subject: string) {
     permissions.push("react");
   }
   return ViewerContext.parse({
-    subject: { kind: "guest", guestId: subject }, playerId: player.playerId, roomId: data.roomId,
+    subject: subjectFromKey(subject), playerId: player.playerId, roomId: data.roomId,
     sessionId: data.sessionId, role: player.role, permissions, assignedDrawingIds,
     phaseRevision: data.game.phase.phaseRevision,
   });

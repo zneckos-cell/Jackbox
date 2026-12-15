@@ -1,4 +1,5 @@
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { AccountId, GuestId, Subject } from "@jackbox/types";
 
 export class GuestIdentity {
   private readonly secret: string;
@@ -27,4 +28,53 @@ export class GuestIdentity {
       return parsed.id;
     } catch { return null; }
   }
+}
+
+// Account bearer tokens are process-local and bound to the verified session.
+// The session reference itself never leaves the protected account cookie.
+export class GameIdentity {
+  private readonly tokens = new Map<string, { ref: string; accountId: AccountId; expires: number }>();
+  private readonly guest: GuestIdentity;
+  private readonly ownsSession: (ref: string, accountId: AccountId) => boolean;
+  private readonly now: () => number;
+  constructor(guest: GuestIdentity, ownsSession: (ref: string, accountId: AccountId) => boolean, now: () => number = Date.now) {
+    this.guest = guest;
+    this.ownsSession = ownsSession;
+    this.now = now;
+  }
+  issue() { return this.guest.issue(this.now()); }
+  private sweep() {
+    for (const [token, entry] of this.tokens) {
+      if (entry.expires <= this.now() || (this.tokens.size >= 4096 && !this.ownsSession(entry.ref, entry.accountId)))
+        this.tokens.delete(token);
+    }
+  }
+  issueAccount(ref: string, accountId: AccountId) {
+    const id = AccountId.parse(accountId);
+    if (!this.ownsSession(ref, id)) throw Error("sessionUnavailable");
+    this.sweep();
+    for (const [token, entry] of this.tokens) if (entry.ref === ref && entry.accountId === id) return token;
+    if (this.tokens.size >= 4096) throw Error("gameTokenCapacity");
+    const token = `a.${randomBytes(32).toString("base64url")}`;
+    this.tokens.set(token, { ref, accountId: id, expires: this.now() + 86_400_000 });
+    return token;
+  }
+  verify(token: string) {
+    if (!token.startsWith("a.")) return this.guest.verify(token, this.now());
+    if (!/^a\.[A-Za-z0-9_-]{43}$/.test(token)) return null;
+    const entry = this.tokens.get(token);
+    if (!entry || entry.expires <= this.now() || !this.ownsSession(entry.ref, entry.accountId)) {
+      this.tokens.delete(token);
+      return null;
+    }
+    return `account:${entry.accountId}`;
+  }
+}
+
+// Subject keys are created only after bearer verification, and are kept distinct
+// even if an account and a guest happen to have the same UUID.
+export function subjectFromKey(key: string): Subject {
+  return key.startsWith("account:")
+    ? Subject.parse({ kind: "account", accountId: AccountId.parse(key.slice(8)) })
+    : Subject.parse({ kind: "guest", guestId: GuestId.parse(key) });
 }

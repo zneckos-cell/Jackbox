@@ -1,10 +1,17 @@
 # Roadmap och leveransgrindar
 
+## Verifierade konton i spelrum · 2026-12-15
+
+* Konton kan skapa och gå med i rum med verifierad serveridentitet. Gäster använder sin egen identitet med samma spelfunktioner. Webbens kontosida leder till spelrummen och har fått tydligare form och fokusmarkeringar.
+* Kontoreferensen binds till en aktiv lokal session. Utloggning och lösenordsbyte spärrar spelåtkomst. Återinträde med samma konto behåller rummet. Byte av konto skapar en ny spelkontext. Se [ADR 0036](decisions/0036-local-account-game-identity.md).
+* Arbetsytans lint, typkontroll, bygge och modulprov passerade. Edge provade två konton och en gäst genom slutresultat med lokal Supabase och en separat PostgreSQL-databas. Återkallelse och kontobyte har riktade prov. Se [testloggen](TESTING.md).
+* Nästa steg är beslut om gästuppgradering enligt A05. [ADR 0037](decisions/0037-guest-account-linking.md) beskriver alternativen och säkerhetsvillkoren. Gästdata länkas tills vidare aldrig automatiskt. Fysisk mobilprovning och extern drift återstår enligt tidigare beslut.
+
 ## Lokala konton och privata profiler · 2026-12-15
 
 * Lokal Supabase 3.6.0 är konfigurerad med PostgreSQL, Auth och Mailpit. En valbar startare kör Jackbox med lokala nycklar i processminnet. Docker Desktop behöver vara igång. Ingen molnanslutning krävs.
 * Riktiga lokala prov passerade för registrering, e-postverifiering, inloggning, profil, adressbyte, lösenordsbyte, återställning och utloggning. PostgREST nekade läsning och ändring av andra kontons profiler. Edge provade registrering, e-postlänk, inloggning och profil genom webbgränsen.
-* Nästa steg är att samordna verifierad kontoidentitet med spelserverns medlemskap. Gästspel fortsätter separat tills ett säkert beslut om eventuell gästlänkning finns. Extern drift och fysisk mobilprovning är fortsatt öppna.
+* Kontoidentitet i spelserverns medlemskap är verifierad i steget ovan. Gästspel fortsätter separat tills ett säkert beslut om eventuell gästlänkning finns. Extern drift och fysisk mobilprovning är fortsatt öppna.
 
 * Kontosidan har lösenordsbyte och adressbyte med återautentisering. Lösenordsbyte spärrar lokala sessioner. Adressbyte kräver en bekräftelse i samma inloggade session. Se [ADR 0035](decisions/0035-local-account-security.md).
 * SDK-prov med mockad Auth, serverns HTTP-prov och Edge-provet för båda ändringarna passerade. Lokal e-postbekräftelse är verifierad med Mailpit. Extern e-postleverans återstår.
