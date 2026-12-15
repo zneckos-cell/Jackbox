@@ -30,7 +30,7 @@ function fixture(engineVersion = "0.6.0", background = "#ffffffff", size = 1) {
 }
 
 test("layer blend modes compose filtered pixels and survive history and journal", async () => {
-  const { engine, initial, ops, bottom, top, apply, dot } = fixture();
+  const { engine, initial, ops, bottom, top, apply, dot } = fixture("0.7.0");
   dot(bottom, "#4080c0ff");
   assert.ok(apply("layerCreate", { id: top, name: "Top" }).ok);
   dot(top, "#804020ff");
