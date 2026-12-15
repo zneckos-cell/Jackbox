@@ -109,6 +109,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     onError() { fullscreenFailed = true; renderFullscreen(); },
   });
   const tool = element<HTMLSelectElement>("#tool");
+  const pickerSource = element<HTMLSelectElement>("#pickerSource");
   const clear = element<HTMLButtonElement>("#clear");
   const clearDialog = element<HTMLDialogElement>("#clearDialog");
   const newDialog = studio ? element<HTMLDialogElement>("#newDrawingDialog") : undefined;
@@ -572,6 +573,9 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     for (const { key } of drawingPalette) element(`#${key}`).textContent = t[key];
     element("#sizeLabel").textContent = t.width;
     element("#toolLabel").textContent = t.tool;
+    element("#pickerSourceLabel").textContent = t.pickerSource;
+    element("#pickerComposite").textContent = t.pickerComposite;
+    element("#pickerActiveLayer").textContent = t.pickerActiveLayer;
     element("#filledLabel").textContent = t.filled;
     element("#toleranceLabel").textContent = t.tolerance;
     updateHint();
@@ -654,6 +658,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     element("#widthControl").hidden = selected === "fill" || selected === "text" || selected === "picker";
     element("#textControl").hidden = selected !== "text";
     element("#textSizeControl").hidden = selected !== "text";
+    element("#pickerSourceControl").hidden = selected !== "picker";
     if (selected === "picker") return;
     if (selected === "text") return;
     const state = editorControls.getState();
@@ -672,7 +677,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     caption.removeAttribute("aria-invalid");
   };
   function handlePick(at: EditorActionPoint) {
-    editorControls.setColor(engine.sampleColor(at));
+    editorControls.setColor(engine.sampleColor(at, pickerSource.value === "activeLayer" ? "activeLayer" : "composite"));
     editorControls.returnFromPicker();
   }
   function handleText(at: EditorActionPoint) {

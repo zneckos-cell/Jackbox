@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Pipettens källa
+
+Pipetten kan hämta färg från synlig bild eller aktivt lager. Färgprovet ändrar inte historiken.
+
 ## 2026-12-15 | Fas 2 · Neon
 
 Neon markerar lokala kanter med justerbar styrka. Förhandsvisning, historik och PNG använder samma filterordning.

@@ -182,6 +182,8 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
 <select id="tool" aria-describedby="toolHint">
 ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</option>`).join("")}
 </select></label>
+ <label id="pickerSourceControl" class="adjustment" hidden><span id="pickerSourceLabel">${t.pickerSource}</span>
+ <select id="pickerSource"><option id="pickerComposite" value="composite">${t.pickerComposite}</option><option id="pickerActiveLayer" value="activeLayer">${t.pickerActiveLayer}</option></select></label>
  <label id="textControl" class="adjustment" hidden><span id="textLabel">${t.textLabel}</span><input id="caption" type="text" maxlength="256" autocomplete="off" aria-describedby="toolHint textError"></label>
  <label id="textSizeControl" class="adjustment" hidden><span id="textSizeLabel">${t.textSize}</span><input id="textSize" type="range" min="1" max="256" value="72"><output for="textSize">72</output></label>
  <label><span id="colorLabel">${t.color}</span> <input type="color" id="color" value="#30204b"></label>

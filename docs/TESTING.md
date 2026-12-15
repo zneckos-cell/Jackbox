@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+Pipettproven jämför aktivt lager med synlig sammansättning, inklusive alfa och filter. Edge kontrollerar återgång till föregående verktyg.
+
 D05 provar neons kantfärger, alfa, versionsspärr, historik och återläsning. Ett riktat Edge-prov kontrollerar förhandsvisning och PNG.
 
 D05 provar oskärpans klippta 7×7 fönster, alfa, filterordning, historik och återläsning.
