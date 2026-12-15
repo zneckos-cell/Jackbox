@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+D05 provar neons kantfärger, alfa, versionsspärr, historik och återläsning. Ett riktat Edge-prov kontrollerar förhandsvisning och PNG.
+
 D05 provar oskärpans klippta 7×7 fönster, alfa, filterordning, historik och återläsning.
 
 D05 provar pixelkonstens block, alfa, filterordning, PNG, historik och journalåterläsning. Prestanda på målutrustning är fortsatt öppen.

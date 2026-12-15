@@ -295,10 +295,11 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   function renderFilterControls() {
     const meta = engine.getDocumentMeta();
     element<HTMLOptionElement>("#filterContrastOption").disabled =
-      meta.engineVersion !== "0.4.0" && meta.engineVersion !== "0.5.0" && meta.engineVersion !== "0.6.0" && meta.engineVersion !== "0.7.0" && meta.engineVersion !== "0.8.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
-    element<HTMLOptionElement>("#filterVividOption").disabled = meta.engineVersion !== "0.7.0" && meta.engineVersion !== "0.8.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
-    element<HTMLOptionElement>("#filterPixelateOption").disabled = meta.engineVersion !== "0.8.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
-    element<HTMLOptionElement>("#filterBlurOption").disabled = meta.engineVersion !== DRAWING_ENGINE_VERSION;
+      meta.engineVersion !== "0.4.0" && meta.engineVersion !== "0.5.0" && meta.engineVersion !== "0.6.0" && meta.engineVersion !== "0.7.0" && meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterVividOption").disabled = meta.engineVersion !== "0.7.0" && meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterPixelateOption").disabled = meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterBlurOption").disabled = meta.engineVersion !== "0.9.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterNeonOption").disabled = meta.engineVersion !== DRAWING_ENGINE_VERSION;
     element<HTMLOptionElement>("#filterSepiaOption").disabled = meta.engineVersion === "0.1.0" || meta.engineVersion === "0.2.0";
     element<HTMLOptionElement>("#filterGrayscaleOption").disabled = meta.engineVersion === "0.1.0";
     if (filterPreset.selectedOptions[0]?.disabled) filterPreset.value = "invert";
@@ -331,18 +332,18 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     else message = "ready";
 
     const t = drawingMessages[locale];
-    const statusKeys: Record<FilterMessage, "filterReady" | "filterPreviewing" | "filterCancelled" | "filterAppliedInvert" | "filterAppliedGrayscale" | "filterAppliedSepia" | "filterAppliedContrast" | "filterAppliedVivid" | "filterAppliedPixelate" | "filterAppliedBlur" | "filterLocked" | "filterHidden" | "filterStale" | "filterFailed"> = {
+    const statusKeys: Record<FilterMessage, "filterReady" | "filterPreviewing" | "filterCancelled" | "filterAppliedInvert" | "filterAppliedGrayscale" | "filterAppliedSepia" | "filterAppliedContrast" | "filterAppliedVivid" | "filterAppliedPixelate" | "filterAppliedBlur" | "filterAppliedNeon" | "filterLocked" | "filterHidden" | "filterStale" | "filterFailed"> = {
       ready: "filterReady",
       previewing: "filterPreviewing",
       cancelled: "filterCancelled",
-      applied: preset === "blur" ? "filterAppliedBlur" : preset === "pixelate" ? "filterAppliedPixelate" : preset === "vivid" ? "filterAppliedVivid" : preset === "contrast" ? "filterAppliedContrast" : preset === "sepia" ? "filterAppliedSepia" : preset === "grayscale" ? "filterAppliedGrayscale" : "filterAppliedInvert",
+      applied: preset === "neon" ? "filterAppliedNeon" : preset === "blur" ? "filterAppliedBlur" : preset === "pixelate" ? "filterAppliedPixelate" : preset === "vivid" ? "filterAppliedVivid" : preset === "contrast" ? "filterAppliedContrast" : preset === "sepia" ? "filterAppliedSepia" : preset === "grayscale" ? "filterAppliedGrayscale" : "filterAppliedInvert",
       locked: "filterLocked",
       hidden: "filterHidden",
       stale: "filterStale",
       failed: "filterFailed",
     };
     const statusText = t[statusKeys[message]];
-    const presetText = preset === "blur" ? t.filterBlurName : preset === "pixelate" ? t.filterPixelateName : preset === "vivid" ? t.filterVividName : preset === "contrast" ? t.filterContrastName : preset === "sepia" ? t.filterSepiaName : preset === "grayscale" ? t.filterGrayscaleName : t.filterInvertName;
+    const presetText = preset === "neon" ? t.filterNeonName : preset === "blur" ? t.filterBlurName : preset === "pixelate" ? t.filterPixelateName : preset === "vivid" ? t.filterVividName : preset === "contrast" ? t.filterContrastName : preset === "sepia" ? t.filterSepiaName : preset === "grayscale" ? t.filterGrayscaleName : t.filterInvertName;
     filterControls.render({
       available: layerIsAvailable,
       previewActive,
@@ -350,14 +351,14 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     });
     const names: Partial<Record<typeof preset, string>> = {
       invert: t.filterInvertName, grayscale: t.filterGrayscaleName,
-      sepia: t.filterSepiaName, contrast: t.filterContrastName, vivid: t.filterVividName, pixelate: t.filterPixelateName, blur: t.filterBlurName,
+      sepia: t.filterSepiaName, contrast: t.filterContrastName, vivid: t.filterVividName, pixelate: t.filterPixelateName, blur: t.filterBlurName, neon: t.filterNeonName,
     };
     const entries = meta.committedFilters.flatMap((filter, index) => {
       if (filter.target !== activeId) return [];
       const name = names[filter.preset as typeof preset] ?? t.filterHistory;
       return [{ index, label: `${index + 1} · ${name} · ${Math.round(filter.intensity * 100)}%` }];
     });
-    const supportsRemoval = meta.engineVersion === "0.5.0" || meta.engineVersion === "0.6.0" || meta.engineVersion === "0.7.0" || meta.engineVersion === "0.8.0" || meta.engineVersion === DRAWING_ENGINE_VERSION;
+    const supportsRemoval = meta.engineVersion === "0.5.0" || meta.engineVersion === "0.6.0" || meta.engineVersion === "0.7.0" || meta.engineVersion === "0.8.0" || meta.engineVersion === "0.9.0" || meta.engineVersion === DRAWING_ENGINE_VERSION;
     filterRemoval.refresh(entries, supportsRemoval && layerIsAvailable);
     element("#filterRemovalStatus").textContent = !supportsRemoval ? t.filterRemoveUnavailable
       : filterRemovalMessage === "removed" ? t.filterRemoved
@@ -615,6 +616,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     element("#filterVividOption").textContent = t.filterVivid;
     element("#filterPixelateOption").textContent = t.filterPixelate;
     element("#filterBlurOption").textContent = t.filterBlur;
+    element("#filterNeonOption").textContent = t.filterNeon;
     element("#filterHistoryLabel").textContent = t.filterHistory;
     element("#filterRemove").textContent = t.filterRemove;
     element("#filterIntensityLabel").textContent = t.filterIntensity;
@@ -713,7 +715,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       activeLayerId: engine.getActiveLayer(),
       labels: t,
       blend: {
-        available: engine.getDocumentMeta().engineVersion === "0.6.0" || engine.getDocumentMeta().engineVersion === "0.7.0" || engine.getDocumentMeta().engineVersion === "0.8.0" || engine.getDocumentMeta().engineVersion === DRAWING_ENGINE_VERSION,
+        available: engine.getDocumentMeta().engineVersion === "0.6.0" || engine.getDocumentMeta().engineVersion === "0.7.0" || engine.getDocumentMeta().engineVersion === "0.8.0" || engine.getDocumentMeta().engineVersion === "0.9.0" || engine.getDocumentMeta().engineVersion === DRAWING_ENGINE_VERSION,
         labels: {
           label: t.blend, forLayer: t.blendForLayer, normal: t.blendNormal,
           multiply: t.blendMultiply, screen: t.blendScreen, overlay: t.blendOverlay,

@@ -85,6 +85,8 @@ Varje fas ska avslutas med fungerande, verifierbart resultat och git-commit; gå
 | 7 | Godkänd privat publicering | Robert godkänner säkerhet/kostnad och test | Staging, konfiguration, privat inbjudan, 2–12 spelare verifierade inom realistiska kvoter och fallback; inga oanmälda betaltjänster |
 | 8 | Permanenta tillägg och expansion | användarfeedback | Profiler/statistik/Hall of Fame, synkade studios, avanc. extra ritverktyg, egna motivbibliotek, Quiz och Tankeövningar |
 
+* Neon finns som lokalt versionsmärkt kantfilter i engine 0.10. Motor och webb använder samma ordning för förhandsvisning, historik och PNG. Serversynk och fysisk mobilverifiering återstår.
+
 ## Agentgrupper i ungefärlig ordning
 * Grupp 0: arkitektur/samordnare (main), ensam ägare av shared contracts och root-konfig.
 * Grupp 1: drawing-engine, web (inkl shared/ui och localization i tidig fas), multiplayer (kan skapa rena state tests/mocks), auth-profiles. Tilldela server/DB-ägare explicit.

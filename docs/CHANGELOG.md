@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Neon
+
+Neon markerar lokala kanter med justerbar styrka. Förhandsvisning, historik och PNG använder samma filterordning.
+
 ## 2026-12-15 | Fas 2 · Oskärpa
 
 Oskärpa använder ett 7×7 boxfilter med justerbar styrka i lokala ritlager.
