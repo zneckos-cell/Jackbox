@@ -576,3 +576,7 @@ Från engineVersion 0.7 ökar vivid mättnaden med faktorn 1 plus intensiteten. 
 Pixelate använder dokumentankrade block på 8 gånger 8 och alfaviktat RGB-medel. Varje pixel behåller sin alfa. Filterkedjan körs i ordning på en kopia av lagret före blandning. Förhandsvisning, sampling och PNG använder samma kedja.
 
 Spatiala filter kräver helrasterkomposition när källan ändras. Oförändrade lager återanvänds i en begränsad cache på högst 64 MiB pixeldata. Tillfälliga kopior och kompositbuffertar ingår inte i gränsen. Prestanda på målutrustning är ännu inte verifierad.
+
+## Lokal oskärpa
+
+Blur använder ett radie 3 stort boxfilter med klippta bildkanter och alfaviktat RGB-medel. Intensiteten interpolerar med ursprungsfärgen och varje pixel behåller sin alfa. Glidande summor kräver arbetsminne proportionellt mot bredden utöver resultatet. Samma spatiala kedja används för förhandsvisning, export och återspelning.

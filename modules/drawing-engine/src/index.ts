@@ -226,11 +226,12 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   function validateFilter(payload: FilterOperation["payload"], trustedReplay: boolean): DrawingResult {
     if (
       !(payload.preset === "invert" ||
-        (payload.preset === "grayscale" && (doc.engineVersion === "0.2.0" || doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
-        (payload.preset === "sepia" && (doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
-        (payload.preset === "vivid" && (doc.engineVersion === "0.7.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
-        (payload.preset === "pixelate" && doc.engineVersion === DRAWING_ENGINE_VERSION) ||
-        (payload.preset === "contrast" && (doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === DRAWING_ENGINE_VERSION))) ||
+        (payload.preset === "grayscale" && (doc.engineVersion === "0.2.0" || doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "sepia" && (doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "vivid" && (doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "pixelate" && (doc.engineVersion === "0.8.0" || doc.engineVersion === DRAWING_ENGINE_VERSION)) ||
+        (payload.preset === "blur" && doc.engineVersion === DRAWING_ENGINE_VERSION) ||
+        (payload.preset === "contrast" && (doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0" || doc.engineVersion === "0.7.0" || doc.engineVersion === "0.8.0" || doc.engineVersion === DRAWING_ENGINE_VERSION))) ||
       unfinishedStroke() ||
       drag
     )
@@ -292,7 +293,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       op.kind === "layerReorder" ||
       op.kind === "layerRename"
     ) {
-      if (op.kind === "layerBlend" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== "0.7.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) return invalid;
+      if (op.kind === "layerBlend" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== "0.7.0" && doc.engineVersion !== "0.8.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) return invalid;
       if (open || (op.kind === "layerCreate" && doc.orderedLayers.length >= MAX_DRAWING_LAYERS)) return invalid;
       if (op.kind === "layerDuplicate" && (doc.orderedLayers.length >= MAX_DRAWING_LAYERS || doc.orderedLayers.some((entry) => entry.id === op.payload.newLayerId))) return invalid;
       if (op.kind === "layerRemove" && doc.orderedLayers.length <= 1) return invalid;
@@ -349,7 +350,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       done.push(group);
       undone.length = 0;
     } else if (op.kind === "filterRemove") {
-      if ((doc.engineVersion !== "0.5.0" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== "0.7.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) || open) return invalid;
+      if ((doc.engineVersion !== "0.5.0" && doc.engineVersion !== "0.6.0" && doc.engineVersion !== "0.7.0" && doc.engineVersion !== "0.8.0" && doc.engineVersion !== DRAWING_ENGINE_VERSION) || open) return invalid;
       const filter = doc.committedFilters[op.payload.index];
       if (!filter) return invalid;
       const target = doc.orderedLayers.find((entry) => entry.id === filter.target);
@@ -391,7 +392,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   function layerSource(raster: Raster, id: LayerId, preview = true) {
     const filters = doc.committedFilters.filter((filter) => filter.target === id);
     if (preview && filterPreview?.payload.target === id) filters.push(filterPreview.payload);
-    if (filters.some((filter) => filter.preset === "pixelate")) {
+    if (filters.some((filter) => filter.preset === "pixelate" || filter.preset === "blur")) {
       const currentPreview = preview ? filterPreview : undefined;
       const cached = spatialCache.get(id);
       if (preview && cached?.source === raster && cached.preview === currentPreview) {
@@ -415,7 +416,8 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     return { raster, table: channelTable(id, doc.committedFilters, preview ? filterPreview?.payload : undefined) };
   }
   function hasSpatialFilter() {
-    return doc.committedFilters.some((filter) => filter.preset === "pixelate") || filterPreview?.payload.preset === "pixelate";
+    return doc.committedFilters.some((filter) => filter.preset === "pixelate" || filter.preset === "blur") ||
+      filterPreview?.payload.preset === "pixelate" || filterPreview?.payload.preset === "blur";
   }
   function visibleRaster() {
     let spatialChanged = false;

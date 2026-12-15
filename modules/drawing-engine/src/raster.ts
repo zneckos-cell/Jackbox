@@ -2,6 +2,7 @@ import type { DrawingOperation } from "@jackbox/types/drawing";
 import type { UniformBlend } from "./filters/uniform-blend.ts";
 import { transformColor, type ColorTable, type FilterOperation } from "./filters/invert.ts";
 import { pixelate } from "./filters/pixelate.ts";
+import { blur } from "./filters/blur.ts";
 import { floodFill } from "./tools/fill/flood.ts";
 
 export type Stroke = Extract<DrawingOperation, { kind: "stroke" }>["payload"];
@@ -83,7 +84,8 @@ export class Raster {
   filtered(filters: readonly FilterOperation["payload"][]) {
     let pixels = this.#raw.slice();
     for (const filter of filters) {
-      if (filter.preset === "pixelate") pixels = pixelate(pixels, this.width, this.height, filter.intensity);
+      if (filter.preset === "blur") pixels = blur(pixels, this.width, this.height, filter.intensity);
+      else if (filter.preset === "pixelate") pixels = pixelate(pixels, this.width, this.height, filter.intensity);
       else {
         const table = { kind: "rgb", filters: [filter] } as const;
         for (let i = 0; i < pixels.length; i += 4) {
