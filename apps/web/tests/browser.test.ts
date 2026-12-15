@@ -2399,3 +2399,55 @@ test("D04 panel order and size persist without changing the drawing", async (t) 
   await page.locator('#notice[data-state="saved"]').waitFor();
   assert.deepEqual(await pixel(), before);
 });
+
+test("D05 vivid colors preview intensity and history preserve exact pixels", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  const canvas = page.locator(".paper canvas");
+  await page.locator("#color").fill("#a06040");
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  await canvas.click({ position: { x: box.width / 2, y: box.height / 2 } });
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  async function pixel(expected: number[]) {
+    await page.waitForFunction((values) => {
+      const target = document.querySelector(".paper canvas") as HTMLCanvasElement;
+      const actual = target.getContext("2d")?.getImageData(Math.round(target.width / 2), Math.round(target.height / 2), 1, 1).data;
+      return values.every((value, i) => value === actual?.[i]);
+    }, expected);
+  }
+  await pixel([160, 96, 64, 255]);
+  await page.locator("#filterPreset").selectOption("vivid");
+  await page.locator("#filterIntensity").fill("50");
+  await page.locator("#filterPreview").click();
+  await pixel([184, 88, 40, 255]);
+  await page.locator("#filterIntensity").fill("100");
+  await pixel([209, 81, 17, 255]);
+  await page.locator("#filterOriginal").click();
+  await pixel([160, 96, 64, 255]);
+  await page.locator("#filterIntensity").fill("50");
+  await page.locator("#filterPreview").click();
+  await pixel([184, 88, 40, 255]);
+  await page.locator("#filterApply").click();
+  await pixel([184, 88, 40, 255]);
+  assert.match(await page.locator("#filterStatus").innerText(), /Starka färger tillämpade/);
+  await page.locator("#undo").click();
+  await pixel([160, 96, 64, 255]);
+  await page.locator("#redo").click();
+  await pixel([184, 88, 40, 255]);
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  await page.reload();
+  await page.locator('#notice[data-state="restored"]').waitFor();
+  await pixel([184, 88, 40, 255]);
+  await page.locator("#language").click();
+  assert.equal(await page.locator("#filterVividOption").textContent(), "Vivid colors");
+});
