@@ -8,6 +8,9 @@ import {
   type DrawingOperation,
 } from "@jackbox/types/drawing";
 
+export { encodeStudioProject, forkStudioProject, restoreStudioProject } from "./project-format.ts";
+export { createStudioProjectStore, type StudioProjectInfo } from "./project-store.ts";
+
 export type StudioSize = { width: number; height: number };
 export type StudioOptions = StudioSize & { layerName: string };
 export type StudioDocument = {

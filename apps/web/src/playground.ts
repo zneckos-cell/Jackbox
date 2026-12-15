@@ -1,4 +1,4 @@
-import { createStudioDocument, bindStudioEditor } from "@jackbox/drawing-studio";
+import { createStudioDocument, bindStudioEditor, encodeStudioProject, restoreStudioProject, forkStudioProject, createStudioProjectStore, type StudioProjectInfo } from "@jackbox/drawing-studio";
 import { createPenDocument, bindPenCanvas, supportsText } from "@jackbox/drawing-engine";
 import { adoptPenJournalCheckpoint, loadPenJournal, savePenJournal, savePenJournalCheckpoint, MAX_JOURNAL_OPERATIONS, type JournalBudgetState } from "@jackbox/drawing-engine/journal";
 import { bindEditorShortcuts } from "@jackbox/drawing-ui/shortcuts";
@@ -47,22 +47,31 @@ function element<T extends HTMLElement>(selector: string) {
 }
 
 let locale: Locale = document.documentElement.lang === "en" ? "en" : "sv";
-const canvas = element<HTMLCanvasElement>("canvas");
-const color = element<HTMLInputElement>("#color");
-const size = element<HTMLInputElement>("#size");
-const output = element<HTMLOutputElement>('output[for="size"]');
-const filled = element<HTMLInputElement>("#filled");
-const tolerance = element<HTMLInputElement>("#tolerance");
-const toleranceOutput = element<HTMLOutputElement>('output[for="tolerance"]');
-const caption = element<HTMLInputElement>("#caption");
-const textSize = element<HTMLInputElement>("#textSize");
-const textError = element("#textError");
-const hint = element("#toolHint");
-const undo = element<HTMLButtonElement>("#undo");
-const redo = element<HTMLButtonElement>("#redo");
-const exportPng = element<HTMLButtonElement>("#exportPng");
-const exportPngStatus = element("#exportPngStatus");
-const language = element<HTMLButtonElement>("#language");
+let canvas = element<HTMLCanvasElement>("canvas");
+let color = element<HTMLInputElement>("#color");
+let size = element<HTMLInputElement>("#size");
+let output = element<HTMLOutputElement>('output[for="size"]');
+let filled = element<HTMLInputElement>("#filled");
+let tolerance = element<HTMLInputElement>("#tolerance");
+let toleranceOutput = element<HTMLOutputElement>('output[for="tolerance"]');
+let caption = element<HTMLInputElement>("#caption");
+let textSize = element<HTMLInputElement>("#textSize");
+let textError = element("#textError");
+let hint = element("#toolHint");
+let undo = element<HTMLButtonElement>("#undo");
+let redo = element<HTMLButtonElement>("#redo");
+let exportPng = element<HTMLButtonElement>("#exportPng");
+let exportPngStatus = element("#exportPngStatus");
+let language = element<HTMLButtonElement>("#language");
+
+function rebindElements() {
+  canvas = element("canvas");
+  color = element("#color"); size = element("#size"); output = element('output[for="size"]');
+  filled = element("#filled"); tolerance = element("#tolerance"); toleranceOutput = element('output[for="tolerance"]');
+  caption = element("#caption"); textSize = element("#textSize"); textError = element("#textError");
+  hint = element("#toolHint"); undo = element("#undo"); redo = element("#redo");
+  exportPng = element("#exportPng"); exportPngStatus = element("#exportPngStatus"); language = element("#language");
+}
 // One local scratchpad per browser origin. Never share keys with a game room.
 const scope = "web-playground";
 const guestEditorModeKey = "jackbox:guest-editor-mode:v1";
@@ -73,7 +82,16 @@ type Draft = {
   engine: ReturnType<typeof createPenDocument>;
   operations: DrawingOperation[];
   budget?: JournalBudgetState;
+  projectInfo?: StudioProjectInfo;
 };
+const activeStudioKey = "jackbox:studio-active:v1";
+function activeStudio(id?: string | null) {
+  try {
+    if (id === null) { sessionStorage.removeItem(activeStudioKey); return null; }
+    if (id !== undefined) sessionStorage.setItem(activeStudioKey, id);
+    return sessionStorage.getItem(activeStudioKey);
+  } catch { return null; }
+}
 function newDocument(): Draft {
   const initial: DrawingDocument = {
     drawingId,
@@ -98,7 +116,7 @@ function newDocument(): Draft {
   return { initial, engine: createPenDocument(initial), operations: [] };
 }
 
-function mount({ initial, engine, operations, budget = "normal" }: Draft, canSave: boolean, studio?: ReturnType<typeof createStudioDocument>) {
+function mount({ initial, engine, operations, budget = "normal", projectInfo }: Draft, canSave: boolean, studio?: ReturnType<typeof createStudioDocument>, openStudio?: (draft: Draft) => void) {
   const externalInputGuard = bindExternalInputGuard(document.documentElement);
   const textDraftInput = element<HTMLInputElement>("#textDraftInput");
   const textDraft = bindTextDraft({
@@ -167,6 +185,153 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
     },
   });
   const navigation = bindStudioNavigation(window);
+  let projectRevision = initial.revision + operations.length;
+  let scheduleProjectSave = () => {};
+  let stopProjectSave = () => {};
+  let flushProjectSave = async () => true;
+  if (studio && openStudio) {
+    const saveButton = element<HTMLButtonElement>("#saveProject");
+    const openButton = element<HTMLButtonElement>("#openProject");
+    const file = element<HTMLInputElement>("#projectFile");
+    const dialog = element<HTMLDialogElement>("#replaceProjectDialog");
+    const status = element("#projectStatus");
+    let pending: Draft | undefined;
+    const store = createStudioProjectStore();
+    let info = projectInfo;
+    let storedRevision = info ? initial.revision + operations.length : 0;
+    if (info) activeStudio(info.id);
+    let disposed = false;
+    let switching = false;
+    let timer: number | undefined;
+    let writing: Promise<boolean> | undefined;
+    async function flush(): Promise<boolean> {
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = undefined;
+      if (writing) {
+        const ok = await writing;
+        if (!ok || disposed) return false;
+      }
+      if (disposed) return false;
+      const revision = engine.getDocumentMeta().revision;
+      if (revision === storedRevision) return true;
+      status.textContent = studioMessages[locale].projectSaving;
+      const snapshot = [...operations];
+      writing = store.save({
+        name: info?.name ?? `${studioMessages[locale].defaultProjectName} ${new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }).format(new Date())}`,
+        initial, operations: snapshot, expectedVersion: info?.version ?? null,
+      }).then((saved) => {
+        info = saved;
+        storedRevision = revision;
+        projectRevision = revision;
+        if (!disposed) {
+          activeStudio(saved.id);
+          if (engine.getDocumentMeta().revision === revision) navigation.markClean();
+          status.textContent = studioMessages[locale].projectStored;
+        }
+        return true;
+      }, (error: unknown) => {
+        if (!disposed) status.textContent = error instanceof Error && error.message === "revisionConflict"
+          ? studioMessages[locale].projectConflict : studioMessages[locale].projectSaveError;
+        return false;
+      }).finally(() => { writing = undefined; });
+      return writing;
+    }
+    scheduleProjectSave = () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = window.setTimeout(() => { void flush(); }, 500);
+    };
+    flushProjectSave = flush;
+    stopProjectSave = () => { disposed = true; if (timer !== undefined) window.clearTimeout(timer); };
+    if (!info && operations.length) scheduleProjectSave();
+    async function switchProject(draft: Draft) {
+      if (switching || disposed) return;
+      switching = true;
+      try {
+        // Keep this editor alive when its latest revision cannot be persisted.
+        if (!(await flush()) || disposed) return;
+        if (engine.getDocumentMeta().revision !== storedRevision) {
+          if (!(await flush()) || disposed || engine.getDocumentMeta().revision !== storedRevision) return;
+        }
+        openStudio?.(draft);
+      } finally { switching = false; }
+    }
+    const listPanel = element("#projectListPanel");
+    const listItems = element("#projectListItems");
+    element("#listProjects").onclick = async () => {
+      listPanel.hidden = false;
+      listItems.replaceChildren();
+      try {
+        const projects = await store.list();
+        if (disposed) return;
+        if (!projects.length) listItems.textContent = studioMessages[locale].noProjects;
+        for (const project of projects) {
+          const item = document.createElement("li");
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = project.name;
+          if (project.id === initial.drawingId) button.disabled = true;
+          button.onclick = async () => {
+            try {
+              const restored = await store.load(project.id);
+              if (disposed) return;
+              pending = { initial: restored.initial, engine: restored.engine, operations: restored.operations, projectInfo: restored.info };
+              if (engine.getDocumentMeta().revision !== projectRevision) dialog.showModal();
+              else await switchProject(pending);
+            } catch { status.textContent = studioMessages[locale].projectError; }
+          };
+          item.append(button); listItems.append(item);
+        }
+      } catch { status.textContent = studioMessages[locale].projectSaveError; }
+    };
+    element("#closeProjectList").onclick = () => { listPanel.hidden = true; };
+    saveButton.onclick = async () => {
+      saveButton.disabled = true;
+      const revision = engine.getDocumentMeta().revision;
+      try {
+        const bytes = await encodeStudioProject(initial, [...operations]);
+        const url = URL.createObjectURL(new Blob([Uint8Array.from(bytes).buffer], { type: "application/octet-stream" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `drawing-${drawingId}.jbdraw`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 0);
+        // A downloaded file protects this revision even if local storage is unavailable.
+        projectRevision = revision;
+        if (engine.getDocumentMeta().revision === revision) navigation.markClean();
+        status.textContent = studioMessages[locale].projectSaved;
+      } catch {
+        status.textContent = studioMessages[locale].projectError;
+      } finally {
+        saveButton.disabled = false;
+      }
+    };
+    openButton.onclick = () => file.click();
+    file.onchange = async () => {
+      const selected = file.files?.[0];
+      file.value = "";
+      if (!selected) return;
+      try {
+        if (selected.size > 9 * 1024 * 1024) throw Error("projectTooLarge");
+        const restored = await restoreStudioProject(new Uint8Array(await selected.arrayBuffer()));
+        const fork = await forkStudioProject(restored.initial, restored.operations);
+        if (disposed) return;
+        pending = { initial: fork.initial, engine: fork.engine, operations: fork.operations };
+        if (engine.getDocumentMeta().revision !== projectRevision) dialog.showModal();
+        else await switchProject(pending);
+      } catch {
+        status.textContent = studioMessages[locale].projectError;
+      }
+    };
+    element("#cancelProject").onclick = () => { pending = undefined; dialog.close(); openButton.focus(); };
+    element("#confirmProject").onclick = async () => {
+      if (!pending) return;
+      dialog.close();
+      await switchProject(pending);
+    };
+    dialog.addEventListener("cancel", () => { pending = undefined; });
+  }
   const fullscreenButton = element<HTMLButtonElement>("#fullscreen");
   const fullscreenStatus = element("#fullscreenStatus");
   let fullscreenState: FullscreenState = { active: false, available: false, pending: false };
@@ -203,13 +368,18 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
       newDialog.showModal();
     };
     element("#cancelNew").onclick = () => newDialog.close();
-    element("#confirmNew").onclick = () => {
+    element("#confirmNew").onclick = async () => {
       const dimensions = parseStudioSize(width.value, height.value);
       if (!dimensions) {
         error.hidden = false;
         return;
       }
       const query = new URLSearchParams({ width: String(dimensions.width), height: String(dimensions.height) });
+      if (!(await flushProjectSave())) {
+        newDialog.close();
+        return;
+      }
+      activeStudio(null);
       navigation?.allowNavigation();
       window.location.replace(`/studio/${locale}?${query}`);
     };
@@ -675,8 +845,14 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
     if (studio) {
       for (const [id, key] of [["newDrawing", "newDrawing"], ["newQuestion", "newQuestion"],
         ["newWarning", "newWarning"], ["confirmNew", "confirmNew"], ["cancelNew", "cancelNew"],
-        ["studioWidthLabel", "width"], ["studioHeightLabel", "height"], ["studioSizeError", "sizeError"]] as const)
+        ["studioWidthLabel", "width"], ["studioHeightLabel", "height"], ["studioSizeError", "sizeError"],
+        ["saveProject", "saveProject"], ["openProject", "openProject"], ["replaceProjectQuestion", "replaceQuestion"],
+        ["confirmProject", "replaceConfirm"], ["replaceProjectWarning", "replaceWarning"],
+        ["listProjects", "projectList"], ["projectListTitle", "projectList"]] as const)
         element(`#${id}`).textContent = studioMessages[locale][key];
+      element("#replaceProjectWarning").textContent = studioMessages[locale].replaceWarning;
+      element("#cancelProject").textContent = studioMessages[locale].cancelNew;
+      element("#projectStatus").textContent = "";
     }
     const back = element<HTMLAnchorElement>("#back");
     back.href = locale === "sv" ? "/" : "/?lang=en";
@@ -1046,6 +1222,7 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
     navigation?.markDirty();
     readonlyView?.refresh();
     operations.push(op);
+    scheduleProjectSave();
     notice.dataset.revision = String(engine.getDocumentMeta().revision);
     if (op.kind === "filterApply") resetFilterPreview("applied", false, false);
     else if (filterSession.getTarget() !== undefined) resetFilterPreview("stale", false, false);
@@ -1122,7 +1299,7 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
   };
   const shortcuts = bindEditorShortcuts({
     target: window,
-    shouldIgnore: () => clearDialog.open || readonlyDialog.open || transformDialog.open || element<HTMLDialogElement>("#layerMergeDialog").open || element<HTMLDialogElement>("#textDraftDialog").open || Boolean(newDialog?.open),
+    shouldIgnore: () => clearDialog.open || readonlyDialog.open || transformDialog.open || element<HTMLDialogElement>("#layerMergeDialog").open || element<HTMLDialogElement>("#textDraftDialog").open || Boolean(newDialog?.open) || Boolean(studio && element<HTMLDialogElement>("#replaceProjectDialog").open),
     selectTool: (selected) => { editorControls.selectTool(selected); },
     undo: () => undo.click(),
     redo: () => redo.click(),
@@ -1133,8 +1310,9 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
       size.dispatchEvent(new Event("input", { bubbles: true }));
     },
   });
-  window.addEventListener("pagehide", (e) => {
-    if (!e.persisted) {
+  function destroy() {
+      stopProjectSave();
+      window.removeEventListener("pagehide", onPageHide);
       navigation?.destroy();
       fullscreen.destroy();
       pan.destroy();
@@ -1157,20 +1335,54 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
       externalInputGuard.destroy();
       if (checkpointTimer !== undefined) window.clearInterval(checkpointTimer);
       strokeOwner?.release();
-    }
-  });
+  }
+  function onPageHide(e: PageTransitionEvent) { if (!e.persisted) destroy(); }
+  window.addEventListener("pagehide", onPageHide);
+  return destroy;
 }
 if (document.body.dataset.studio === "true") {
+  const main = element("main");
+  const template = main.cloneNode(true) as HTMLElement;
+  const templateLocale = locale;
+  let dispose: (() => void) | undefined;
+  function showStudio(draft: Draft) {
+    dispose?.();
+    const replacement = template.cloneNode(true) as HTMLElement;
+    element("main").replaceWith(replacement);
+    rebindElements();
+    drawingId = draft.initial.drawingId;
+    element(".paper").style.aspectRatio = `${draft.initial.width} / ${draft.initial.height}`;
+    element(".paper").style.maxWidth = `${65 * draft.initial.width / draft.initial.height}vh`;
+    const studio = { initial: draft.initial, engine: draft.engine, exportPNG: () => draft.engine.exportPNG() };
+    dispose = mount(draft, false, studio, showStudio);
+    if (locale !== templateLocale) {
+      locale = templateLocale;
+      element<HTMLButtonElement>("#language").click();
+    }
+    element<HTMLButtonElement>("#language").focus();
+    element("#projectStatus").textContent = studioMessages[locale].projectOpened;
+  }
   const query = new URLSearchParams(window.location.search);
   const dimensions = parseStudioSize(query.get("width") ?? "", query.get("height") ?? "") ?? { width: 1920, height: 1080 };
   element(".paper").style.aspectRatio = `${dimensions.width} / ${dimensions.height}`;
   element(".paper").style.maxWidth = `${65 * dimensions.width / dimensions.height}vh`;
-  const studio = createStudioDocument({
-    ...dimensions,
-    layerName: drawingMessages[locale].layerName.replace("{index}", "1"),
-  });
+  const active = activeStudio();
+  let restored: Draft | undefined;
+  let restoreFailed = false;
+  if (active) {
+    try {
+      const loaded = await createStudioProjectStore().load(DrawingId.parse(active));
+      restored = { initial: loaded.initial, engine: loaded.engine, operations: loaded.operations, projectInfo: loaded.info };
+    } catch { restoreFailed = true; }
+  }
+  const studio = restored
+    ? { initial: restored.initial, engine: restored.engine, exportPNG: () => restored.engine.exportPNG() }
+    : createStudioDocument({ ...dimensions, layerName: drawingMessages[locale].layerName.replace("{index}", "1") });
   drawingId = studio.initial.drawingId;
-  mount({ initial: studio.initial, engine: studio.engine, operations: [] }, false, studio);
+  element(".paper").style.aspectRatio = `${studio.initial.width} / ${studio.initial.height}`;
+  element(".paper").style.maxWidth = `${65 * studio.initial.width / studio.initial.height}vh`;
+  dispose = mount(restored ?? { initial: studio.initial, engine: studio.engine, operations: [] }, false, studio, showStudio);
+  if (restoreFailed) element("#projectStatus").textContent = studioMessages[locale].projectError;
 } else {
   let draft: Draft | null = null;
   let canSave = true;

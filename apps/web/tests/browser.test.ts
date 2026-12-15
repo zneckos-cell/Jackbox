@@ -151,7 +151,7 @@ test("D07 studio and local game hosts reuse the editor and export PNG", async (t
   });
   t.after(() => browser.close());
   const page = await browser.newPage();
-  for (const [name, packageName] of [["drawing-studio", "@jackbox/drawing-studio"], ["draw-and-vote", "@jackbox/draw-and-vote"]] as const) {
+  for (const [name, packageName] of [["draw-and-vote", "@jackbox/draw-and-vote"]] as const) {
     const require = createRequire(resolve(process.cwd(), "../../games", name, "package.json"));
     const path = require.resolve(packageName);
     await page.route(`**/__test/${name}.js`, (route) => route.fulfill({ path, contentType: "text/javascript" }));
@@ -159,7 +159,7 @@ test("D07 studio and local game hosts reuse the editor and export PNG", async (t
   await page.goto(new URL("/draw/sv", url).href);
   const result = await page.evaluate(async () => {
     // @ts-expect-error Browser test module URL.
-    const studioHost = await import("/__test/drawing-studio.js") as typeof import("../../../games/drawing-studio/src/index.ts");
+    const studioHost = await import("/studio/index.js") as typeof import("../../../games/drawing-studio/src/index.ts");
     // @ts-expect-error Browser test module URL.
     const gameHost = await import("/__test/draw-and-vote.js") as typeof import("../../../games/draw-and-vote/src/drawing-round.ts");
     // @ts-expect-error Browser module URL.
@@ -2112,7 +2112,7 @@ test("D04 duplicate and remove layers with confirmation and restored history", a
   assert.equal(await layers.count(), 2);
 });
 
-test("D07 local studio draws, changes language and exports without browser storage", async (t) => {
+test("D07 local studio draws, changes language and exports with local storage", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());
   const browser = await chromium.launch({
@@ -2146,7 +2146,7 @@ test("D07 local studio draws, changes language and exports without browser stora
   assert.equal(await page.locator("#undo").isEnabled(), true);
   await page.locator("#language").click();
   assert.equal(await page.locator("h1").textContent(), "Drawing studio");
-  assert.match(await page.locator("#studioIntro").textContent() ?? "", /only on this page/);
+  assert.match(await page.locator("#studioIntro").textContent() ?? "", /saved in this browser/);
   await page.locator("#modeSwitch").click();
   await page.locator("#undo").click();
   assert.equal(await page.locator("#redo").isEnabled(), true);
@@ -2176,7 +2176,118 @@ test("D07 local studio draws, changes language and exports without browser stora
     return result;
   }, png.toString("base64"));
   assert.deepEqual(pixel, [255, 0, 0, 255]);
-  assert.equal(await page.evaluate(() => (window as unknown as { studioStorageOpens: number }).studioStorageOpens), 0);
+  await page.locator("#projectStatus").filter({ hasText: /saved/i }).waitFor();
+  assert.ok(await page.evaluate(() => (window as unknown as { studioStorageOpens: number }).studioStorageOpens) > 0);
+});
+
+test("D07 failed studio autosave keeps the current editor when opening a file", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ acceptDownloads: true });
+  await page.goto(new URL("/studio/en?width=640&height=480", url).href);
+  await page.locator(".paper canvas").click();
+  await page.locator("#projectStatus").filter({ hasText: /saved locally/i }).waitFor();
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#saveProject").click();
+  const stream = await (await downloadPromise).createReadStream();
+  assert.ok(stream);
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  await page.evaluate(() => { indexedDB.open = () => { throw Error("storageUnavailable"); }; });
+  await page.locator(".paper canvas").click({ position: { x: 25, y: 25 } });
+  const revision = await page.locator("#notice").getAttribute("data-revision");
+  await page.locator("#projectFile").setInputFiles({
+    name: "drawing.jbdraw", mimeType: "application/octet-stream", buffer: Buffer.concat(chunks),
+  });
+  await page.locator("#confirmProject").click();
+  await page.locator("#projectStatus").filter({ hasText: /could not be saved/i }).waitFor();
+  assert.equal(await page.locator("#notice").getAttribute("data-revision"), revision);
+  assert.equal(await page.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true);
+});
+
+test("D07 importing an existing studio file preserves the original local project", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ acceptDownloads: true });
+  await page.goto(new URL("/studio/en?width=640&height=480", url).href);
+  await page.locator(".paper canvas").click();
+  await page.locator("#projectStatus").filter({ hasText: /saved locally/i }).waitFor();
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#saveProject").click();
+  const stream = await (await downloadPromise).createReadStream();
+  assert.ok(stream);
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  await page.locator("#projectFile").setInputFiles({
+    name: "drawing.jbdraw", mimeType: "application/octet-stream", buffer: Buffer.concat(chunks),
+  });
+  await page.locator("#projectStatus").filter({ hasText: /saved locally/i }).waitFor();
+  await page.locator("#listProjects").click();
+  await page.locator("#projectListItems button").nth(1).waitFor();
+  assert.equal(await page.locator("#projectListItems button").count(), 2);
+  await page.locator("#projectListItems button:not(:disabled)").first().click();
+  await page.locator("#projectStatus").filter({ hasText: /opened/i }).waitFor();
+  assert.equal(await page.locator("#undo").isEnabled(), true);
+});
+
+test("D07 studio recovers local projects on reload and opens the project list", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL("/studio/en?width=640&height=480", url).href);
+  await page.locator(".paper canvas").click();
+  await page.locator("#projectStatus").filter({ hasText: /saved/i }).waitFor();
+  await page.reload();
+  assert.equal(await page.locator("#undo").isEnabled(), true);
+  await page.locator("#listProjects").click();
+  const project = page.locator("#projectListItems button:disabled").first();
+  await project.waitFor();
+  await page.locator("#closeProjectList").click();
+  await page.locator("#undo").click();
+  assert.equal(await page.locator("#redo").isEnabled(), true);
+});
+
+test("D07 studio project files restore editable history and protect unsaved work", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ acceptDownloads: true });
+  await page.goto(new URL("/studio/sv?width=640&height=480", url).href);
+  const canvas = page.locator(".paper canvas");
+  await canvas.click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#saveProject").click();
+  const download = await downloadPromise;
+  assert.match(download.suggestedFilename(), /\.jbdraw$/);
+  const stream = await download.createReadStream();
+  assert.ok(stream);
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  const file = Buffer.concat(chunks);
+  await canvas.click({ position: { x: 30, y: 30 } });
+  await page.locator("#projectFile").setInputFiles({ name: "bad.jbdraw", mimeType: "application/octet-stream", buffer: Buffer.from("invalid") });
+  await page.locator("#projectStatus").filter({ hasText: /.+/ }).waitFor();
+  await page.locator("#projectFile").setInputFiles({ name: "drawing.jbdraw", mimeType: "application/octet-stream", buffer: file });
+  await page.locator("#replaceProjectDialog").waitFor();
+  await page.locator("#cancelProject").click();
+  await page.locator("#projectFile").setInputFiles({ name: "drawing.jbdraw", mimeType: "application/octet-stream", buffer: file });
+  await page.locator("#confirmProject").click();
+  assert.equal(await page.locator("#undo").isEnabled(), true);
+  await page.locator("#undo").click();
+  assert.equal(await page.locator("#redo").isEnabled(), true);
+  await page.locator("#redo").click();
+  await canvas.click();
 });
 
 test("D07 new studio drawing preserves on cancel and resets on confirmation", async (t) => {

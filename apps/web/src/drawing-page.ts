@@ -37,6 +37,8 @@ const types = import.meta.resolve("@jackbox/types/drawing");
 const zod = pathToFileURL(createRequire(types).resolve("zod"));
 const modules = new Map([
   ["/studio/index.js", new URL(import.meta.resolve("@jackbox/drawing-studio"))],
+  ["/studio/project-format.js", new URL("./project-format.js", import.meta.resolve("@jackbox/drawing-studio"))],
+  ["/studio/project-store.js", new URL("./project-store.js", import.meta.resolve("@jackbox/drawing-studio"))],
   ["/studio-size.js", new URL("./studio-size.js", import.meta.url)],
   ["/studio-navigation.js", new URL("./studio-navigation.js", import.meta.url)],
   ["/stroke-owner.js", new URL("./stroke-owner.js", import.meta.url)],
@@ -83,6 +85,7 @@ const modules = new Map([
   ["/drawing-ui/editor-mode.js", new URL("./editor-mode.js", drawingUiSurface)],
   ["/drawing-ui/editor-viewport.js", new URL("./editor-viewport.js", drawingUiSurface)],
   ["/engine/storage/journal.js", new URL(import.meta.resolve("@jackbox/drawing-engine/journal"))],
+  ["/engine/storage/viewer.js", new URL("storage/viewer.js", engine)],
   ["/engine/storage/journal-budget.js", new URL("./journal-budget.js", import.meta.resolve("@jackbox/drawing-engine/journal"))],
   ["/engine/input/canvas.js", new URL("input/canvas.js", engine)],
   ["/engine/tools/shapes/render.js", new URL("tools/shapes/render.js", engine)],
@@ -121,6 +124,18 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <button class="locale" id="language" lang="${locale === "sv" ? "en" : "sv"}" disabled>${t.language}</button></header>
  ${studio ? `<p id="studioIntro">${studioMessages[locale].intro}</p>` : ""}
  ${studio ? `<button id="newDrawing" type="button">${studioMessages[locale].newDrawing}</button>
+ <button id="saveProject" type="button">${studioMessages[locale].saveProject}</button>
+ <button id="openProject" type="button">${studioMessages[locale].openProject}</button>
+ <input id="projectFile" type="file" accept=".jbdraw,application/octet-stream" hidden>
+ <p id="projectStatus" role="status" aria-live="polite"></p>
+ <button id="listProjects" type="button">${studioMessages[locale].projectList}</button>
+ <section id="projectListPanel" hidden><h2 id="projectListTitle">${studioMessages[locale].projectList}</h2>
+ <ul id="projectListItems"></ul><button id="closeProjectList" type="button">${studioMessages[locale].cancelNew}</button></section>
+ <dialog id="replaceProjectDialog" aria-labelledby="replaceProjectQuestion">
+ <h2 id="replaceProjectQuestion">${studioMessages[locale].replaceQuestion}</h2>
+ <p id="replaceProjectWarning">${studioMessages[locale].replaceWarning}</p>
+ <div class="actions"><button id="cancelProject" type="button" autofocus>${studioMessages[locale].cancelNew}</button>
+ <button id="confirmProject" type="button">${studioMessages[locale].replaceConfirm}</button></div></dialog>
  <dialog id="newDrawingDialog" aria-labelledby="newQuestion" aria-describedby="newWarning">
  <h2 id="newQuestion">${studioMessages[locale].newQuestion}</h2>
  <p id="newWarning">${studioMessages[locale].newWarning}</p>
