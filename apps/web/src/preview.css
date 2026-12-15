@@ -334,6 +334,14 @@ canvas {
 .tool-group [hidden] {
   display: none;
 }
+.rgb-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.rgb-controls input {
+  width: 5rem;
+}
 #journalBudgetNotice:not([hidden]) {
   margin-block: 0.6rem;
   padding: 0.6rem;

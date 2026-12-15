@@ -345,6 +345,40 @@ test("D01 color palette, HEX opacity and eyedropper share the drawing color", as
   assert.deepEqual(errors, []);
 });
 
+test("D01 RGB controls preserve opacity and synchronize with HEX and palette", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.locator("#colorDetails summary").click();
+  const hex = page.locator("#colorHex");
+  const red = page.locator("#colorRed");
+  await hex.fill("#12345680");
+  await hex.press("Tab");
+  assert.equal(await red.inputValue(), "18");
+  assert.equal(await page.locator("#colorGreen").inputValue(), "52");
+  assert.equal(await page.locator("#colorBlue").inputValue(), "86");
+  await red.fill("200");
+  await red.press("Tab");
+  assert.equal(await hex.inputValue(), "#c8345680");
+  assert.equal(await page.locator('output[for="colorAlpha"]').innerText(), "50%");
+  await red.fill("999");
+  await red.press("Tab");
+  assert.equal(await red.getAttribute("aria-invalid"), "true");
+  assert.equal(await hex.inputValue(), "#c8345680");
+  await page.locator("#palette").selectOption("#e53935ff");
+  assert.equal(await red.inputValue(), "229");
+  assert.equal(await red.getAttribute("aria-invalid"), null);
+  assert.equal(await hex.inputValue(), "#e53935ff");
+  assert.deepEqual(errors, []);
+});
+
 test("D02 readonly preview displays the drawing and cannot edit its history", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());

@@ -16,6 +16,7 @@ import type { EditorControlState } from "@jackbox/drawing-ui/controls";
 import type { EditorActionPoint } from "@jackbox/drawing-ui/tool-actions";
 import { renderLayerPanel, type LayerPanelAction } from "@jackbox/drawing-ui/layer-panel";
 import { bindFilterPanel } from "@jackbox/drawing-ui/filter-panel";
+import { createFilterSession, type FilterSessionMessage } from "@jackbox/drawing-ui/filter-session";
 import { bindFilterRemoval } from "@jackbox/drawing-ui/filter-removal";
 import { bindPanelPreferences, setPanelVisibility, type PanelVisibility } from "@jackbox/drawing-ui/panel-preferences";
 import { bindPanelOrder } from "@jackbox/drawing-ui/panel-order";
@@ -146,7 +147,7 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
     const meta = engine.getDocumentMeta();
     const layer = meta.orderedLayers.find((entry) => entry.id === engine.getActiveLayer());
     if ((meta.engineVersion !== "0.11.0" && meta.engineVersion !== "0.12.0" && meta.engineVersion !== "0.13.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION) || !layer || layer.locked || !layer.visible) return;
-    if (filterPreviewTarget !== undefined) resetFilterPreview("stale");
+    if (filterSession.getTarget() !== undefined) resetFilterPreview("stale");
     transformLayerId = layer.id;
     element("#transformOffsetControls").hidden = meta.engineVersion !== DRAWING_ENGINE_VERSION;
     transformControls.setValues(defaultLayerTransform);
@@ -354,6 +355,7 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
       tools: { select: tool },
       color: {
         color, hex: element("#colorHex"), alpha: element("#colorAlpha"),
+        rgb: { red: element("#colorRed"), green: element("#colorGreen"), blue: element("#colorBlue") },
         alphaOutput: element('output[for="colorAlpha"]'), palette: element("#palette"),
       },
       settings: { size, sizeOutput: output, tolerance, toleranceOutput, filled, textSize, textSizeOutput: element('output[for="textSize"]') },
@@ -407,20 +409,26 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
   view.refresh();
   language.disabled = false;
 
-  type FilterMessage = "ready" | "previewing" | "cancelled" | "applied" | "locked" | "hidden" | "stale" | "failed";
-  let filterPreviewTarget: string | undefined;
-  let filterPreviewRevision: number | undefined;
-  let filterMessage: FilterMessage = "ready";
+  type FilterMessage = FilterSessionMessage;
   let filterRemovalMessage: "removed" | "failed" | undefined;
-
-  function resetFilterPreview(message: FilterMessage, cancelEngine = true, refresh = true) {
-    const hadPreview = filterPreviewTarget !== undefined;
-    if (cancelEngine) engine.cancelFilterPreview();
-    filterPreviewTarget = undefined;
-    filterPreviewRevision = undefined;
-    filterMessage = message;
-    if (hadPreview && refresh) view.refresh();
-  }
+  const filterSession = createFilterSession({
+    getContext() {
+      const meta = engine.getDocumentMeta();
+      const activeId = engine.getActiveLayer();
+      const target = filterTargetControls.getTarget() === "composite" ? "composite" : activeId;
+      const layer = meta.orderedLayers.find((entry) => entry.id === activeId);
+      const available = filterTargetAvailability({ supported: meta.engineVersion === "0.13.0" || meta.engineVersion === DRAWING_ENGINE_VERSION, activeId, layers: meta.orderedLayers });
+      const availability = target === "composite" ? (available.composite ? "available" : "locked")
+        : available.layer ? "available" : layer && !layer.locked && !layer.visible ? "hidden" : "locked";
+      return { target, revision: meta.revision, availability };
+    },
+    getSettings: () => ({ preset: filterControls.getPreset(), intensity: filterControls.getIntensity() }),
+    preview: (settings) => engine.previewFilter({ ...settings, target: settings.target === "composite" ? "composite" : LayerId.parse(settings.target) }),
+    cancel: () => { engine.cancelFilterPreview(); },
+    commit: () => engine.commitFilter(),
+    refresh: () => view.refresh(),
+  });
+  const resetFilterPreview = filterSession.reset;
 
   function renderFilterControls() {
     const meta = engine.getDocumentMeta();
@@ -443,13 +451,9 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
     const layerName = target === "composite" ? drawingMessages[locale].filterCompositeName : activeLayer ? displayLayerName(activeLayer.name) : "";
     const availability = filterTargetAvailability({ supported: meta.engineVersion === "0.13.0" || meta.engineVersion === DRAWING_ENGINE_VERSION, activeId, layers: meta.orderedLayers });
     const layerIsAvailable = target === "composite" ? availability.composite : availability.layer;
-    if (
-      filterPreviewTarget !== undefined &&
-      (!layerIsAvailable || filterPreviewTarget !== target || filterPreviewRevision !== meta.revision)
-    )
-      resetFilterPreview("stale");
-
-    const previewActive = filterPreviewTarget !== undefined;
+    filterSession.sync();
+    const previewActive = filterSession.getTarget() !== undefined;
+    const filterMessage = filterSession.getMessage();
 
     let message: FilterMessage;
     if (target === "composite" && !availability.composite) message = "locked";
@@ -502,56 +506,12 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
   }
 
   function previewFilter() {
-    const meta = engine.getDocumentMeta();
-    const activeId = engine.getActiveLayer();
-    const target = filterTargetControls.getTarget() === "composite" ? "composite" : activeId;
-    const layer = meta.orderedLayers.find((entry) => entry.id === activeId);
-    const availability = filterTargetAvailability({ supported: meta.engineVersion === "0.13.0" || meta.engineVersion === DRAWING_ENGINE_VERSION, activeId, layers: meta.orderedLayers });
-    if (target === "composite" ? !availability.composite : !availability.layer) {
-      filterMessage = target === "composite" || layer?.locked ? "locked" : "hidden";
-      renderFilterControls();
-      return;
-    }
-    if (
-      filterPreviewTarget !== undefined &&
-      (filterPreviewTarget !== target || filterPreviewRevision !== meta.revision)
-    )
-      resetFilterPreview("stale");
-    const result = engine.previewFilter({
-      target,
-      preset: filterControls.getPreset(),
-      intensity: filterControls.getIntensity(),
-    });
-    if (!result.ok) {
-      resetFilterPreview("failed");
-      renderFilterControls();
-      return;
-    }
-    filterPreviewTarget = target;
-    filterPreviewRevision = meta.revision;
-    filterMessage = "previewing";
-    view.refresh();
+    filterSession.preview();
     renderFilterControls();
   }
 
   function commitFilterPreview() {
-    const meta = engine.getDocumentMeta();
-    const activeId = engine.getActiveLayer();
-    const target = filterTargetControls.getTarget() === "composite" ? "composite" : activeId;
-    const availability = filterTargetAvailability({ supported: meta.engineVersion === "0.13.0" || meta.engineVersion === DRAWING_ENGINE_VERSION, activeId, layers: meta.orderedLayers });
-    if (
-      filterPreviewTarget === undefined ||
-      filterPreviewTarget !== target ||
-      filterPreviewRevision !== meta.revision ||
-      (target === "composite" ? !availability.composite : !availability.layer)
-    ) {
-      resetFilterPreview("stale");
-      renderFilterControls();
-      return;
-    }
-    const result = engine.commitFilter();
-    if (!result.ok) resetFilterPreview("failed");
-    else view.refresh();
+    filterSession.commit();
     renderFilterControls();
     filterControls.focusPreview();
   }
@@ -564,7 +524,7 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
       return { supported: meta.engineVersion === "0.13.0" || meta.engineVersion === DRAWING_ENGINE_VERSION, activeId: engine.getActiveLayer(), layers: meta.orderedLayers };
     },
     onChange() {
-      if (filterPreviewTarget !== undefined) resetFilterPreview("cancelled");
+      if (filterSession.getTarget() !== undefined) resetFilterPreview("cancelled");
       renderFilterControls();
     },
   });
@@ -578,10 +538,10 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
     apply: element("#filterApply"),
     status: element("#filterStatus"),
     onIntensityChange() {
-      if (filterPreviewTarget !== undefined) previewFilter();
+      if (filterSession.getTarget() !== undefined) previewFilter();
     },
     onPresetChange() {
-      if (filterPreviewTarget !== undefined) resetFilterPreview("cancelled");
+      if (filterSession.getTarget() !== undefined) resetFilterPreview("cancelled");
       renderFilterControls();
     },
     onPreview: previewFilter,
@@ -629,7 +589,7 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
   const groupFor = (id: typeof extraPanels[number]) => element(`#${id}Group`);
   const toggleFor = (id: typeof extraPanels[number]) => element<HTMLInputElement>(`#show${id[0]?.toUpperCase()}${id.slice(1)}`);
   function applyPanelVisibility(visibility: PanelVisibility) {
-    if (!visibility.filters && filterPreviewTarget !== undefined) resetFilterPreview("cancelled");
+    if (!visibility.filters && filterSession.getTarget() !== undefined) resetFilterPreview("cancelled");
     setPanelVisibility(layerPanel, visibility.layers !== false, showLayers);
     setPanelVisibility(filterPanel, visibility.filters !== false, showFilters);
     for (const id of extraPanels) {
@@ -694,7 +654,7 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
   modeSwitch.addEventListener("click", () => {
     applyPanelOrder(panelOrder.getOrder());
     refreshEditableLayer();
-    if (surface.mode?.getMode() === "simple" && filterPreviewTarget !== undefined) {
+    if (surface.mode?.getMode() === "simple" && filterSession.getTarget() !== undefined) {
       resetFilterPreview("cancelled");
       renderFilterControls();
     }
@@ -743,6 +703,7 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
       ["paletteLabel", "paletteLabel"], ["paletteCustom", "paletteCustom"],
       ["colorDetailsLabel", "colorDetails"], ["colorHexLabel", "colorHex"],
       ["colorAlphaLabel", "colorAlpha"], ["colorHexHint", "colorHexHint"],
+      ["colorRedLabel", "colorRed"], ["colorGreenLabel", "colorGreen"], ["colorBlueLabel", "colorBlue"],
     ] as const) element(`#${id}`).textContent = t[key];
     for (const { key } of drawingPalette) element(`#${key}`).textContent = t[key];
     element("#sizeLabel").textContent = t.width;
@@ -934,7 +895,7 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
       status: element("#layerStatus"),
       displayName: displayLayerName,
       onSelect(id) {
-        if (filterPreviewTarget !== undefined) resetFilterPreview("stale");
+        if (filterSession.getTarget() !== undefined) resetFilterPreview("stale");
         if (engine.selectLayer(LayerId.parse(id)).ok) {
           updateTool();
           renderLayerControls();
@@ -1065,7 +1026,7 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
     "pointerdown",
     (event) => {
       if (!event.isPrimary || event.button !== 0 || tool.value === "picker") return;
-      if (filterPreviewTarget !== undefined) {
+      if (filterSession.getTarget() !== undefined) {
         resetFilterPreview("stale");
         renderFilterControls();
       }
@@ -1084,8 +1045,8 @@ function mount({ initial, engine, operations, budget = "normal" }: Draft, canSav
     operations.push(op);
     notice.dataset.revision = String(engine.getDocumentMeta().revision);
     if (op.kind === "filterApply") resetFilterPreview("applied", false, false);
-    else if (filterPreviewTarget !== undefined) resetFilterPreview("stale", false, false);
-    else if (op.kind === "undo" || op.kind === "redo") filterMessage = "ready";
+    else if (filterSession.getTarget() !== undefined) resetFilterPreview("stale", false, false);
+    else if (op.kind === "undo" || op.kind === "redo") filterSession.setMessage("ready");
   }
 
   function handleHistoryChange(history: EditorDocumentHistory, op: DrawingOperation) {

@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Färgreglage och filtersession
+
+RGB-reglage delar färg med HEX och palett. Filterförhandsvisning använder en gemensam sessionskontroll.
+
 ## 2026-12-15 | Fas 2 · Återanvändbar panellayout
 
 Panelernas placering och synlighet använder en gemensam hjälpare. Ett blandat historikprov täcker 100 operationer.

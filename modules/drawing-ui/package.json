@@ -13,6 +13,7 @@
     "./editable-layer": "./dist/editable-layer.js",
     "./external-input-guard": "./dist/external-input-guard.js",
     "./filter-panel": "./dist/filter-panel.js",
+    "./filter-session": "./dist/filter-session.js",
     "./filter-removal": "./dist/filter-removal.js",
     "./panel-preferences": "./dist/panel-preferences.js",
     "./panel-layout": "./dist/panel-layout.js",
