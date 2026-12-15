@@ -54,3 +54,7 @@ Om en lagerflytt gör den fokuserade knappen otillgänglig flyttas fokus till la
 ## Pekarzoom
 
 `@jackbox/drawing-ui/touch-viewport` exporterar `bindTouchViewport` för tvåfingers zoom och panorering. Värden måste sätta `touch-action: none` på ritytan och ge en synkron `cancelStroke` som avbryter pågående ritdrag utan commit. Bind på canvas förälder så att andra fingret fångas före ritlyssnarna. Ett kvarvarande finger efter avbrott konsumeras tills det lyfts. Mus och penna lämnas orörda. Anropa `destroy()` vid stängning. Värden äger uppdatering av reglage via `onChange`.
+
+## Penselmarkör
+
+bindBrushCursor(canvas, getState) visar en lokal mus- eller pennmarkör. Tillståndet anger dokumentmått, storlek i dokumentpixlar, zoom och enabled. Anropa refresh vid ändrad storlek, zoom eller verktyg och destroy när vyn stängs. Pekinmatning med fingrar visar ingen markör.
