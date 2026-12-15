@@ -10,6 +10,7 @@ import type { EditorDocumentHistory } from "@jackbox/drawing-ui/document";
 import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
 import { bindTextDraft } from "@jackbox/drawing-ui/text-draft";
 import { bindLayerTransformControls, defaultLayerTransform } from "@jackbox/drawing-ui/layer-transform-controls";
+import { bindLayerMergeControls } from "@jackbox/drawing-ui/layer-merge-controls";
 import type { EditorControlState } from "@jackbox/drawing-ui/controls";
 import type { EditorActionPoint } from "@jackbox/drawing-ui/tool-actions";
 import { renderLayerPanel, type LayerPanelAction } from "@jackbox/drawing-ui/layer-panel";
@@ -132,12 +133,24 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   transformOpen.onclick = () => {
     const meta = engine.getDocumentMeta();
     const layer = meta.orderedLayers.find((entry) => entry.id === engine.getActiveLayer());
-    if (meta.engineVersion !== DRAWING_ENGINE_VERSION || !layer || layer.locked || !layer.visible) return;
+    if ((meta.engineVersion !== "0.11.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION) || !layer || layer.locked || !layer.visible) return;
     if (filterPreviewTarget !== undefined) resetFilterPreview("stale");
     transformLayerId = layer.id;
     transformControls.setValues(defaultLayerTransform);
     transformDialog.showModal();
   };
+  const mergeControls = bindLayerMergeControls({
+    button: element("#layerMergeOpen"), dialog: element("#layerMergeDialog"),
+    confirm: element("#layerMergeConfirm"), cancel: element("#layerMergeCancel"),
+    getState() {
+      const meta = engine.getDocumentMeta();
+      return { supported: meta.engineVersion === DRAWING_ENGINE_VERSION, layers: meta.orderedLayers,
+        filters: meta.committedFilters, activeId: engine.getActiveLayer() };
+    },
+    onMerge({ source, destination }) {
+      commitLayerOperation("layerMerge", { layerId: source, into: destination }, destination, "select");
+    },
+  });
   const navigation = bindStudioNavigation(window);
   const fullscreenButton = element<HTMLButtonElement>("#fullscreen");
   const fullscreenStatus = element("#fullscreenStatus");
@@ -347,11 +360,11 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   function renderFilterControls() {
     const meta = engine.getDocumentMeta();
     element<HTMLOptionElement>("#filterContrastOption").disabled =
-      meta.engineVersion !== "0.4.0" && meta.engineVersion !== "0.5.0" && meta.engineVersion !== "0.6.0" && meta.engineVersion !== "0.7.0" && meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
-    element<HTMLOptionElement>("#filterVividOption").disabled = meta.engineVersion !== "0.7.0" && meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
-    element<HTMLOptionElement>("#filterPixelateOption").disabled = meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
-    element<HTMLOptionElement>("#filterBlurOption").disabled = meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
-    element<HTMLOptionElement>("#filterNeonOption").disabled = meta.engineVersion !== "0.10.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+      meta.engineVersion !== "0.4.0" && meta.engineVersion !== "0.5.0" && meta.engineVersion !== "0.6.0" && meta.engineVersion !== "0.7.0" && meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== "0.11.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterVividOption").disabled = meta.engineVersion !== "0.7.0" && meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== "0.11.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterPixelateOption").disabled = meta.engineVersion !== "0.8.0" && meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== "0.11.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterBlurOption").disabled = meta.engineVersion !== "0.9.0" && meta.engineVersion !== "0.10.0" && meta.engineVersion !== "0.11.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
+    element<HTMLOptionElement>("#filterNeonOption").disabled = meta.engineVersion !== "0.10.0" && meta.engineVersion !== "0.11.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION;
     element<HTMLOptionElement>("#filterSepiaOption").disabled = meta.engineVersion === "0.1.0" || meta.engineVersion === "0.2.0";
     element<HTMLOptionElement>("#filterGrayscaleOption").disabled = meta.engineVersion === "0.1.0";
     if (filterPreset.selectedOptions[0]?.disabled) filterPreset.value = "invert";
@@ -410,7 +423,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       const name = names[filter.preset as typeof preset] ?? t.filterHistory;
       return [{ index, label: `${index + 1} · ${name} · ${Math.round(filter.intensity * 100)}%` }];
     });
-    const supportsRemoval = meta.engineVersion === "0.5.0" || meta.engineVersion === "0.6.0" || meta.engineVersion === "0.7.0" || meta.engineVersion === "0.8.0" || meta.engineVersion === "0.9.0" || meta.engineVersion === "0.10.0" || meta.engineVersion === DRAWING_ENGINE_VERSION;
+    const supportsRemoval = meta.engineVersion === "0.5.0" || meta.engineVersion === "0.6.0" || meta.engineVersion === "0.7.0" || meta.engineVersion === "0.8.0" || meta.engineVersion === "0.9.0" || meta.engineVersion === "0.10.0" || meta.engineVersion === "0.11.0" || meta.engineVersion === DRAWING_ENGINE_VERSION;
     filterRemoval.refresh(entries, supportsRemoval && layerIsAvailable);
     element("#filterRemovalStatus").textContent = !supportsRemoval ? t.filterRemoveUnavailable
       : filterRemovalMessage === "removed" ? t.filterRemoved
@@ -666,6 +679,9 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     }
     element<HTMLButtonElement>("#addLayer").textContent = t.addLayer;
     for (const id of ["layerTransformOpen", "layerTransformTitle"]) element(`#${id}`).textContent = t.layerTransform;
+    for (const id of ["layerMergeOpen", "layerMergeTitle", "layerMergeConfirm"]) element(`#${id}`).textContent = t.layerMerge;
+    element("#layerMergeHint").textContent = t.layerMergeHint;
+    element("#layerMergeCancel").textContent = t.cancel;
     element("#transformDegreesLabel").textContent = t.transformDegrees;
     element("#transformScaleLabel").textContent = t.transformScale;
     element("#transformCenterXLabel").textContent = t.transformCenterX;
@@ -774,15 +790,16 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
 
   function renderLayerControls(statusMessage?: string, focusLayerId?: string, focusControl?: string) {
     const t = drawingMessages[locale];
+    mergeControls.refresh();
     const meta = engine.getDocumentMeta();
     const active = meta.orderedLayers.find((layer) => layer.id === engine.getActiveLayer());
-    transformOpen.disabled = meta.engineVersion !== DRAWING_ENGINE_VERSION || !active || active.locked || !active.visible;
+    transformOpen.disabled = meta.engineVersion !== "0.11.0" && meta.engineVersion !== DRAWING_ENGINE_VERSION || !active || active.locked || !active.visible;
     renderLayerPanel({
       layers: engine.getDocumentMeta().orderedLayers,
       activeLayerId: engine.getActiveLayer(),
       labels: t,
       blend: {
-        available: engine.getDocumentMeta().engineVersion === "0.6.0" || engine.getDocumentMeta().engineVersion === "0.7.0" || engine.getDocumentMeta().engineVersion === "0.8.0" || engine.getDocumentMeta().engineVersion === "0.9.0" || engine.getDocumentMeta().engineVersion === "0.10.0" || engine.getDocumentMeta().engineVersion === DRAWING_ENGINE_VERSION,
+        available: engine.getDocumentMeta().engineVersion === "0.6.0" || engine.getDocumentMeta().engineVersion === "0.7.0" || engine.getDocumentMeta().engineVersion === "0.8.0" || engine.getDocumentMeta().engineVersion === "0.9.0" || engine.getDocumentMeta().engineVersion === "0.10.0" || engine.getDocumentMeta().engineVersion === "0.11.0" || engine.getDocumentMeta().engineVersion === DRAWING_ENGINE_VERSION,
         labels: {
           label: t.blend, forLayer: t.blendForLayer, normal: t.blendNormal,
           multiply: t.blendMultiply, screen: t.blendScreen, overlay: t.blendOverlay,
@@ -831,7 +848,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     renderFilterControls();
   }
   function commitLayerOperation(
-    kind: LayerPanelAction | "layerTransform",
+    kind: LayerPanelAction | "layerTransform" | "layerMerge",
     payload: object,
     layerId: string,
     control: string,
@@ -923,6 +940,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       op.kind === "layerLock" ||
       op.kind === "layerOpacity" ||
       op.kind === "layerBlend" ||
+      op.kind === "layerMerge" ||
       op.kind === "layerReorder" ||
       op.kind === "layerRename" ||
       op.kind === "undo" ||
@@ -980,7 +998,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   };
   const shortcuts = bindEditorShortcuts({
     target: window,
-    shouldIgnore: () => clearDialog.open || readonlyDialog.open || transformDialog.open || element<HTMLDialogElement>("#textDraftDialog").open || Boolean(newDialog?.open),
+    shouldIgnore: () => clearDialog.open || readonlyDialog.open || transformDialog.open || element<HTMLDialogElement>("#layerMergeDialog").open || element<HTMLDialogElement>("#textDraftDialog").open || Boolean(newDialog?.open),
     selectTool: (selected) => { editorControls.selectTool(selected); },
     undo: () => undo.click(),
     redo: () => redo.click(),
@@ -1003,6 +1021,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       session.destroy();
       textDraft.destroy();
       transformControls.destroy();
+      mergeControls.destroy();
       readonlyView?.destroy();
       filterControls.destroy();
       filterRemoval.destroy();

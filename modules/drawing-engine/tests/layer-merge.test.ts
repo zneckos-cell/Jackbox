@@ -4,6 +4,25 @@ import { DRAWING_ENGINE_VERSION, DrawingDocument, DrawingOperation, LayerId } fr
 import { createPenDocument } from "../src/index.ts";
 import { encodePenJournal, restorePenJournal } from "../src/storage/journal.ts";
 
+test("layer merge requires engine version 0.12", () => {
+  const [bottom, top] = [LayerId.parse(crypto.randomUUID()), LayerId.parse(crypto.randomUUID())] as const;
+  const initial = DrawingDocument.parse({
+    drawingId: crypto.randomUUID(), formatVersion: 1, engineVersion: "0.11.0",
+    width: 1, height: 1, background: "#ffffffff", revision: 0, committedFilters: [],
+    orderedLayers: [bottom, top].map((id) => ({ id, name: "Layer", visible: true, locked: false, opacity: 1, blendMode: "normal" })),
+  });
+  const engine = createPenDocument(initial);
+  function operation(kind: string, payload: unknown) {
+    return DrawingOperation.parse({ formatVersion: 1, drawingId: initial.drawingId,
+      opId: crypto.randomUUID(), baseRevision: 0, kind, payload });
+  }
+  assert.deepEqual(engine.applyOperation(operation("layerMerge", { layerId: top, into: bottom })),
+    { ok: false, code: "invalidOperation" });
+  assert.ok(engine.applyOperation(operation("layerTransform", {
+    layerId: top, center: { x: 0.5, y: 0.5, pressure: 1 }, degrees: 90, scale: 1,
+  })).ok);
+});
+
 test("layer merge validates adjacency and locks and restores history", async () => {
   const bottom = LayerId.parse(crypto.randomUUID());
   const top = LayerId.parse(crypto.randomUUID());

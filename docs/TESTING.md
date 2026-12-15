@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+D04 provar sammanfogning med alfa, lagerordning, lås, historik och journal. Edge kontrollerar bekräftelse, avbryt och pixlar.
+
 Textutkast provas med ogiltig text, avbryt och historik. Lagertransform provas med transparenta kanter, filter, lås och journalåterläsning.
 
 Pipettproven jämför aktivt lager med synlig sammansättning, inklusive alfa och filter. Edge kontrollerar återgång till föregående verktyg.

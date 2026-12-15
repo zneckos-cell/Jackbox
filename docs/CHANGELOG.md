@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Lagersammanfogning
+
+Två intilliggande kompatibla lager kan sammanfogas lokalt med bekräftelse och historik.
+
 ## 2026-12-15 | Fas 2 · Textutkast och lagertransform
 
 Text kan redigeras efter placering och före bekräftelse. Motorn stöder lokal rotation och skalning av lager i engine 0.11.

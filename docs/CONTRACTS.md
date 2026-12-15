@@ -1,6 +1,8 @@
-# Samarbetskontrakt · 0.12.0 lokal lagertransform
+# Samarbetskontrakt · 0.13.0 lokal lagersammanfogning
 
-Kontrakt 0.12.0 läser engineVersion 0.1–0.11. Lagertransform kräver 0.11 och använder befintligt layerTransform. Se [ADR 0023](decisions/0023-local-layer-transform.md).
+Kontrakt 0.13.0 läser engineVersion 0.1–0.12. Lokal sammanfogning kräver 0.12 och använder befintligt layerMerge. Se [ADR 0024](decisions/0024-local-layer-merge.md).
+
+Lagertransform kräver 0.11 och använder befintligt layerTransform. Se [ADR 0023](decisions/0023-local-layer-transform.md).
 
 Neon kräver 0.10 och använder befintligt filterApply. Se [ADR 0022](decisions/0022-local-neon-filter.md).
 

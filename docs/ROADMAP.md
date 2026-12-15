@@ -88,6 +88,7 @@ Varje fas ska avslutas med fungerande, verifierbart resultat och git-commit; gå
 * Neon finns som lokalt versionsmärkt kantfilter i engine 0.10. Motor och webb använder samma ordning för förhandsvisning, historik och PNG. Serversynk och fysisk mobilverifiering återstår.
 * Pipetten kan läsa synlig bild eller aktivt lager. Aktivt lager läses med sina filter och sin pixelalfa, utan lageropacitet eller blandning.
 * Textutkast kan redigeras före bekräftelse. Rotation och skalning av rålagret finns lokalt i engine 0.11. Reglage i editorn återstår.
+* Transformreglagen är integrerade. Engine 0.12 sammanfogar intilliggande synliga olåsta normallager med full opacitet och utan riktade filter. Serversynk och fysisk mobilverifiering återstår.
 
 ## Agentgrupper i ungefärlig ordning
 * Grupp 0: arkitektur/samordnare (main), ensam ägare av shared contracts och root-konfig.
