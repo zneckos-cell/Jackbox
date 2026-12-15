@@ -1,3 +1,4 @@
+import { channelTable, transformColor } from "../src/filters/invert.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DRAWING_ENGINE_VERSION, DrawingDocument, DrawingOperation, LayerId } from "@jackbox/types/drawing";
@@ -318,5 +319,36 @@ test("D05 earlier versions reject contrast and retain previous filters", () => {
     assert.equal(engine.previewFilter({ target, preset: "grayscale", intensity: 1 }).ok, version !== "0.1.0");
     engine.cancelFilterPreview();
     assert.equal(engine.previewFilter({ target, preset: "sepia", intensity: 1 }).ok, version === "0.3.0");
+  }
+});
+
+test("D05 channel tables match rounded contrast and invert in either order", () => {
+  const apply = (value: number, preset: "invert" | "contrast", intensity: number) => preset === "invert"
+    ? Math.round(value + intensity * (255 - 2 * value))
+    : Math.round(Math.min(255, Math.max(0, 127.5 + (value - 127.5) * (1 + intensity))));
+  for (const first of ["invert", "contrast"] as const)
+    for (const second of ["invert", "contrast"] as const)
+      for (const a of [0, 0.125, 0.5, 1])
+        for (const b of [0, 0.125, 0.5, 1]) {
+          const table = channelTable(target, [{ target, preset: first, intensity: a }], { target, preset: second, intensity: b });
+          assert.ok(table instanceof Uint8Array);
+          for (let value = 0; value < 256; value++) {
+            const expected = apply(apply(value, first, a), second, b);
+            assert.equal(table[value], expected);
+            assert.deepEqual(transformColor(table, value, value, value), [expected, expected, expected]);
+          }
+        }
+});
+
+test("D05 mixed color filters retain ordered RGB processing", () => {
+  for (const preset of ["grayscale", "sepia"] as const) {
+    const filters = [{ target, preset: "contrast", intensity: 0.5 }, { target, preset, intensity: 1 },
+      { target, preset: "invert", intensity: 0.25 }] as const;
+    const table = channelTable(target, filters);
+    assert.ok(table && !(table instanceof Uint8Array));
+    assert.deepEqual(table.filters, filters);
+    const sequential = filters.reduce<readonly [number, number, number]>((rgb, filter) =>
+      transformColor({ kind: "rgb", filters: [filter] }, ...rgb), [31, 127, 220]);
+    assert.deepEqual(transformColor(table, 31, 127, 220), sequential);
   }
 });

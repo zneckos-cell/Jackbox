@@ -45,15 +45,17 @@ export function channelTable(
 ): ColorTable | undefined {
   const applicable = filters.filter((filter) => filter.target === target);
   if (preview?.target === target) applicable.push(preview);
-  if (applicable.some((filter) => filter.preset === "grayscale" || filter.preset === "sepia" || filter.preset === "contrast"))
+  if (applicable.some((filter) => filter.preset === "grayscale" || filter.preset === "sepia"))
     return { kind: "rgb", filters: applicable } satisfies FilterPipeline;
   let table: Uint8Array | undefined;
   function append(filter: Filter) {
     table ??= Uint8Array.from({ length: 256 }, (_, value) => value);
     table.forEach((value, i, bytes) => {
-      bytes[i] = Math.round(value + filter.intensity * (255 - 2 * value));
+      bytes[i] = filter.preset === "contrast"
+        ? Math.round(Math.min(255, Math.max(0, 127.5 + (value - 127.5) * (1 + filter.intensity))))
+        : Math.round(value + filter.intensity * (255 - 2 * value));
     });
   }
-  for (const filter of applicable) if (filter.preset === "invert") append(filter);
+  for (const filter of applicable) if (filter.preset === "invert" || filter.preset === "contrast") append(filter);
   return table;
 }
