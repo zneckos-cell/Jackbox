@@ -2348,3 +2348,50 @@ test("D04 panel preferences preserve drawing history and survive reload", async 
   await page.locator('#notice[data-state="saved"]').waitFor();
   assert.deepEqual(await pixel(), before);
 });
+
+test("D04 panel order and size persist without changing the drawing", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.locator("#modeSwitch").click();
+  const canvas = page.locator(".paper canvas");
+  await canvas.click();
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  const revision = await page.locator("#notice").getAttribute("data-revision");
+  const pixel = () => canvas.evaluate((node: HTMLCanvasElement) =>
+    Array.from(node.getContext("2d")?.getImageData(Math.round(node.width / 2), Math.round(node.height / 2), 1, 1).data ?? []));
+  const order = () => page.locator("#advancedPanels").evaluate((node) =>
+    Array.from(node.querySelectorAll("#layerPanel, #filterPanel"), (panel) => panel.id));
+  const before = await pixel();
+  assert.deepEqual(await order(), ["layerPanel", "filterPanel"]);
+  await page.locator("#moveFiltersUp").click();
+  assert.deepEqual(await order(), ["filterPanel", "layerPanel"]);
+  await page.locator("#panelSize").selectOption("compact");
+  assert.equal(await page.locator("#advancedPanels").getAttribute("data-panel-size"), "compact");
+  assert.equal(await page.locator("#notice").getAttribute("data-revision"), revision);
+  assert.deepEqual(await pixel(), before);
+  await page.reload();
+  await page.locator('#notice[data-state="restored"]').waitFor();
+  await page.locator("#modeSwitch").click();
+  assert.deepEqual(await order(), ["filterPanel", "layerPanel"]);
+  assert.equal(await page.locator("#panelSize").inputValue(), "compact");
+  assert.equal(await page.locator("#advancedPanels").getAttribute("data-panel-size"), "compact");
+  await page.locator("#panelSize").selectOption("wide");
+  assert.equal(await page.locator("#advancedPanels").getAttribute("data-panel-size"), "wide");
+  await page.locator("#resetPanels").click();
+  assert.deepEqual(await order(), ["layerPanel", "filterPanel"]);
+  assert.equal(await page.locator("#panelSize").inputValue(), "normal");
+  assert.equal(await page.locator("#notice").getAttribute("data-revision"), revision);
+  assert.deepEqual(await pixel(), before);
+  await page.locator("#undo").click();
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  await page.locator("#redo").click();
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  assert.deepEqual(await pixel(), before);
+});
