@@ -2,6 +2,43 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bindEditorSurface } from "../src/editor-surface.ts";
 
+test("surface releases earlier bindings and view when viewport initialization fails", () => {
+  const control = () => Object.assign(new EventTarget(), {
+    value: "100", valueAsNumber: 100, disabled: false, hidden: false, textContent: "",
+  });
+  const undo = control(), redo = control(), modeButton = control(), panel = control();
+  let disposals = 0, undos = 0;
+  const button = () => control() as unknown as HTMLButtonElement;
+  assert.throws(() => bindEditorSurface({
+    createView: () => ({
+      getViewport() { throw Error("viewport"); },
+      setViewport() {}, refresh() {}, dispose() { disposals++; },
+    }),
+    history: {
+      undoButton: undo as unknown as HTMLButtonElement,
+      redoButton: redo as unknown as HTMLButtonElement,
+      canUndo: true, undo() { undos++; }, redo() {},
+    },
+    mode: {
+      button: modeButton as unknown as HTMLButtonElement,
+      status: control() as unknown as HTMLElement,
+      advancedPanels: [panel as unknown as HTMLElement],
+      labels: { switchToSimple: "Simple", switchToAdvanced: "Advanced", simpleActive: "Simple", advancedActive: "Advanced" },
+    },
+    viewport: {
+      zoom: control() as unknown as HTMLInputElement,
+      output: control() as unknown as HTMLOutputElement,
+      zoomIn: button(), zoomOut: button(), panUp: button(), panDown: button(),
+      panLeft: button(), panRight: button(), reset: button(),
+    },
+  }), /viewport/);
+  undo.dispatchEvent(new Event("click"));
+  modeButton.dispatchEvent(new Event("click"));
+  assert.equal(undos, 0);
+  assert.equal(panel.hidden, true);
+  assert.equal(disposals, 1);
+});
+
 test("surface shares viewport history and mode and disposes once", () => {
   const control = () => Object.assign(new EventTarget(), {
     value: "100", valueAsNumber: 100, disabled: false, hidden: false, textContent: "",

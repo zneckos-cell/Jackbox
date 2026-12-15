@@ -2,6 +2,26 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bindEditorViewport, type EditorViewport } from "../src/editor-viewport.ts";
 
+test("viewport releases listeners if its initial refresh fails", () => {
+  const button = Object.assign(new EventTarget(), { disabled: false });
+  let reads = 0;
+  assert.throws(() => bindEditorViewport({
+    viewport: {
+      getViewport() { reads++; throw Error("unavailable"); },
+      setViewport() {},
+    },
+    zoom: button as unknown as HTMLInputElement,
+    output: { value: "" } as HTMLOutputElement,
+    zoomIn: button as unknown as HTMLButtonElement, zoomOut: button as unknown as HTMLButtonElement,
+    panUp: button as unknown as HTMLButtonElement, panDown: button as unknown as HTMLButtonElement,
+    panLeft: button as unknown as HTMLButtonElement, panRight: button as unknown as HTMLButtonElement,
+    reset: button as unknown as HTMLButtonElement,
+  }), /unavailable/);
+  button.dispatchEvent(new Event("click"));
+  button.dispatchEvent(new Event("input"));
+  assert.equal(reads, 1);
+});
+
 function fixture() {
   let state: EditorViewport = { zoom: 1, x: 0, y: 0 };
   const viewport = {

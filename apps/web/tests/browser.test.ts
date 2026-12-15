@@ -4,6 +4,69 @@ import { chromium } from "playwright-core";
 import { roomFixture } from "@jackbox/types/testing";
 import { startPreview } from "../src/preview.ts";
 
+test("D03 standalone editor session remounts against the same document", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL("/draw/sv", url).href);
+  const result = await page.evaluate(async () => {
+    // @ts-expect-error Browser module URL.
+    const { createPenDocument, bindPenCanvas } = await import("/engine/index.js") as typeof import("../../../modules/drawing-engine/src/index.ts");
+    // @ts-expect-error Browser module URL.
+    const { bindEditorSession } = await import("/drawing-ui/session.js") as typeof import("../../../modules/drawing-ui/src/editor-session.ts");
+    const layerId = crypto.randomUUID();
+    const initial = {
+      drawingId: crypto.randomUUID(), width: 64, height: 36, formatVersion: 1,
+      engineVersion: "0.2.0", revision: 0, background: "#ffffffff", committedFilters: [],
+      orderedLayers: [{ id: layerId, name: "Layer", visible: true, locked: false, opacity: 1, blendMode: "normal" }],
+    } as unknown as Parameters<typeof createPenDocument>[0];
+    const engine = createPenDocument(initial);
+    const host = document.createElement("div");
+    const canvas = document.createElement("canvas");
+    canvas.style.cssText = "position:static;width:320px;height:180px";
+    const undo = document.createElement("button");
+    const redo = document.createElement("button");
+    host.append(canvas, undo, redo);
+    document.body.append(host);
+    const journal: Parameters<typeof engine.applyOperation>[0][] = [];
+    let refresh = () => {};
+    const mount = () => bindEditorSession({
+      document: { port: engine, journal, onOperation: (operation) => { journal.push(operation); } },
+      surface: {
+        createView: () => bindPenCanvas(canvas, engine),
+        history: { undoButton: undo, redoButton: redo, undo: () => { engine.undo(); refresh(); }, redo: () => { engine.redo(); refresh(); } },
+      },
+    });
+    const first = mount();
+    refresh = first.surface.refresh;
+    const layer = initial.orderedLayers[0];
+    if (!layer) throw Error("missingLayer");
+    engine.setTool({ tool: "pen", layerId: layer.id, color: "#ff0000ff", sizePx: 5 });
+    const point = { x: 0.5, y: 0.5, pressure: 1 };
+    engine.input({ kind: "down", pointerId: 1, point });
+    engine.input({ kind: "up", pointerId: 1, point });
+    const drawn = !undo.disabled;
+    undo.click();
+    const undone = undo.disabled && !redo.disabled;
+    redo.click();
+    first.destroy();
+    const second = mount();
+    refresh = second.surface.refresh;
+    const restored = !undo.disabled;
+    const before = journal.length;
+    undo.click();
+    const singleListener = journal.length === before + 1;
+    second.destroy();
+    host.remove();
+    return { drawn, undone, restored, singleListener };
+  });
+  assert.deepEqual(result, { drawn: true, undone: true, restored: true, singleListener: true });
+});
+
 test("D04 independent layer panels keep radio groups and descriptions separate", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());
@@ -205,12 +268,16 @@ test("D02 simple and advanced modes preserve the same drawing and undo history",
     (response) => new URL(response.url()).pathname === "/drawing-ui/editor-history.js",
   );
   const documentModule = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === "/drawing-ui/document.js",
+    (response) => new URL(response.url()).pathname === "/drawing-ui/editor-document.js",
+  );
+  const sessionModule = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/drawing-ui/session.js",
   );
   await page.goto(new URL("/draw/sv", url).href);
   assert.equal((await modeModule).status(), 200);
   assert.equal((await historyModule).status(), 200);
   assert.equal((await documentModule).status(), 200);
+  assert.equal((await sessionModule).status(), 200);
   await page.locator('#notice[data-state="notice"]').waitFor();
   assert.ok(await page.locator("#undo").isDisabled());
   assert.ok(await page.locator("#redo").isDisabled());
@@ -1124,7 +1191,7 @@ test("D02 zoom, pan, eyedropper and text use the same document coordinates", asy
   page.setDefaultTimeout(5000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const bindings = ["controls", "surface", "editor-viewport"].map((name) => page.waitForResponse(
+  const bindings = ["controls", "session", "editor-surface", "editor-viewport"].map((name) => page.waitForResponse(
     (response) => new URL(response.url()).pathname === `/drawing-ui/${name}.js`,
   ));
   await page.goto(new URL("/draw/en", url).href);

@@ -1,8 +1,8 @@
 import { createPenDocument, bindPenCanvas } from "@jackbox/drawing-engine";
 import { loadPenJournal, savePenJournal } from "@jackbox/drawing-engine/journal";
 import { bindEditorShortcuts } from "@jackbox/drawing-ui/shortcuts";
-import { bindEditorSurface } from "@jackbox/drawing-ui/surface";
-import { bindEditorDocument, type EditorDocumentHistory } from "@jackbox/drawing-ui/document";
+import { bindEditorSession } from "@jackbox/drawing-ui/session";
+import type { EditorDocumentHistory } from "@jackbox/drawing-ui/document";
 import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
 import { bindEditorControls } from "@jackbox/drawing-ui/controls";
 import { bindEditorToolActions } from "@jackbox/drawing-ui/tool-actions";
@@ -133,37 +133,35 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     window.setTimeout(save, 0);
   }
   if (!engine.getDocumentMeta().orderedLayers[0]) throw Error("missingLayer");
-  const documentBinding = bindEditorDocument({
-    port: engine,
-    journal: operations,
-    onOperation: handleOperation,
-    onHistoryChange: handleHistoryChange,
-  });
-  const initialHistory = documentBinding.getHistory();
-  clear.disabled = !initialHistory.canUndo;
-  const surface = bindEditorSurface({
-    createView: () => bindPenCanvas(canvas, engine),
-    history: {
-      undoButton: undo,
-      redoButton: redo,
-      undo: () => { if (engine.undo().ok) view.refresh(); },
-      redo: () => { if (engine.redo().ok) view.refresh(); },
-      canUndo: initialHistory.canUndo,
-      canRedo: initialHistory.canRedo,
+  const session = bindEditorSession({
+    document: {
+      port: engine, journal: operations,
+      onOperation: handleOperation, onHistoryChange: handleHistoryChange,
     },
-    mode: {
-      button: modeSwitch,
-      status: modeStatus,
-      advancedPanels: [layerPanel, filterPanel],
-      labels: modeLabels(),
-    },
-    viewport: {
-      zoom, output: zoomOutput,
-      zoomIn: element("#zoomIn"), zoomOut: element("#zoomOut"),
-      panUp: element("#panUp"), panDown: element("#panDown"),
-      panLeft: element("#panLeft"), panRight: element("#panRight"), reset: element("#centerView"),
+    surface: {
+      createView: () => bindPenCanvas(canvas, engine),
+      history: {
+        undoButton: undo,
+        redoButton: redo,
+        undo: () => { if (engine.undo().ok) view.refresh(); },
+        redo: () => { if (engine.redo().ok) view.refresh(); },
+      },
+      mode: {
+        button: modeSwitch,
+        status: modeStatus,
+        advancedPanels: [layerPanel, filterPanel],
+        labels: modeLabels(),
+      },
+      viewport: {
+        zoom, output: zoomOutput,
+        zoomIn: element("#zoomIn"), zoomOut: element("#zoomOut"),
+        panUp: element("#panUp"), panDown: element("#panDown"),
+        panLeft: element("#panLeft"), panRight: element("#panRight"), reset: element("#centerView"),
+      },
     },
   });
+  const { surface } = session;
+  clear.disabled = !session.document.getHistory().canUndo;
   const view = surface.view;
   let lastTool = tool.value;
   const editorControls = bindEditorControls({
@@ -597,7 +595,6 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
 
   function handleHistoryChange(history: EditorDocumentHistory, op: DrawingOperation) {
     queueSave();
-    surface.setAvailability(history);
     clear.disabled = !history.canUndo;
     if (
       op.kind === "layerCreate" ||
@@ -664,8 +661,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   window.addEventListener("pagehide", (e) => {
     if (!e.persisted) {
       shortcuts.destroy();
-      documentBinding.destroy();
-      surface.destroy();
+      session.destroy();
       editorControls.destroy();
       readonlyView?.destroy();
       toolActions.destroy();

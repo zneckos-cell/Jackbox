@@ -13,6 +13,7 @@
     "./layer-panel": "./dist/layer-panel.js",
     "./mode": "./dist/editor-mode.js",
     "./readonly": "./dist/readonly-canvas.js",
+    "./session": "./dist/editor-session.js",
     "./shortcuts": "./dist/editor-shortcuts.js",
     "./surface": "./dist/editor-surface.js",
     "./tool-settings": "./dist/tool-settings.js",

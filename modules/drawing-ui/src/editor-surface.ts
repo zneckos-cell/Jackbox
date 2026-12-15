@@ -17,17 +17,38 @@ export type BindEditorSurfaceOptions<View extends EditorSurfaceView> = {
 // The host supplies the canvas adapter and owns the document and its operations.
 export function bindEditorSurface<View extends EditorSurfaceView>(options: BindEditorSurfaceOptions<View>) {
   const view = options.createView();
-  const history = bindEditorHistory(options.history);
-  const mode = options.mode ? bindEditorMode(options.mode) : undefined;
-  const viewport = options.viewport ? bindEditorViewport({ ...options.viewport, viewport: view }) : undefined;
+  let history: ReturnType<typeof bindEditorHistory> | undefined;
+  let mode: ReturnType<typeof bindEditorMode> | undefined;
+  let viewport: ReturnType<typeof bindEditorViewport> | undefined;
+  try {
+    history = bindEditorHistory(options.history);
+    mode = options.mode ? bindEditorMode(options.mode) : undefined;
+    viewport = options.viewport ? bindEditorViewport({ ...options.viewport, viewport: view }) : undefined;
+  } catch (error) {
+    try {
+      viewport?.destroy();
+    } finally {
+      try {
+        mode?.destroy();
+      } finally {
+        try {
+          history?.destroy();
+        } finally {
+          view.dispose();
+        }
+      }
+    }
+    throw error;
+  }
+  const boundHistory = history;
   let disposed = false;
   return {
     view,
-    history,
+    history: boundHistory,
     mode,
     viewport,
     setAvailability(availability: HistoryAvailability) {
-      if (!disposed) history.setAvailability(availability);
+      if (!disposed) boundHistory.setAvailability(availability);
     },
     refresh() {
       if (disposed) return;
@@ -37,10 +58,19 @@ export function bindEditorSurface<View extends EditorSurfaceView>(options: BindE
     destroy() {
       if (disposed) return;
       disposed = true;
-      viewport?.destroy();
-      mode?.destroy();
-      history.destroy();
-      view.dispose();
+      try {
+        viewport?.destroy();
+      } finally {
+        try {
+          mode?.destroy();
+        } finally {
+          try {
+            boundHistory.destroy();
+          } finally {
+            view.dispose();
+          }
+        }
+      }
     },
   };
 }

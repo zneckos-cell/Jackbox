@@ -67,7 +67,12 @@ export function bindEditorViewport(options: BindEditorViewportOptions): EditorVi
     viewport.setViewport({ zoom: 1, x: 0, y: 0 });
     refresh();
   });
-  refresh();
+  try {
+    refresh();
+  } catch (error) {
+    for (const [target, name, handler] of listeners) target.removeEventListener(name, handler);
+    throw error;
+  }
   return {
     refresh,
     destroy() {
