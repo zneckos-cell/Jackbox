@@ -105,7 +105,16 @@ function openDatabase() {
   });
 }
 
-type RecordValue = { bytes: Uint8Array; revision: number };
+type RecordValue = { bytes: Uint8Array; revision: number; draft?: { owner: string; bytes: Uint8Array } };
+function equalBytes(a: unknown, b: unknown) {
+  return a instanceof Uint8Array && b instanceof Uint8Array && a.length === b.length && a.every((byte, i) => byte === b[i]);
+}
+function sameDraft(a: RecordValue["draft"], b: RecordValue["draft"]) {
+  return a === undefined ? b === undefined : b !== undefined && a.owner === b.owner && equalBytes(a.bytes, b.bytes);
+}
+function checkOwner(owner: string | undefined) {
+  if (owner !== undefined && (typeof owner !== "string" || !owner.trim() || owner.length > 128)) throw Error("invalidOwner");
+}
 async function transact(id: string[], update?: RecordValue, snapshot?: ReturnType<typeof validate>, verified?: RecordValue) {
   const db = await openDatabase();
   try {
@@ -122,8 +131,7 @@ async function transact(id: string[], update?: RecordValue, snapshot?: ReturnTyp
         // intervening write before replacing the verified record.
         if ((existing === undefined) !== (verified === undefined) ||
           (existing && verified && (existing.revision !== verified.revision ||
-            !(existing.bytes instanceof Uint8Array) || existing.bytes.length !== verified.bytes.length ||
-            !existing.bytes.every((byte, index) => byte === verified.bytes[index])))) {
+            !equalBytes(existing.bytes, verified.bytes) || !sameDraft(existing.draft, verified.draft)))) {
           tx.abort();
           reject(Error("revisionConflict"));
           return;
@@ -160,7 +168,9 @@ export async function savePenJournal(
   scope: string,
   initial: DrawingDocument,
   operations: readonly DrawingOperation[],
+  owner?: string,
 ) {
+  checkOwner(owner);
   const id = key(scope, initial.drawingId);
   const snapshot = validate(initial, operations, initial.drawingId);
   const revision = snapshot.operations.length;
@@ -169,14 +179,67 @@ export async function savePenJournal(
   if (existing !== undefined) {
     // Never overwrite an unreadable record, even when its JSON prefix matches.
     await verifiedBody(existing.bytes);
+    if (existing.draft && existing.draft.owner !== owner) throw Error("revisionConflict");
+    if (existing.draft) await verifiedBody(existing.draft.bytes);
   }
   await transact(id, { revision, bytes }, snapshot, existing);
   return { revision, discarded: snapshot.discarded };
 }
-export async function loadPenJournal(scope: string, drawingId: DrawingId): Promise<RestoredJournal | null> {
+export async function savePenJournalCheckpoint(
+  scope: string, initial: DrawingDocument, operations: readonly DrawingOperation[],
+  draft: readonly DrawingOperation[], owner: string,
+) {
+  checkOwner(owner);
+  if (!owner || !draft.length || draft.some((op) => op.kind !== "stroke")) throw Error("invalidDraft");
+  const id = key(scope, initial.drawingId);
+  const base = validate(initial, operations, initial.drawingId);
+  if (base.discarded) throw Error("invalidDraft");
+  const combined = validate(initial, [...base.operations, ...draft], initial.drawingId);
+  if (combined.discarded || combined.operations.length !== base.operations.length + draft.length ||
+      draft.some((op, i) => op.kind !== "stroke" || op.payload.last !== (i === draft.length - 1))) throw Error("invalidDraft");
+  const bytes = await encodeChecked(base);
+  const draftBytes = await encodeChecked(combined);
+  const existing = await transact(id);
+  if (existing) {
+    await verifiedBody(existing.bytes);
+    if (existing.draft && existing.draft.owner !== owner) throw Error("revisionConflict");
+    if (existing.draft) await verifiedBody(existing.draft.bytes);
+  }
+  await transact(id, { bytes, revision: base.operations.length, draft: { owner, bytes: draftBytes } }, base, existing);
+}
+export async function loadPenJournal(scope: string, drawingId: DrawingId, owner?: string): Promise<RestoredJournal | null> {
+  checkOwner(owner);
   const record = await transact(key(scope, drawingId));
   if (record === undefined) return null;
   const result = await restorePenJournal(record.bytes, drawingId);
   if (record.revision !== result.operations.length) throw Error("revisionConflict");
+  if (owner && record.draft?.owner === owner) {
+    const recovered = await restorePenJournal(record.draft.bytes, drawingId);
+    if (JSON.stringify(recovered.initial) !== JSON.stringify(result.initial) ||
+        recovered.operations.length <= result.operations.length ||
+        JSON.stringify(recovered.operations.slice(0, result.operations.length)) !== JSON.stringify(result.operations) ||
+        recovered.operations.slice(result.operations.length).some((op) => op.kind !== "stroke")) throw Error("invalidDraft");
+    return recovered;
+  }
   return result;
+}
+
+// The host must hold an exclusive drawing lock before adopting an abandoned draft.
+export async function adoptPenJournalCheckpoint(scope: string, drawingId: DrawingId, owner: string): Promise<RestoredJournal | null> {
+  checkOwner(owner);
+  if (!owner) throw Error("invalidOwner");
+  const id = key(scope, drawingId);
+  const record = await transact(id);
+  if (!record) return null;
+  const base = await restorePenJournal(record.bytes, drawingId);
+  if (record.revision !== base.operations.length) throw Error("revisionConflict");
+  if (!record.draft) return base;
+  const recovered = await restorePenJournal(record.draft.bytes, drawingId);
+  if (JSON.stringify(recovered.initial) !== JSON.stringify(base.initial) ||
+      recovered.operations.length <= base.operations.length ||
+      JSON.stringify(recovered.operations.slice(0, base.operations.length)) !== JSON.stringify(base.operations) ||
+      recovered.operations.slice(base.operations.length).some((op) => op.kind !== "stroke")) throw Error("invalidDraft");
+  const snapshot = validate(base.initial, base.operations, drawingId);
+  await transact(id, { ...record, draft: { owner, bytes: record.draft.bytes } }, snapshot, record);
+  return recovered;
 }

@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Återställning av frihandsstreck
+
+Lokala streckutkast sparas under längre drag och kan återställas efter en stängd flik. Ägar- och prefixkontroll skyddar journalen.
+
 ## 2026-12-15 | Fas 2 · Textvalidering
 
 Textdialogen visar ett lokalt fel när typsnittet saknar ett tecken. Äldre journaler kan fortfarande återläsas.

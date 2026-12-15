@@ -17,6 +17,25 @@ const initial = DrawingDocument.parse({
     { id: crypto.randomUUID(), name: "1", locked: false, visible: true, opacity: 1, blendMode: "normal" },
   ],
 });
+
+test("D08 live stroke drafts are detached and do not change history", async () => {
+  const engine = createPenDocument(initial);
+  const operations: DrawingOperation[] = [];
+  engine.onCommittedOperation((op) => operations.push(op));
+  for (let i = 0; i <= 512; i++) assert.ok(engine.input({
+    kind: i === 0 ? "down" : "move", pointerId: 1, point: { x: i / 512, y: 0.5, pressure: 1 },
+  }).ok);
+  const draft = engine.getLocalStrokeDraft();
+  assert.ok(draft);
+  assert.equal(draft.length, 2);
+  assert.equal(engine.getDocumentMeta().revision, 0);
+  assert.equal(operations.length, 0);
+  const restored = await restorePenJournal(await encodePenJournal(initial, draft), initial.drawingId);
+  assert.equal(restored.operations.length, 2);
+  assert.ok(restored.engine.undo().ok);
+  assert.ok(engine.input({ kind: "cancel", pointerId: 1, point: { x: 1, y: 0.5, pressure: 1 } }).ok);
+  assert.equal(engine.getLocalStrokeDraft(), null);
+});
 function fixture() {
   const engine = createPenDocument(initial);
   const ops: DrawingOperation[] = [];

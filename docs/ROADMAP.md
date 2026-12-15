@@ -2,6 +2,8 @@
 
 ## Lägesbild vid fortsättning · 2026-12-15
 
+* D08 har lokal checkpoint för pågående frihandsstreck med ägarskydd och återställning. Pågående former, fysisk mobil och serversynk är fortsatt öppna. Se [ADR 0027](decisions/0027-local-stroke-checkpoints.md).
+
 * Textdialogen kontrollerar typsnittets tecken före placering och behåller historiken vid avvisning. Befintliga journaler läses enligt tidigare regler.
 
 * D09 har lokalt skydd mot externa filer och bilder via klippbord och släpp. Edge provar skyddet och intern lagerdragning. Tävlingsserverns behörighetskontroll återstår.

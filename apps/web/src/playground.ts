@@ -1,6 +1,6 @@
 import { createStudioDocument, bindStudioEditor } from "@jackbox/drawing-studio";
 import { createPenDocument, bindPenCanvas, supportsText } from "@jackbox/drawing-engine";
-import { loadPenJournal, savePenJournal } from "@jackbox/drawing-engine/journal";
+import { adoptPenJournalCheckpoint, loadPenJournal, savePenJournal, savePenJournalCheckpoint } from "@jackbox/drawing-engine/journal";
 import { bindEditorShortcuts } from "@jackbox/drawing-ui/shortcuts";
 import { bindEditorSession } from "@jackbox/drawing-ui/session";
 import { bindCanvasPan } from "@jackbox/drawing-ui/canvas-pan";
@@ -36,6 +36,7 @@ import { drawingMessages, drawingPalette, drawingTools, studioMessages } from ".
 import { parseStudioSize } from "./studio-size.js";
 import { bindStudioNavigation } from "./studio-navigation.js";
 import { bindFullscreen, type FullscreenState } from "./fullscreen.js";
+import { acquireStrokeOwner, type StrokeOwner } from "./stroke-owner.js";
 
 function element<T extends HTMLElement>(selector: string) {
   const node = document.querySelector<T>(selector);
@@ -63,6 +64,7 @@ const language = element<HTMLButtonElement>("#language");
 // One local scratchpad per browser origin. Never share keys with a game room.
 const scope = "web-playground";
 let drawingId = DrawingId.parse("e990b8a8-88e6-40a0-81d0-c11a4d214123");
+let strokeOwner: StrokeOwner | null = null;
 type Draft = {
   initial: DrawingDocument;
   engine: ReturnType<typeof createPenDocument>;
@@ -242,6 +244,24 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   status(studio ? "notice" : canSave ? (operations.length ? "restored" : "notice") : "loadError");
   let running = false;
   let dirty = false;
+  let writeTail: Promise<unknown> = Promise.resolve();
+  let checkpointAttempted = false;
+  function serializeWrite<T>(write: () => Promise<T>): Promise<T> {
+    const result = writeTail.then(write);
+    writeTail = result.then(() => undefined, () => undefined);
+    return result;
+  }
+  function checkpointStroke() {
+    if (!canSave || !strokeOwner) return;
+    const draft = engine.getLocalStrokeDraft();
+    if (!draft) return;
+    const snapshot = [...operations];
+    const owner = strokeOwner.id;
+    checkpointAttempted = true;
+    void serializeWrite(() => savePenJournalCheckpoint(scope, initial, snapshot, draft, owner)).catch((error: unknown) => {
+      status(error instanceof Error && error.message === "revisionConflict" ? "saveConflict" : "saveError");
+    });
+  }
   let editableLayer: ReturnType<typeof bindEditableLayer> | undefined;
   function editableLabels() {
     const t = drawingMessages[locale];
@@ -262,8 +282,11 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   async function save() {
     dirty = false;
     try {
-      const result = await savePenJournal(scope, initial, operations);
-      if (!dirty && result.revision === operations.length && !result.discarded) {
+      const snapshot = [...operations];
+      const owner = strokeOwner?.id;
+      const result = await serializeWrite(() => savePenJournal(scope, initial, snapshot, owner));
+      if (!dirty && result.revision === operations.length && !result.discarded && !engine.getLocalStrokeDraft()) {
+        checkpointAttempted = false;
         navigation.markClean();
         status("saved");
       }
@@ -972,6 +995,23 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       event.stopImmediatePropagation();
     }
   }, { capture: true, signal: cursorEvents.signal });
+  canvas.addEventListener("pointerdown", () => {
+    if (canSave && engine.getLocalStrokeDraft()) navigation.markDirty();
+  }, { signal: cursorEvents.signal });
+  for (const name of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
+    canvas.addEventListener(name, () => {
+      queueMicrotask(() => {
+        if (!canSave) return;
+        if (engine.getLocalStrokeDraft()) return;
+        if (checkpointAttempted) queueSave();
+        else if (!running && ["notice", "restored", "saved"].includes(currentStatus)) navigation.markClean();
+      });
+    }, { signal: cursorEvents.signal });
+  }
+  const checkpointTimer = canSave && strokeOwner ? window.setInterval(checkpointStroke, 5000) : undefined;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") checkpointStroke();
+  }, { signal: cursorEvents.signal });
   renderLayerControls();
 
   canvas.addEventListener(
@@ -1104,6 +1144,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
       panelSize.destroy();
       editableLayer?.destroy();
       externalInputGuard.destroy();
+      if (checkpointTimer !== undefined) window.clearInterval(checkpointTimer);
+      strokeOwner?.release();
     }
   });
 }
@@ -1121,8 +1163,11 @@ if (document.body.dataset.studio === "true") {
 } else {
   let draft: Draft | null = null;
   let canSave = true;
+  strokeOwner = await acquireStrokeOwner(scope, drawingId);
   try {
-    draft = await loadPenJournal(scope, drawingId);
+    draft = strokeOwner
+      ? await adoptPenJournalCheckpoint(scope, drawingId, strokeOwner.id)
+      : await loadPenJournal(scope, drawingId);
   } catch {
     // Protect unreadable data. Let the user keep drawing in memory.
     canSave = false;

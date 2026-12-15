@@ -1,5 +1,7 @@
 # Beslutslogg
 
+2026-12-15 · [ADR 0027](decisions/0027-local-stroke-checkpoints.md) beskriver förslaget för lokala streckutkast och ägarskydd.
+
 2026-12-15 · [ADR 0026](decisions/0026-local-layer-translation.md) beskriver förslaget för lokal lagerförflyttning. Serversynk kräver separat versionsförhandling.
 
 2026-12-15 · [ADR 0025](decisions/0025-local-composite-filters.md) beskriver förslaget för lokal helbildsfiltrering.

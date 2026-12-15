@@ -123,6 +123,37 @@ try {
       (error: Error) => { if (error.message !== "invalidHash") throw error; },
     );
     if (await corruptRecord(false) !== damaged) throw Error("corrupt record changed");
+    const live = createPenDocument(initial);
+    const liveOps: import("@jackbox/types/drawing").DrawingOperation[] = [];
+    live.onCommittedOperation((op) => liveOps.push(op));
+    for (let i = 0; i <= 512; i++) live.input({
+      kind: i === 0 ? "down" : "move", pointerId: 7, point: { x: i / 512, y: 0.5, pressure: 1 },
+    });
+    const draft = live.getLocalStrokeDraft();
+    if (draft?.length !== 2 || live.getDocumentMeta().revision !== 0 || liveOps.length) throw Error("draft snapshot");
+    await journal.savePenJournalCheckpoint("draft", initial, [], draft, "owner-a");
+    const ordinary = await journal.loadPenJournal("draft", initial.drawingId);
+    const owned = await journal.loadPenJournal("draft", initial.drawingId, "owner-a");
+    if (ordinary?.operations.length !== 0 || owned?.operations.length !== 2) throw Error("draft isolation");
+    await journal.savePenJournal("draft", initial, []).then(
+      () => { throw Error("foreign overwrite"); },
+      (error: Error) => { if (error.message !== "revisionConflict") throw error; },
+    );
+    const adopted = await journal.adoptPenJournalCheckpoint("draft", initial.drawingId, "owner-b");
+    if (adopted?.operations.length !== 2) throw Error("adoption");
+    await journal.savePenJournal("draft", initial, adopted.operations, "owner-b");
+    const committed = await journal.loadPenJournal("draft", initial.drawingId);
+    if (committed?.operations.length !== 2) throw Error("adoption commit");
+    live.input({ kind: "cancel", pointerId: 7, point: { x: 1, y: 0.5, pressure: 1 } });
+    if (live.getLocalStrokeDraft() !== null) throw Error("cancel draft");
+    live.input({ kind: "down", pointerId: 8, point: { x: 0, y: 0, pressure: 1 } });
+    const pending = live.getLocalStrokeDraft();
+    if (!pending) throw Error("missing pending");
+    await journal.savePenJournalCheckpoint("cancel", initial, [], pending, "owner-c");
+    live.input({ kind: "cancel", pointerId: 8, point: { x: 0, y: 0, pressure: 1 } });
+    await journal.savePenJournal("cancel", initial, [], "owner-c");
+    if ((await journal.adoptPenJournalCheckpoint("cancel", initial.drawingId, "owner-d"))?.operations.length !== 0)
+      throw Error("cancel checkpoint");
     return initial.drawingId;
   });
   await page.reload();

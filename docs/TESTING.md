@@ -1,5 +1,7 @@
 # Testning och acceptanskriterier
 
+D08 provar streckutkast i IndexedDB med ägarbyte, konflikt, avbrott och fler än 512 punkter. Edge provar tidsstyrd checkpoint, stängd flik, återställning, ångra och rensning vid Escape.
+
 D01 provar typsnittets teckenstöd efter Unicode-normalisering. Edge kontrollerar att okända tecken avvisas före commit och att giltig text kan ångras.
 
 D09 provar att fil och bild i klippbord eller släpp blockeras, att vanlig textklistring tillåts och att intern lagerdragning fungerar.

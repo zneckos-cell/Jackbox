@@ -2853,6 +2853,83 @@ test("D04 layer transform rotates and preserves history on cancel undo and redo"
   assert.deepEqual(await pixel(0.5, 0.7), original);
 });
 
+test("D08 recovers a checkpointed stroke after closing its tab", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  const page = await context.newPage();
+  const href = new URL("/draw/sv", url).href;
+  await page.goto(href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  const canvas = page.locator(".paper canvas");
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.5, { steps: 12 });
+  const hasCheckpoint = (target: typeof page) => target.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("jackbox-pen-journals", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise<boolean>((resolve, reject) => {
+        const request = db.transaction("documents").objectStore("documents")
+          .get(["web-playground", "e990b8a8-88e6-40a0-81d0-c11a4d214123"]);
+        request.onsuccess = () => resolve(Boolean(request.result?.draft));
+        request.onerror = () => reject(request.error);
+      });
+    } finally { db.close(); }
+  });
+  let checkpointed = false;
+  for (let i = 0; i < 80 && !checkpointed; i++) {
+    checkpointed = await hasCheckpoint(page);
+    if (!checkpointed) await page.waitForTimeout(250);
+  }
+  assert.equal(checkpointed, true);
+  await page.close();
+  const restored = await context.newPage();
+  await restored.goto(href);
+  await restored.locator("#workspace").waitFor({ state: "visible" });
+  assert.equal(await restored.locator("#notice").getAttribute("data-state"), "restored");
+  await restored.waitForFunction(() => {
+    const node = document.querySelector("canvas");
+    const ctx = node?.getContext("2d");
+    return node && ctx && (ctx.getImageData(Math.round(node.width * 0.5), Math.round(node.height * 0.5), 1, 1).data[0] ?? 255) < 255;
+  });
+  await restored.locator("#undo").click();
+  await restored.locator('#notice[data-state="saved"]').waitFor();
+  await restored.reload();
+  await restored.locator('#notice[data-state="restored"]').waitFor();
+  const beforeCancel = await restored.locator("#notice").getAttribute("data-revision");
+  const restoredCanvas = restored.locator(".paper canvas");
+  await restoredCanvas.scrollIntoViewIfNeeded();
+  const restoredBox = await restoredCanvas.boundingBox();
+  assert.ok(restoredBox);
+  await restored.mouse.move(restoredBox.x + restoredBox.width * 0.3, restoredBox.y + restoredBox.height * 0.4);
+  await restored.mouse.down();
+  await restored.mouse.move(restoredBox.x + restoredBox.width * 0.7, restoredBox.y + restoredBox.height * 0.4, { steps: 6 });
+  await restored.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  checkpointed = false;
+  for (let i = 0; i < 80 && !checkpointed; i++) {
+    checkpointed = await hasCheckpoint(restored);
+    if (!checkpointed) await restored.waitForTimeout(250);
+  }
+  assert.equal(checkpointed, true);
+  await restored.keyboard.press("Escape");
+  await restored.mouse.up();
+  await restored.locator('#notice[data-state="saved"]').waitFor();
+  assert.equal(await restored.locator("#notice").getAttribute("data-revision"), beforeCancel);
+  assert.equal(await hasCheckpoint(restored), false);
+});
+
 test("D01 unsupported text is rejected before committing", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());
