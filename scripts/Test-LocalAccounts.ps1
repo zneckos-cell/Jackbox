@@ -10,9 +10,9 @@ foreach ($name in $names) { $previous[$name] = [Environment]::GetEnvironmentVari
 Push-Location $root
 try {
     if (-not $SkipBuild) {
-        & pnpm --config.verify-deps-before-run=false run build
+        & npx.cmd --yes pnpm@11.25.0 --config.verify-deps-before-run=false run build
         if ($LASTEXITCODE -ne 0) { throw 'Kontraktsbygget misslyckades.' }
-        & pnpm --config.verify-deps-before-run=false --filter '@jackbox/authentication' --filter '@jackbox/profiles' --filter '@jackbox/server' run build
+        & npx.cmd --yes pnpm@11.25.0 --config.verify-deps-before-run=false --filter '@jackbox/authentication' --filter '@jackbox/profiles' --filter '@jackbox/server' run build
         if ($LASTEXITCODE -ne 0) { throw 'Kontobygget misslyckades.' }
     }
     # Capture the CLI output in memory because it contains local credentials.

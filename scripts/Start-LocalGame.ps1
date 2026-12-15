@@ -171,9 +171,9 @@ try {
     if (-not $SkipBuild) {
         Push-Location $root
         try {
-            & pnpm --config.verify-deps-before-run=false run build
+            & npx.cmd --yes pnpm@11.25.0 --config.verify-deps-before-run=false run build
             if ($LASTEXITCODE -ne 0) { throw 'Kontraktsbygget misslyckades.' }
-            & pnpm --config.verify-deps-before-run=false -r --if-present run build
+            & npx.cmd --yes pnpm@11.25.0 --config.verify-deps-before-run=false -r --if-present run build
             if ($LASTEXITCODE -ne 0) { throw 'Workspace-bygget misslyckades.' }
         } finally { Pop-Location }
     }
