@@ -19,6 +19,7 @@ import {
 } from "@jackbox/types/drawing";
 import type { Locale } from "@jackbox/types";
 import { drawingMessages, drawingPalette, drawingTools, studioMessages } from "../../../modules/localization/index.ts";
+import { parseStudioSize } from "./studio-size.js";
 
 function element<T extends HTMLElement>(selector: string) {
   const node = document.querySelector<T>(selector);
@@ -81,9 +82,25 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   const clearDialog = element<HTMLDialogElement>("#clearDialog");
   const newDialog = studio ? element<HTMLDialogElement>("#newDrawingDialog") : undefined;
   if (newDialog) {
-    element("#newDrawing").onclick = () => newDialog.showModal();
+    const width = element<HTMLInputElement>("#studioWidth");
+    const height = element<HTMLInputElement>("#studioHeight");
+    const error = element("#studioSizeError");
+    element("#newDrawing").onclick = () => {
+      width.value = String(initial.width);
+      height.value = String(initial.height);
+      error.hidden = true;
+      newDialog.showModal();
+    };
     element("#cancelNew").onclick = () => newDialog.close();
-    element("#confirmNew").onclick = () => window.location.replace(`/studio/${locale}`);
+    element("#confirmNew").onclick = () => {
+      const dimensions = parseStudioSize(width.value, height.value);
+      if (!dimensions) {
+        error.hidden = false;
+        return;
+      }
+      const query = new URLSearchParams({ width: String(dimensions.width), height: String(dimensions.height) });
+      window.location.replace(`/studio/${locale}?${query}`);
+    };
   }
   const readonlyDialog = element<HTMLDialogElement>("#readonlyDialog");
   const readonlyCanvas = document.createElement("canvas");
@@ -357,7 +374,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     if (studio) element("#studioIntro").textContent = studioMessages[locale].intro;
     if (studio) {
       for (const [id, key] of [["newDrawing", "newDrawing"], ["newQuestion", "newQuestion"],
-        ["newWarning", "newWarning"], ["confirmNew", "confirmNew"], ["cancelNew", "cancelNew"]] as const)
+        ["newWarning", "newWarning"], ["confirmNew", "confirmNew"], ["cancelNew", "cancelNew"],
+        ["studioWidthLabel", "width"], ["studioHeightLabel", "height"], ["studioSizeError", "sizeError"]] as const)
         element(`#${id}`).textContent = studioMessages[locale][key];
     }
     const back = element<HTMLAnchorElement>("#back");
@@ -676,6 +694,12 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     selectTool: (selected) => { editorControls.selectTool(selected); },
     undo: () => undo.click(),
     redo: () => redo.click(),
+    adjustSize: (direction) => {
+      const next = Math.max(Number(size.min), Math.min(Number(size.max), size.valueAsNumber + direction));
+      if (next === size.valueAsNumber) return;
+      size.value = String(next);
+      size.dispatchEvent(new Event("input", { bubbles: true }));
+    },
   });
   window.addEventListener("pagehide", (e) => {
     if (!e.persisted) {
@@ -687,8 +711,12 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
   });
 }
 if (document.body.dataset.studio === "true") {
+  const query = new URLSearchParams(window.location.search);
+  const dimensions = parseStudioSize(query.get("width") ?? "", query.get("height") ?? "") ?? { width: 1920, height: 1080 };
+  element(".paper").style.aspectRatio = `${dimensions.width} / ${dimensions.height}`;
+  element(".paper").style.maxWidth = `${65 * dimensions.width / dimensions.height}vh`;
   const studio = createStudioDocument({
-    width: 1920, height: 1080,
+    ...dimensions,
     layerName: drawingMessages[locale].layerName.replace("{index}", "1"),
   });
   drawingId = studio.initial.drawingId;

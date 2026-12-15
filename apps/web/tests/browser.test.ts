@@ -1698,3 +1698,65 @@ test("D07 new studio drawing preserves on cancel and resets on confirmation", as
   assert.equal(await page.locator("h1").textContent(), "Drawing studio");
   assert.equal(await page.locator("#undo").isEnabled(), false);
 });
+
+test("D01 size shortcuts update controls without changing the drawing", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL("/studio/en", url).href);
+  await page.locator("#workspace").waitFor({ state: "visible" });
+  const size = page.locator("#size");
+  await page.locator("h1").click();
+  await page.keyboard.press("Shift+Equal");
+  assert.equal(await size.inputValue(), "17");
+  await page.keyboard.press("Minus");
+  assert.equal(await size.inputValue(), "16");
+  for (const [value, key] of [["100", "Shift+Equal"], ["1", "Minus"]] as const) {
+    await size.fill(value);
+    await page.locator("h1").click();
+    await page.keyboard.press(key);
+    assert.equal(await size.inputValue(), value);
+  }
+  assert.equal(await page.locator("#undo").isEnabled(), false);
+  await page.locator("#tool").selectOption("text");
+  await page.locator("#caption").focus();
+  await page.keyboard.type("+");
+  assert.equal(await size.inputValue(), "1");
+});
+
+test("D07 studio validates custom dimensions and exports the new size", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ acceptDownloads: true });
+  await page.goto(new URL("/studio/en", url).href);
+  await page.locator("#workspace").waitFor({ state: "visible" });
+  await page.locator("#newDrawing").click();
+  await page.locator("#studioWidth").fill("4096");
+  await page.locator("#studioHeight").fill("4096");
+  await page.locator("#confirmNew").click();
+  assert.equal(await page.locator("#studioSizeError").isVisible(), true);
+  await page.locator("#studioWidth").fill("640");
+  await page.locator("#studioHeight").fill("480");
+  await Promise.all([
+    page.waitForURL("**/studio/en?width=640&height=480"),
+    page.locator("#confirmNew").click(),
+  ]);
+  await page.locator("#workspace").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#undo").isEnabled(), false);
+  const paper = await page.locator(".paper").boundingBox();
+  assert.ok(paper);
+  assert.ok(Math.abs(paper.width / paper.height - 640 / 480) < 0.02);
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#exportPng").click();
+  const stream = await (await downloadPromise).createReadStream();
+  assert.ok(stream);
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  const png = Buffer.concat(chunks);
+  assert.equal(png.readUInt32BE(16), 640);
+  assert.equal(png.readUInt32BE(20), 480);
+});

@@ -5,6 +5,7 @@ export type BindEditorShortcutsOptions = {
   selectTool(tool: ShortcutTool): void;
   undo(): void;
   redo(): void;
+  adjustSize?(direction: -1 | 1): void;
   shouldIgnore?(event: KeyboardEvent): boolean;
 };
 
@@ -34,7 +35,7 @@ function editingTarget(target: EventTarget | null) {
   return Boolean(element.closest?.('[contenteditable]:not([contenteditable="false"]), [role="textbox"]'));
 }
 
-export function bindEditorShortcuts({ target, selectTool, undo, redo, shouldIgnore }: BindEditorShortcutsOptions): EditorShortcutsController {
+export function bindEditorShortcuts({ target, selectTool, undo, redo, adjustSize, shouldIgnore }: BindEditorShortcutsOptions): EditorShortcutsController {
   const onKeyDown: EventListener = (rawEvent) => {
     const event = rawEvent as KeyboardEvent;
     if (event.defaultPrevented || event.isComposing || editingTarget(event.target) || shouldIgnore?.(event)) return;
@@ -45,6 +46,14 @@ export function bindEditorShortcuts({ target, selectTool, undo, redo, shouldIgno
       if (key === "y" || event.shiftKey) redo();
       else undo();
       return;
+    }
+    if (!event.ctrlKey && !event.metaKey && !event.altKey && adjustSize) {
+      const direction = key === "+" ? 1 : (key === "-" || key === "−") && !event.shiftKey ? -1 : null;
+      if (direction !== null) {
+        event.preventDefault();
+        adjustSize(direction);
+        return;
+      }
     }
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     const tool = toolByKey[key];

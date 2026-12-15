@@ -30,6 +30,8 @@
 
 `@jackbox/drawing-ui/shortcuts` exporterar `bindEditorShortcuts` för den lokala genvägsprototypen enligt [ADR 0010](../../docs/decisions/0010-editor-shortcuts.md). Den översätter verktygsbokstäver och Ctrl/Cmd+Z/Y till callbacks, ignorerar redigerbara fält och har `destroy()` för att ta bort tangentlyssnaren. Den tar inte emot engine, canvas eller användartext.
 
+Den valfria `adjustSize(direction)` får `1` för plus och `-1` för minus. Värden uppdaterar storleksreglaget och begränsar värdet till dess tillåtna intervall. Utan callback lämnas tangenterna orörda.
+
 Webbens lokala rityta använder bindningarna för läge, historik, genvägar, verktyg, viewport och skrivskyddad förhandsvisning. Edge-proven kontrollerar verktygsväxling, pipettens återgång, zoomade koordinater, textinmatning och bevarad canvas och historik vid lägesbyte. En full editor med färgpalett, touchlayout och fullständiga paneler är fortsatt planerad. Åskådarsynk och behörigheter återstår.
 
 Kör `pnpm --filter @jackbox/drawing-ui run check:module` för lint, typkontroll, bygge och controllerprov.

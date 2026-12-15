@@ -1,5 +1,11 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Storleksgenvägar
+
+Webbeditorn kan ändra verktygsstorlek med plus och minus. Den valfria genvägsbindningen lämnar textfält samt Ctrl-, Cmd- och Alt-kombinationer orörda.
+
+Studion kan skapa en ny ritning med validerade pixelmått. Ritytans proportioner och PNG-export följer de valda måtten.
+
 ## 2026-12-15 | Fas 2 · Ny lokal studioritning
 
 Studion kan skapa en ny tom ritning efter bekräftelse. Avbryt bevarar bilden och historiken. Aktuellt språk följer med till den nya ritningen.

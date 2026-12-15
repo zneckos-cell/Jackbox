@@ -72,7 +72,8 @@ export async function startPreview(port = 0) {
     );
     res.setHeader("Cache-Control", "no-store");
     if (req.method === "GET" && req.url) {
-      if (["/draw/sv", "/draw/en", "/studio/sv", "/studio/en"].includes(req.url)) {
+      const studioRoute = /^\/studio\/(sv|en)(?:\?[^#]*)?$/.exec(req.url);
+      if (["/draw/sv", "/draw/en"].includes(req.url) || studioRoute) {
         const nonce = randomBytes(18).toString("base64");
         res.setHeader(
           "Content-Security-Policy",
@@ -80,7 +81,7 @@ export async function startPreview(port = 0) {
         );
         return res
           .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
-          .end(drawingPage(req.url.endsWith("/en") ? "en" : "sv", styles, nonce, req.url.startsWith("/studio/")));
+          .end(drawingPage(studioRoute ? (studioRoute[1] === "en" ? "en" : "sv") : (req.url.endsWith("/en") ? "en" : "sv"), styles, nonce, Boolean(studioRoute)));
       }
       const asset = previewModule(req.url);
       if (asset) {

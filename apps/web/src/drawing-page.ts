@@ -23,6 +23,7 @@ const types = import.meta.resolve("@jackbox/types/drawing");
 const zod = pathToFileURL(createRequire(types).resolve("zod"));
 const modules = new Map([
   ["/studio/index.js", new URL(import.meta.resolve("@jackbox/drawing-studio"))],
+  ["/studio-size.js", new URL("./studio-size.js", import.meta.url)],
   ["/playground.js", new URL("./playground.js", import.meta.url)],
   ["/modules/localization/index.js", new URL("../../../modules/localization/index.js", import.meta.url)],
   ["/engine/index.js", new URL(engine)],
@@ -86,6 +87,9 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <dialog id="newDrawingDialog" aria-labelledby="newQuestion" aria-describedby="newWarning">
  <h2 id="newQuestion">${studioMessages[locale].newQuestion}</h2>
  <p id="newWarning">${studioMessages[locale].newWarning}</p>
+ <label><span id="studioWidthLabel">${studioMessages[locale].width}</span><input id="studioWidth" type="number" min="1" max="4096" step="1" aria-describedby="studioSizeError" required></label>
+ <label><span id="studioHeightLabel">${studioMessages[locale].height}</span><input id="studioHeight" type="number" min="1" max="4096" step="1" aria-describedby="studioSizeError" required></label>
+ <p id="studioSizeError" role="alert" hidden>${studioMessages[locale].sizeError}</p>
  <div class="actions"><button id="cancelNew" type="button" autofocus>${studioMessages[locale].cancelNew}</button>
  <button id="confirmNew" type="button">${studioMessages[locale].confirmNew}</button></div></dialog>` : ""}
  <p id="unavailable" role="status">${t.unavailable}</p>

@@ -30,6 +30,9 @@ const studioSv = {
   newWarning: "Den nuvarande ritningen och dess historik försvinner.",
   confirmNew: "Skapa ny ritning",
   cancelNew: "Avbryt",
+  width: "Bredd i pixlar",
+  height: "Höjd i pixlar",
+  sizeError: "Ange heltal mellan 1 och 4096. Bilden får vara högst 8 847 360 pixlar.",
 };
 export type StudioKey = keyof typeof studioSv;
 export const studioMessages = {
@@ -42,6 +45,9 @@ export const studioMessages = {
     newWarning: "The current drawing and its history will be lost.",
     confirmNew: "Create new drawing",
     cancelNew: "Cancel",
+    width: "Width in pixels",
+    height: "Height in pixels",
+    sizeError: "Enter whole numbers from 1 to 4096. The image may contain at most 8,847,360 pixels.",
   } satisfies Record<StudioKey, string>,
 };
 

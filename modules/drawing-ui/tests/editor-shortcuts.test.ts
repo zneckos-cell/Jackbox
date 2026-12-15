@@ -71,3 +71,42 @@ test("D01 undo and redo shortcuts support Control and Command without stealing e
   assert.equal(selected, 0);
   controller.destroy();
 });
+
+test("D01 optional size shortcuts accept Swedish and English keys without stealing input", () => {
+  const keyboard = targetStub();
+  let size = 99;
+  const directions: number[] = [];
+  const options = { target: keyboard.target, selectTool() {}, undo() {}, redo() {} };
+  const withoutSize = bindEditorShortcuts(options);
+  assert.equal(keyboard.dispatch({ key: "+" }).prevented, undefined);
+  withoutSize.destroy();
+  const controller = bindEditorShortcuts({
+    ...options,
+    adjustSize(direction) {
+      directions.push(direction);
+      size = Math.max(1, Math.min(100, size + direction));
+    },
+  });
+  for (const event of [
+    { key: "+" }, { key: "+", shiftKey: true }, { key: "-" }, { key: "−" },
+  ]) assert.equal(keyboard.dispatch(event).prevented, true);
+  assert.deepEqual(directions, [1, 1, -1, -1]);
+  assert.equal(size, 98);
+  size = 1;
+  keyboard.dispatch({ key: "-" });
+  assert.equal(size, 1);
+  size = 100;
+  keyboard.dispatch({ key: "+" });
+  assert.equal(size, 100);
+  const count = directions.length;
+  for (const event of [
+    { key: "+", ctrlKey: true }, { key: "-", metaKey: true }, { key: "+", altKey: true },
+    { key: "_", shiftKey: true }, { key: "+", isComposing: true },
+    ...["INPUT", "TEXTAREA", "SELECT"].map((tagName) => ({ key: "+", target: { tagName } as unknown as EventTarget })),
+    { key: "-", target: { isContentEditable: true } as unknown as EventTarget },
+  ]) assert.equal(keyboard.dispatch(event).prevented, undefined);
+  assert.equal(directions.length, count);
+  controller.destroy();
+  keyboard.dispatch({ key: "+" });
+  assert.equal(directions.length, count);
+});
