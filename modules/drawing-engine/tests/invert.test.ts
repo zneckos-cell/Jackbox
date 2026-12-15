@@ -8,7 +8,7 @@ import { encodePenJournal, restorePenJournal } from "../src/storage/journal.ts";
 const target = LayerId.parse(crypto.randomUUID());
 const origin = { x: 0, y: 0, pressure: 1 };
 const invert = { target, preset: "invert", intensity: 1 } as const;
-function fixture(locked = false, engineVersion: "0.1.0" | "0.2.0" | "0.3.0" | "0.4.0" | "0.5.0" = "0.1.0") {
+function fixture(locked = false, engineVersion: "0.1.0" | "0.2.0" | "0.3.0" | "0.4.0" | "0.5.0" | "0.6.0" = "0.1.0") {
   const initial = DrawingDocument.parse({
     drawingId: crypto.randomUUID(),
     formatVersion: 1,

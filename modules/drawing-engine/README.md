@@ -563,3 +563,7 @@ Kontrast kräver engineVersion 0.4. Varje kanal beräknas som round(clamp(127.5 
 ### D05 · Borttagning av filter
 
 Från engineVersion 0.5 kan `filterRemove` ta bort ett enskilt filter via dess index i dokumentets gemensamma filterlista. Övriga filter behåller sin ordning. Låsta mållager och ogiltiga index avvisas. Kompositmål stöds fortsatt inte. En godkänd borttagning avbryter förhandsvisningen och kan ångras, göras om och återspelas från journalen. Gråskala, sepia och kontrast är fortsatt tillgängliga i version 0.5.
+
+## Lagerblandning
+
+Dokumentversion 0.6 stöder normal, multiply, screen och overlay via layerBlend. Låsta lager skyddas. Blandningen använder rak RGB och källans och underlagets alfa. Icke normala lägen använder full komposition utan normalvägens snabbcache. Historik och journal återspelar operationerna. Äldre dokument behåller tidigare funktioner.

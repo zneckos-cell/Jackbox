@@ -35,7 +35,7 @@ test("layer blend modes compose filtered pixels and survive history and journal"
   assert.ok(apply("layerCreate", { id: top, name: "Top" }).ok);
   dot(top, "#804020ff");
   for (const [mode, expected] of [
-    ["multiply", "#201818ff"], ["screen", "#a0a0c8ff"], ["overlay", "#404191ff"], ["normal", "#804020ff"],
+    ["multiply", "#202018ff"], ["screen", "#a0a0c8ff"], ["overlay", "#404191ff"], ["normal", "#804020ff"],
   ] as const) {
     assert.ok(apply("layerBlend", { layerId: top, blendMode: mode }).ok);
     assert.equal(engine.sampleColor(point), expected);
@@ -60,7 +60,7 @@ test("layer blend respects source and backdrop alpha and opacity", () => {
   dot(top, "#80402080");
   assert.ok(apply("layerOpacity", { layerId: top, opacity: 0.5 }).ok);
   assert.ok(apply("layerBlend", { layerId: top, blendMode: "multiply" }).ok);
-  assert.equal(engine.sampleColor(point), "#4d62a5a0");
+  assert.equal(engine.sampleColor(point), "#46607ea0");
 });
 
 test("older documents reject layer blend", () => {
@@ -68,3 +68,21 @@ test("older documents reject layer blend", () => {
   assert.deepEqual(apply("layerBlend", { layerId: bottom, blendMode: "multiply" }), { ok: false, code: "invalidOperation" });
 });
 
+
+test("layer blend preserves filter preview and removal through history", () => {
+  const { engine, bottom, top, apply, dot } = fixture();
+  dot(bottom, "#4080c0ff");
+  assert.ok(apply("layerCreate", { id: top, name: "Top" }).ok);
+  dot(top, "#804020ff");
+  assert.ok(apply("layerBlend", { layerId: top, blendMode: "multiply" }).ok);
+  const original = engine.sampleColor(point);
+  assert.ok(engine.previewFilter({ target: top, preset: "invert", intensity: 1 }).ok);
+  const preview = engine.sampleColor(point);
+  assert.notEqual(preview, original);
+  assert.ok(engine.commitFilter().ok);
+  assert.equal(engine.sampleColor(point), preview);
+  assert.ok(apply("filterRemove", { index: 0 }).ok);
+  assert.equal(engine.sampleColor(point), original);
+  assert.ok(engine.undo().ok);
+  assert.equal(engine.sampleColor(point), preview);
+});
