@@ -32,7 +32,7 @@ test("filter panel renders availability and forwards events until disposed", () 
     onApply: () => events.push("apply"),
   });
   assert.equal(binding.getPreset(), "grayscale");
-  for (const value of ["invert", "grayscale", "sepia", "contrast", "vivid", "pixelate"] as const) {
+  for (const value of ["invert", "grayscale", "sepia", "contrast", "vivid", "pixelate", "blur"] as const) {
     preset.value = value;
     assert.equal(binding.getPreset(), value);
   }
