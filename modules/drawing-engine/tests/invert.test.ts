@@ -7,7 +7,7 @@ import { encodePenJournal, restorePenJournal } from "../src/storage/journal.ts";
 const target = LayerId.parse(crypto.randomUUID());
 const origin = { x: 0, y: 0, pressure: 1 };
 const invert = { target, preset: "invert", intensity: 1 } as const;
-function fixture(locked = false, engineVersion: "0.1.0" | typeof DRAWING_ENGINE_VERSION = "0.1.0") {
+function fixture(locked = false, engineVersion: "0.1.0" | "0.2.0" | typeof DRAWING_ENGINE_VERSION = "0.1.0") {
   const initial = DrawingDocument.parse({
     drawingId: crypto.randomUUID(),
     formatVersion: 1,
@@ -39,6 +39,40 @@ function fixture(locked = false, engineVersion: "0.1.0" | typeof DRAWING_ENGINE_
   }
   return { engine, ops, initial, dot, operation };
 }
+
+test("D05 sepia preserves alpha and survives preview, history and journal replay", async () => {
+  const { engine, ops, initial, dot } = fixture(false, DRAWING_ENGINE_VERSION);
+  dot("#ff000080");
+  const sepia = { target, preset: "sepia", intensity: 1 } as const;
+  const revision = engine.getDocumentMeta().revision;
+  assert.ok(engine.previewFilter(sepia).ok);
+  assert.equal(engine.sampleColor(origin), "#64594580");
+  assert.equal(engine.getDocumentMeta().revision, revision);
+  engine.cancelFilterPreview();
+  assert.equal(engine.sampleColor(origin), "#ff000080");
+  assert.ok(engine.previewFilter({ ...sepia, intensity: 0.5 }).ok);
+  assert.equal(engine.sampleColor(origin), "#b22d2380");
+  engine.cancelFilterPreview();
+  assert.ok(engine.previewFilter(sepia).ok);
+  assert.ok(engine.commitFilter().ok);
+  assert.ok(engine.undo().ok);
+  assert.equal(engine.sampleColor(origin), "#ff000080");
+  assert.ok(engine.redo().ok);
+  const viewer = createPenDocument(initial);
+  for (const op of ops) assert.ok(viewer.replay({ operation: op, resultingRevision: op.baseRevision + 1 }).ok);
+  const restored = await restorePenJournal(await encodePenJournal(initial, ops), initial.drawingId);
+  for (const copy of [engine, viewer, restored.engine]) assert.equal(copy.sampleColor(origin), "#64594580");
+});
+
+test("D05 older documents retain grayscale support and reject sepia", () => {
+  for (const version of ["0.1.0", "0.2.0"] as const) {
+    const { engine, operation } = fixture(false, version);
+    const sepia = { target, preset: "sepia", intensity: 1 } as const;
+    assert.equal(engine.previewFilter(sepia).ok, false);
+    assert.equal(engine.applyOperation(operation("filterApply", sepia)).ok, false);
+    assert.equal(engine.previewFilter({ target, preset: "grayscale", intensity: 1 }).ok, version === "0.2.0");
+  }
+});
 
 test("D05 grayscale uses deterministic RGB luma, preserves alpha and survives history replay", async () => {
   const { engine, ops, initial, dot } = fixture(false, DRAWING_ENGINE_VERSION);

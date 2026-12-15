@@ -19,6 +19,13 @@ export function transformColor(table: ColorTable | undefined, red: number, green
       red = Math.round(red + filter.intensity * (luminance - red));
       green = Math.round(green + filter.intensity * (luminance - green));
       blue = Math.round(blue + filter.intensity * (luminance - blue));
+    } else if (filter.preset === "sepia") {
+      const r = Math.min(255, Math.round(0.393 * red + 0.769 * green + 0.189 * blue));
+      const g = Math.min(255, Math.round(0.349 * red + 0.686 * green + 0.168 * blue));
+      const b = Math.min(255, Math.round(0.272 * red + 0.534 * green + 0.131 * blue));
+      red = Math.round(red + filter.intensity * (r - red));
+      green = Math.round(green + filter.intensity * (g - green));
+      blue = Math.round(blue + filter.intensity * (b - blue));
     }
   }
   return [red, green, blue] as const;
@@ -32,7 +39,7 @@ export function channelTable(
 ): ColorTable | undefined {
   const applicable = filters.filter((filter) => filter.target === target);
   if (preview?.target === target) applicable.push(preview);
-  if (applicable.some((filter) => filter.preset === "grayscale"))
+  if (applicable.some((filter) => filter.preset === "grayscale" || filter.preset === "sepia"))
     return { kind: "rgb", filters: applicable } satisfies FilterPipeline;
   let table: Uint8Array | undefined;
   function append(filter: Filter) {

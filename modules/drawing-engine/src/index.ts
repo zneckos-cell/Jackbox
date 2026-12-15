@@ -1,6 +1,5 @@
 import {
   CommittedOperation,
-  DRAWING_ENGINE_VERSION,
   MAX_DRAWING_LAYERS,
   DrawingDocument,
   DrawingOperation,
@@ -219,8 +218,9 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   }
   function validateFilter(payload: FilterOperation["payload"], trustedReplay: boolean): DrawingResult {
     if (
-      (payload.preset !== "invert" &&
-        (payload.preset !== "grayscale" || doc.engineVersion !== DRAWING_ENGINE_VERSION)) ||
+      !(payload.preset === "invert" ||
+        (payload.preset === "grayscale" && (doc.engineVersion === "0.2.0" || doc.engineVersion === "0.3.0")) ||
+        (payload.preset === "sepia" && doc.engineVersion === "0.3.0")) ||
       unfinishedStroke() ||
       drag
     )
