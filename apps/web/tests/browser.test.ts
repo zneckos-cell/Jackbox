@@ -2233,3 +2233,60 @@ test("D07 dirty studio warns on leaving and preserves the drawing when dismissed
   await page.locator("#workspace").waitFor({ state: "visible" });
   assert.equal(await page.locator("#undo").isEnabled(), false);
 });
+
+test("D04 layer blend modes preserve pixels, history and journal recovery", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  const canvas = page.locator(".paper canvas");
+  async function commit(action: () => Promise<unknown>) {
+    const revision = Number(await page.locator("#notice").getAttribute("data-revision"));
+    await action();
+    await page.waitForFunction((previous) => {
+      const notice = document.querySelector<HTMLElement>("#notice");
+      return notice?.dataset.state === "saved" && Number(notice.dataset.revision) > previous;
+    }, revision);
+  }
+  async function pixel(expected: number[]) {
+    await page.waitForFunction((values) => {
+      const target = document.querySelector(".paper canvas") as HTMLCanvasElement;
+      const actual = target.getContext("2d")?.getImageData(Math.round(target.width / 2), Math.round(target.height / 2), 1, 1).data;
+      return values.every((value, i) => value === actual?.[i]);
+    }, expected);
+  }
+  async function draw(color: string) {
+    await page.locator("#color").fill(color);
+    await canvas.scrollIntoViewIfNeeded();
+    const box = await canvas.boundingBox();
+    assert.ok(box);
+    await commit(() => canvas.click({ position: { x: box.width / 2, y: box.height / 2 } }));
+  }
+  await draw("#ff0000");
+  await commit(() => page.getByRole("button", { name: "Nytt lager" }).click());
+  await draw("#0000ff");
+  await pixel([0, 0, 255, 255]);
+  const blend = page.locator('[data-layer-control="blend"]').first();
+  assert.ok(await blend.getAttribute("data-layer-id"));
+  await commit(() => blend.selectOption("multiply"));
+  await pixel([0, 0, 0, 255]);
+  await commit(() => page.locator("#undo").click());
+  await pixel([0, 0, 255, 255]);
+  await commit(() => page.locator("#redo").click());
+  await pixel([0, 0, 0, 255]);
+  await page.reload();
+  await page.locator('#notice[data-state="restored"]').waitFor();
+  await pixel([0, 0, 0, 255]);
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  assert.equal(await blend.inputValue(), "multiply");
+  await commit(() => blend.selectOption("screen"));
+  await pixel([255, 0, 255, 255]);
+  await commit(() => blend.selectOption("overlay"));
+  await pixel([255, 0, 0, 255]);
+});
