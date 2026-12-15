@@ -1,5 +1,7 @@
 # Lokal ritjournal, version 1
 
+`createJournalSnapshot` skapar metadata och verifierbara bytes från ett ursprungsdokument och dess operationer. `createJournalViewer` laddar en isolerad journalviewer med render och replay. Adaptern stöder ännu inte livepreview eller viewport. Se [ADR 0030](../../../../docs/decisions/0030-local-journal-snapshots.md).
+
 Anroparen samlar händelser från onCommittedOperation i ordning. Behåll ursprungsdokumentet på revision noll och hela listan, även ångra och gör om. Anropa savePenJournal(scope, initial, operations) vid varje avslutat drag och historikändring utanför pekarens kritiska väg. Scope är en stabil opak lokal nyckel för ägare, rum och session. Lagra inga inloggningsuppgifter i den. Dokument-ID ingår separat.
 
 En IndexedDB-transaktion jämför hela det sparade prefixet inklusive ursprungsdokument och skriver sedan journalen. Äldre eller avvikande historik ger revisionConflict. Vänta på lyckad transaktion innan sparat indikeras. Vid fel inklusive utrymmesbrist ska anroparen behålla det lokala dokumentet och visa risken. Skriv inte över en annan gren. Inga nätverksanrop görs.

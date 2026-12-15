@@ -14,6 +14,7 @@ import { channelTable, type FilterOperation } from "./filters/invert.ts";
 import { UniformBlend } from "./filters/uniform-blend.ts";
 import { renderText } from "./tools/text/render.ts";
 export { supportsText } from "./tools/text/font.ts";
+export { createJournalSnapshot, createJournalViewer } from "./storage/viewer.ts";
 import { renderShape } from "./tools/shapes/render.ts";
 
 type PenDocument = Pick<
