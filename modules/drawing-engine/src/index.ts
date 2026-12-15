@@ -33,7 +33,7 @@ type Shape = Extract<Mark, { kind: "shape" }>["payload"];
 type Fill = Extract<Mark, { kind: "fill" }>["payload"];
 type LayerOperation = Extract<
   DrawingOperation,
-  { kind: "layerCreate" | "layerDuplicate" | "layerRemove" | "layerVisibility" | "layerLock" | "layerOpacity" | "layerReorder" | "layerRename" }
+  { kind: "layerCreate" | "layerDuplicate" | "layerRemove" | "layerVisibility" | "layerLock" | "layerOpacity" | "layerBlend" | "layerReorder" | "layerRename" }
 >;
 type Group = { id: OperationId; stroke: Stroke } | { id: OperationId; mark: Mark } | { id: OperationId; operation: LayerOperation | FilterOperation | Extract<DrawingOperation, { kind: "filterRemove" }> };
 type StrokeStyle = Pick<Stroke, "tool" | "color" | "sizePx" | "layerId">;
@@ -205,6 +205,9 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         else if (operation.kind === "layerOpacity") {
           target.opacity = operation.payload.opacity;
           compositeDirty = true;
+        } else if (operation.kind === "layerBlend") {
+          target.blendMode = operation.payload.blendMode;
+          compositeDirty = true;
         } else if (operation.kind === "layerRename") target.name = operation.payload.name;
         else if (operation.kind === "layerReorder") {
           const currentIndex = doc.orderedLayers.indexOf(target);
@@ -222,9 +225,9 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   function validateFilter(payload: FilterOperation["payload"], trustedReplay: boolean): DrawingResult {
     if (
       !(payload.preset === "invert" ||
-        (payload.preset === "grayscale" && (doc.engineVersion === "0.2.0" || doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0")) ||
-        (payload.preset === "sepia" && (doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0")) ||
-        (payload.preset === "contrast" && (doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0"))) ||
+        (payload.preset === "grayscale" && (doc.engineVersion === "0.2.0" || doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0")) ||
+        (payload.preset === "sepia" && (doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0")) ||
+        (payload.preset === "contrast" && (doc.engineVersion === "0.4.0" || doc.engineVersion === "0.5.0" || doc.engineVersion === "0.6.0"))) ||
       unfinishedStroke() ||
       drag
     )
@@ -282,9 +285,11 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       op.kind === "layerVisibility" ||
       op.kind === "layerLock" ||
       op.kind === "layerOpacity" ||
+      op.kind === "layerBlend" ||
       op.kind === "layerReorder" ||
       op.kind === "layerRename"
     ) {
+      if (op.kind === "layerBlend" && doc.engineVersion !== "0.6.0") return invalid;
       if (open || (op.kind === "layerCreate" && doc.orderedLayers.length >= MAX_DRAWING_LAYERS)) return invalid;
       if (op.kind === "layerDuplicate" && (doc.orderedLayers.length >= MAX_DRAWING_LAYERS || doc.orderedLayers.some((entry) => entry.id === op.payload.newLayerId))) return invalid;
       if (op.kind === "layerRemove" && doc.orderedLayers.length <= 1) return invalid;
@@ -341,7 +346,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       done.push(group);
       undone.length = 0;
     } else if (op.kind === "filterRemove") {
-      if (doc.engineVersion !== "0.5.0" || open) return invalid;
+      if ((doc.engineVersion !== "0.5.0" && doc.engineVersion !== "0.6.0") || open) return invalid;
       const filter = doc.committedFilters[op.payload.index];
       if (!filter) return invalid;
       const target = doc.orderedLayers.find((entry) => entry.id === filter.target);
@@ -382,10 +387,10 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     const isSingleLayer = doc.orderedLayers.length === 1;
     const onlyLayer = doc.orderedLayers[0];
     const onlyRaster = onlyLayer ? rasters.get(onlyLayer.id) : undefined;
-    if (isSingleLayer && !filterPreview && !doc.committedFilters.length && !previewLayerId && onlyLayer?.visible && onlyLayer.opacity === 1 && onlyRaster) return onlyRaster;
+    if (isSingleLayer && onlyLayer?.blendMode === "normal" && !filterPreview && !doc.committedFilters.length && !previewLayerId && onlyLayer?.visible && onlyLayer.opacity === 1 && onlyRaster) return onlyRaster;
     const layers = doc.orderedLayers.flatMap((meta) => {
       const raster = rasters.get(meta.id);
-      return meta.visible && raster ? [{ raster, opacity: meta.opacity, table: channelTable(meta.id, doc.committedFilters, filterPreview?.payload) }] : [];
+      return meta.visible && raster ? [{ raster, opacity: meta.opacity, blendMode: meta.blendMode, table: channelTable(meta.id, doc.committedFilters, filterPreview?.payload) }] : [];
     });
     if (previewLayerId && drag?.preview) {
       previewRaster ??= new Raster(doc.width, doc.height, doc.background);
@@ -400,10 +405,18 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
           ? layers.map((entry) =>
           entry.raster === preview ? { ...entry, raster: previewLayer } : entry,
             )
-          : [...layers, { raster: previewLayer, opacity: meta.opacity, table: channelTable(meta.id, doc.committedFilters) }];
+          : [...layers, { raster: previewLayer, opacity: meta.opacity, blendMode: meta.blendMode, table: channelTable(meta.id, doc.committedFilters) }];
         previewRaster.recompose(previewLayers);
       }
       return previewRaster;
+    }
+    // Normal-only fast paths assume source-over and an opaque cached prefix.
+    if (layers.some((layer) => layer.blendMode !== "normal")) {
+      for (const raster of rasters.values()) raster.consumeDirtyBounds();
+      compositeRaster.recompose(layers);
+      compositeDirty = false;
+      resetPreviewCache();
+      return compositeRaster;
     }
     let dirty: RasterBounds | undefined;
     if (!compositeDirty) {

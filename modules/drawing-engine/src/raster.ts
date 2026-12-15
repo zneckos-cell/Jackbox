@@ -23,7 +23,16 @@ const identity = Uint8Array.from({ length: 256 }, (_, value) => value);
 const MAX_CORRECTED_ROWS = 2048;
 const MIN_COLOR_MAP_PIXELS = 32_768;
 
-type Layer = { raster: Raster; opacity: number; table?: ColorTable | undefined };
+type BlendMode = "normal" | "multiply" | "screen" | "overlay";
+type Layer = { raster: Raster; opacity: number; blendMode?: BlendMode; table?: ColorTable | undefined };
+
+// Blend straight RGB before source-over alpha composition.
+function blendChannel(base: number, source: number, mode: BlendMode) {
+  if (mode === "multiply") return base * source / 255;
+  if (mode === "screen") return 255 - (255 - base) * (255 - source) / 255;
+  if (mode === "overlay") return base <= 127.5 ? 2 * base * source / 255 : 255 - 2 * (255 - base) * (255 - source) / 255;
+  return source;
+}
 
 export class Raster {
   readonly width: number;
@@ -522,7 +531,7 @@ export class Raster {
           green = this.#raw[i + 1] ?? 0;
           blue = this.#raw[i + 2] ?? 0;
         }
-        for (const { raster, opacity, table } of layers) {
+        for (const { raster, opacity, table, blendMode = "normal" } of layers) {
           if (!raster.hasContent || opacity === 0) continue;
           const sourceAlpha = ((raster.#raw[i + 3] ?? 0) / 255) * opacity;
           if (!sourceAlpha) continue;
@@ -540,6 +549,17 @@ export class Raster {
             filteredRed = redByte;
             filteredGreen = greenByte;
             filteredBlue = blueByte;
+          }
+          if (blendMode !== "normal") {
+            const nextAlpha = sourceAlpha + alpha * (1 - sourceAlpha);
+            const mix = (base: number, source: number) => nextAlpha
+              ? ((1 - sourceAlpha) * alpha * base + (1 - alpha) * sourceAlpha * source +
+                sourceAlpha * alpha * blendChannel(base, source, blendMode)) / nextAlpha : 0;
+            red = mix(red, filteredRed);
+            green = mix(green, filteredGreen);
+            blue = mix(blue, filteredBlue);
+            alpha = nextAlpha;
+            continue;
           }
           const sourceRed = filteredRed * sourceAlpha;
           const sourceGreen = filteredGreen * sourceAlpha;
