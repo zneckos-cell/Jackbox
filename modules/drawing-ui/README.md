@@ -1,6 +1,6 @@
 # drawing-ui
 
-`@jackbox/drawing-ui/session` samlar dokumenthändelser och ritytans livscykel i `bindEditorSession`. Värden ger en dokumentport, journal, canvasfabrik och reglage. Sessionen återställer historikknapparna, uppdaterar dem vid ändringar och avregistrerar vid `destroy()`. Lagring och behörigheter ligger hos värden.
+`@jackbox/drawing-ui/session` samlar dokumenthändelser och ritytans livscykel i `bindEditorSession`. Värden ger en dokumentport, journal och canvasfabrik samt vid behov verktygsreglage och pekarhandlingar. Sessionen återställer historikknapparna, uppdaterar dem vid ändringar och avregistrerar vid `destroy()`. Lagring och behörigheter ligger hos värden.
 
 `@jackbox/drawing-ui/document` binder dokumenthändelser till historikstatus. `bindEditorDocument` tar en händelseport och valfri journal, vidarebefordrar även delstreck och räknar färdiga ångringsenheter. `destroy()` avregistrerar lyssnaren. Värden ansvarar för lagring och motorn.
 

@@ -2,7 +2,7 @@
 
 ## 2026-12-15 | Fas 2 · Sammansatt editorsession
 
-* Webbeditorn använder `@jackbox/drawing-ui/session` för dokumenthändelser, rityta och historikstatus. Värden tillhandahåller motor och lokal lagring.
+* Webbeditorn använder `@jackbox/drawing-ui/session` för dokumenthändelser, rityta, historikstatus, verktygsreglage och pekarhandlingar. Värden tillhandahåller motor och lokal lagring.
 
 ## 2026-12-15 | Fas 2 · Dokumenthändelser
 

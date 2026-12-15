@@ -22,6 +22,7 @@
 * `@jackbox/drawing-ui/surface` samlar canvasvy, historik, läge och viewport i en livscykel. Webbprovet använder samma vy genom lägesbyte, och modulprovet kontrollerar städning.
 * `@jackbox/drawing-ui/document` följer dokumenthändelser och historik från journal och motor. Delstreck vidarebefordras utan att skapa en ångringsenhet. Avregistrering provas vid återmontering.
 * `@jackbox/drawing-ui/session` samlar dokument och rityta med historikstatus i en återanvändbar session. Webbeditorn använder sessionen med sin lokala motor och journal.
+* Sessionen kan även äga verktygsreglage och pekarhandlingar. Modulproven kontrollerar att lyssnare tas bort vid stängning och initieringsfel.
 * Ritmotorns tvåfärgade 1/2-ytprov ligger på 16,2–18,8 ms p95 och hel editor/mobil är inte mätt; 60-FPS-målet är inte stabilt visat. Ändringar över 1/2 yta, över 2 048 rader, fler färger och exponerade buffertar följer fortsatt exakt reservväg. Renderingsprestandaarbetet är inte klart.
 
 **2026-12-13 · Robert godkände fas 0.** [Beslut och avgränsningar](PHASE_0.md). Grupp 1 utgår från bascommitten på main. Prioritera drawing-engine och dess första lokala prov före integration av övriga grenar.

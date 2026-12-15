@@ -44,6 +44,7 @@ const modules = new Map([
   ["/drawing-ui/session.js", new URL(drawingUiSession)],
   ["/drawing-ui/editor-document.js", new URL("./editor-document.js", drawingUiSession)],
   ["/drawing-ui/editor-surface.js", new URL("./editor-surface.js", drawingUiSession)],
+  ["/drawing-ui/editor-controls.js", new URL("./editor-controls.js", drawingUiSession)],
   ["/drawing-ui/editor-history.js", new URL("./editor-history.js", drawingUiSurface)],
   ["/drawing-ui/editor-mode.js", new URL("./editor-mode.js", drawingUiSurface)],
   ["/drawing-ui/editor-viewport.js", new URL("./editor-viewport.js", drawingUiSurface)],

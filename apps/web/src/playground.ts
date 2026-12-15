@@ -4,8 +4,8 @@ import { bindEditorShortcuts } from "@jackbox/drawing-ui/shortcuts";
 import { bindEditorSession } from "@jackbox/drawing-ui/session";
 import type { EditorDocumentHistory } from "@jackbox/drawing-ui/document";
 import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
-import { bindEditorControls } from "@jackbox/drawing-ui/controls";
-import { bindEditorToolActions } from "@jackbox/drawing-ui/tool-actions";
+import type { EditorControlState } from "@jackbox/drawing-ui/controls";
+import type { EditorActionPoint } from "@jackbox/drawing-ui/tool-actions";
 import { renderLayerPanel } from "@jackbox/drawing-ui/layer-panel";
 import { bindFilterPanel } from "@jackbox/drawing-ui/filter-panel";
 import {
@@ -133,6 +133,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     window.setTimeout(save, 0);
   }
   if (!engine.getDocumentMeta().orderedLayers[0]) throw Error("missingLayer");
+  let lastTool = tool.value;
   const session = bindEditorSession({
     document: {
       port: engine, journal: operations,
@@ -159,28 +160,37 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
         panLeft: element("#panLeft"), panRight: element("#panRight"), reset: element("#centerView"),
       },
     },
+    controls: {
+      tools: { select: tool },
+      color: {
+        color, hex: element("#colorHex"), alpha: element("#colorAlpha"),
+        alphaOutput: element('output[for="colorAlpha"]'), palette: element("#palette"),
+      },
+      settings: { size, sizeOutput: output, tolerance, toleranceOutput, filled, textSize, textSizeOutput: element('output[for="textSize"]') },
+      onChange: handleControlChange,
+    },
+    toolActions: (canvasView) => ({
+      canvas,
+      getAction: () => tool.value === "text" || tool.value === "picker" ? tool.value : null,
+      clientToDocument: (x, y) => canvasView.clientToDocument(x, y),
+      onPick: handlePick,
+      onText: handleText,
+    }),
   });
   const { surface } = session;
   clear.disabled = !session.document.getHistory().canUndo;
   const view = surface.view;
-  let lastTool = tool.value;
-  const editorControls = bindEditorControls({
-    tools: { select: tool },
-    color: {
-      color, hex: element("#colorHex"), alpha: element("#colorAlpha"),
-      alphaOutput: element('output[for="colorAlpha"]'), palette: element("#palette"),
-    },
-    settings: { size, sizeOutput: output, tolerance, toleranceOutput, filled, textSize, textSizeOutput: element('output[for="textSize"]') },
-    onChange(state) {
-      if (state.tool !== lastTool) {
-        lastTool = state.tool;
-        textError.hidden = true;
-        caption.removeAttribute("aria-invalid");
-        updateHint();
-      }
-      updateTool();
-    },
-  });
+  if (!session.controls) throw Error("missingControls");
+  const editorControls = session.controls;
+  function handleControlChange(state: EditorControlState) {
+    if (state.tool !== lastTool) {
+      lastTool = state.tool;
+      textError.hidden = true;
+      caption.removeAttribute("aria-invalid");
+      updateHint();
+    }
+    updateTool();
+  }
   element("#workspace").hidden = false;
   element("#unavailable").hidden = true;
   view.refresh();
@@ -437,40 +447,35 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     textError.hidden = true;
     caption.removeAttribute("aria-invalid");
   };
-  const toolActions = bindEditorToolActions({
-    canvas,
-    getAction: () => tool.value === "text" || tool.value === "picker" ? tool.value : null,
-    clientToDocument: (x, y) => view.clientToDocument(x, y),
-    onPick(at) {
-      editorControls.setColor(engine.sampleColor(at));
-      editorControls.returnFromPicker();
-    },
-    onText(at) {
-      const op = DrawingOperation.safeParse({
-        formatVersion: 1,
-        drawingId,
-        opId: OperationId.parse(crypto.randomUUID()),
-        baseRevision: engine.getDocumentMeta().revision,
-        kind: "text",
-        payload: {
-          layerId: engine.getActiveLayer(),
-          text: caption.value,
-          color: editorControls.getState().color,
-          sizePx: editorControls.getState().settings.textSizePx,
-          font: "default",
-          at,
-        },
-      });
-      if (!op.success) {
-        textError.hidden = false;
-        caption.setAttribute("aria-invalid", "true");
-        caption.focus();
-        return false;
-      }
-      if (engine.applyOperation(op.data).ok) view.refresh();
-      return true;
-    },
-  });
+  function handlePick(at: EditorActionPoint) {
+    editorControls.setColor(engine.sampleColor(at));
+    editorControls.returnFromPicker();
+  }
+  function handleText(at: EditorActionPoint) {
+    const op = DrawingOperation.safeParse({
+      formatVersion: 1,
+      drawingId,
+      opId: OperationId.parse(crypto.randomUUID()),
+      baseRevision: engine.getDocumentMeta().revision,
+      kind: "text",
+      payload: {
+        layerId: engine.getActiveLayer(),
+        text: caption.value,
+        color: editorControls.getState().color,
+        sizePx: editorControls.getState().settings.textSizePx,
+        font: "default",
+        at,
+      },
+    });
+    if (!op.success) {
+      textError.hidden = false;
+      caption.setAttribute("aria-invalid", "true");
+      caption.focus();
+      return false;
+    }
+    if (engine.applyOperation(op.data).ok) view.refresh();
+    return true;
+  }
   updateTool();
   updateHint();
 
@@ -662,9 +667,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     if (!e.persisted) {
       shortcuts.destroy();
       session.destroy();
-      editorControls.destroy();
       readonlyView?.destroy();
-      toolActions.destroy();
       filterControls.destroy();
     }
   });

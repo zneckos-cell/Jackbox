@@ -69,3 +69,71 @@ test("session disposes the surface when document subscription fails", () => {
   }), /subscribe/);
   assert.equal(f.disposed(), 1);
 });
+
+test("session owns optional controls and tool actions", () => {
+  const f = fixture();
+  const input = (value: string) => Object.assign(new EventTarget(), {
+    value, valueAsNumber: Number(value), disabled: false, checked: false,
+    setAttribute() {}, removeAttribute() {},
+  });
+  const select = Object.assign(input("pen"), {
+    options: ["pen", "picker"].map((value) => ({ value, disabled: false })),
+  });
+  const color = input("#123456");
+  const output = { value: "" } as HTMLOutputElement;
+  const canvas = new EventTarget();
+  let changes = 0, picks = 0;
+  const session = bindEditorSession({
+    document: { port: f.port },
+    surface: { createView: () => f.view, history: f.history },
+    controls: {
+      tools: { select: select as unknown as HTMLSelectElement },
+      color: {
+        color: color as unknown as HTMLInputElement,
+        hex: input("") as unknown as HTMLInputElement,
+        alpha: input("100") as unknown as HTMLInputElement,
+        alphaOutput: output,
+        palette: Object.assign(input(""), { options: [] }) as unknown as HTMLSelectElement,
+      },
+      settings: {
+        size: input("16") as unknown as HTMLInputElement, sizeOutput: output,
+        tolerance: input("0") as unknown as HTMLInputElement, toleranceOutput: output,
+        filled: input("0") as unknown as HTMLInputElement,
+        textSize: input("72") as unknown as HTMLInputElement, textSizeOutput: output,
+      },
+      onChange: () => { changes++; },
+    },
+    toolActions: () => ({
+      canvas: canvas as HTMLCanvasElement,
+      getAction: () => "picker",
+      clientToDocument: () => ({ x: 0.5, y: 0.5 }),
+      onPick: () => { picks++; }, onText: () => true,
+    }),
+  });
+  assert.equal(session.controls?.getState().color, "#123456ff");
+  session.controls?.selectTool("picker");
+  assert.equal(changes, 1);
+  const pointer = () => canvas.dispatchEvent(Object.assign(new Event("pointerdown"), {
+    isPrimary: true, button: 0, clientX: 1, clientY: 1,
+  }));
+  pointer();
+  assert.equal(picks, 1);
+  session.destroy();
+  color.value = "#abcdef";
+  color.dispatchEvent(new Event("input"));
+  pointer();
+  assert.equal(changes, 1);
+  assert.equal(picks, 1);
+  assert.equal(f.disposed(), 1);
+});
+
+test("session cleans up when optional tool action factory fails", () => {
+  const f = fixture();
+  assert.throws(() => bindEditorSession({
+    document: { port: f.port },
+    surface: { createView: () => f.view, history: f.history },
+    toolActions() { throw Error("actions"); },
+  }), /actions/);
+  assert.equal(f.listeners.size, 0);
+  assert.equal(f.disposed(), 1);
+});
