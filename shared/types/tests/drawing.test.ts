@@ -134,7 +134,15 @@ test("D04 nonnormal blending requires engine version 0.6", () => {
   const orderedLayers = [{ ...layer, blendMode: "multiply" }];
   for (const engineVersion of ["0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0"])
     assert.equal(DrawingDocument.safeParse({ ...doc, engineVersion, orderedLayers }).success, false);
+  assert.equal(DrawingDocument.safeParse({ ...doc, engineVersion: "0.6.0", orderedLayers }).success, true);
   assert.equal(DrawingDocument.safeParse({ ...doc, engineVersion: DRAWING_ENGINE_VERSION, orderedLayers }).success, true);
+});
+
+test("D05 vivid metadata requires engine version 0.7", () => {
+  const committedFilters = [{ target: layer.id, preset: "vivid", intensity: 1 }];
+  for (const engineVersion of ["0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.6.0"])
+    assert.equal(DrawingDocument.safeParse({ ...doc, engineVersion, committedFilters }).success, false);
+  assert.equal(DrawingDocument.safeParse({ ...doc, engineVersion: DRAWING_ENGINE_VERSION, committedFilters }).success, true);
 });
 
 test("D05 sepia metadata requires engine version 0.3", () => {
