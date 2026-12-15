@@ -9,7 +9,9 @@ import { encodePenJournal, restorePenJournal } from "./journal.ts";
 import { MAX_JOURNAL_BYTES } from "./journal-budget.ts";
 import type { createPenDocument } from "../index.ts";
 
-type SnapshotViewer = Pick<DrawingViewer, "getDocumentMeta" | "loadDocument" | "replay" | "render">;
+type SnapshotViewer = Pick<DrawingViewer, "getDocumentMeta" | "loadDocument" | "replay" | "render" | "showPreview"> & {
+  clearPreviews(): void;
+};
 type Engine = ReturnType<typeof createPenDocument>;
 
 async function hash(bytes: Uint8Array) {
@@ -71,6 +73,8 @@ export function createJournalViewer(): SnapshotViewer {
     replay(entry) {
       return engine ? engine.replay(entry) : invalid;
     },
+    showPreview(segment) { engine?.showPreview(segment); },
+    clearPreviews() { engine?.clearPreviews(); },
     render(target) {
       if (!engine) throw Error("documentNotLoaded");
       engine.render(target);

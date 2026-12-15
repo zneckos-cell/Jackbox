@@ -112,6 +112,28 @@ test("R04/G05 command accepts only intent and rejects caller-supplied authority 
   assert.equal(CommandResult.safeParse(result).success, false);
 });
 
+test("open session finish is an empty revision-bound command", () => {
+  const finish = { ...command, kind: "finishSession", payload: {} };
+  assert.deepEqual(CommandEnvelope.parse(finish), finish);
+  assert.equal(CommandEnvelope.safeParse({ ...finish, expectedPhaseRevision: undefined }).success, false);
+  assert.equal(CommandEnvelope.safeParse({ ...finish, payload: { score: 10 } }).success, false);
+});
+
+test("presentation views validate results and reject incomplete image references", () => {
+  const entry = { playerId, drawingId, imageRef: randomUUID(), score: { sum: 16, count: 2 }, points: 8, rank: 1 };
+  const round = { ...view, phase: { phaseKey: "roundResults", presentation: { round: 1, entries: [entry] } } };
+  assert.ok(GameView.safeParse(round).success);
+  assert.equal(GameView.safeParse({ ...round, phase: { ...round.phase, presentation: {
+    round: 1, entries: [{ ...entry, imageRef: null }],
+  } } }).success, false);
+  const relay = { ...view, gameKey: "drawing-relay", phase: { phaseKey: "relayReveal", presentation: { steps: [{
+    chainId: randomUUID(), step: 0, describerId: playerId, drawerId: randomUUID(),
+    instruction: "A cat", before: null, after: randomUUID(),
+  }] } } };
+  assert.ok(GameView.safeParse(relay).success);
+  assert.equal(GameView.safeParse({ ...relay, gameKey: "draw-and-vote" }).success, false);
+});
+
 test("A04 public profiles and room summaries exclude private identity and credentials", () => {
   assert.ok(Subject.safeParse({ kind: "guest", guestId: randomUUID() }).success);
   assert.ok(Subject.safeParse({ kind: "account", accountId: randomUUID() }).success);

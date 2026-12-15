@@ -3,6 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "exports": { "./lobby": "./dist/src/lobby.js" },
   "description": "Pure lobby rules for the private game platform",
   "scripts": {
     "check:module": "biome lint --error-on-warnings src tests package.json tsconfig.json && tsc --noEmit && tsc && node --test dist/tests/lobby.test.js dist/tests/reconnect.test.js",

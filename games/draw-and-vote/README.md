@@ -17,3 +17,5 @@ Kör `pnpm --filter @jackbox/draw-and-vote run check:module` för lint, typkontr
 `@jackbox/draw-and-vote/prompts` väljer tre unika katalogmotiv och en fryst väljarordning. Bekräftelse och reservval kontrollerar fas, revision, behörighet och servertid. Katalog och slumpkälla tillhandahålls av anroparen.
 
 `@jackbox/draw-and-vote/ballots` validerar bekräftade röster och växlar reaktioner mot betrodd kontext. Anroparen måste låsa och spara tillstånd och kvitto atomärt. Komplett spelplugin och serverlagring återstår.
+
+Sessionen fryser endast bekräftade inlämningar. Vid deadline hoppas uteblivna bilder över och en helt tom omgång går direkt till resultattavlan. Inga röster skapas för uteblivna röster. I öppet läge kan värden avsluta från resultattavlan med `finishSession`. Servervärden ansvarar för att den bekräftade bildreferensen är oföränderlig.

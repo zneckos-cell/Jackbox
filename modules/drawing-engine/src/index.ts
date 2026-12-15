@@ -6,6 +6,7 @@ import {
   DrawingOperation,
   type LayerId,
   OperationId,
+  PreviewSegment,
   type DrawingEngine,
   type DrawingResult,
 } from "@jackbox/types/drawing";
@@ -20,9 +21,11 @@ import { renderShape } from "./tools/shapes/render.ts";
 type PenDocument = Pick<
   DrawingEngine,
   "getDocumentMeta" | "render" | "applyOperation" | "onCommittedOperation" | "replay" | "undo" | "redo" | "exportPNG"
+  | "onPreviewSegment" | "showPreview"
 > & {
   previewFilter(payload: FilterOperation["payload"]): DrawingResult;
   cancelFilterPreview(): void;
+  clearPreviews(): void;
   commitFilter(): DrawingResult;
   getActiveLayer(): LayerId;
   getLocalStrokeDraft(): DrawingOperation[] | null;
@@ -45,7 +48,7 @@ type StrokeStyle = Pick<Stroke, "tool" | "color" | "sizePx" | "layerId">;
 type ShapeStyle = Pick<Shape, "layerId" | "color" | "sizePx" | "filled"> & { tool: Shape["shape"] };
 type FillStyle = Pick<Fill, "layerId" | "color" | "tolerance"> & { tool: "fill" };
 type Style = StrokeStyle | ShapeStyle | FillStyle;
-type Drag = { pointerId: number; start: Point; points: Point[]; preview?: Shape };
+type Drag = { pointerId: number; start: Point; points: Point[]; preview?: Shape; previewId?: OperationId; sequence?: number };
 const invalid: DrawingResult = { ok: false, code: "invalidOperation" };
 const ok: DrawingResult = { ok: true, value: undefined };
 const nextId = () => OperationId.parse(crypto.randomUUID());
@@ -118,6 +121,19 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   const seen = new Set<OperationId>();
   const strokeIds = new Set<OperationId>();
   const listeners = new Set<(op: DrawingOperation) => void>();
+  const previewListeners = new Set<(segment: PreviewSegment) => void>();
+  const remotePreviews = new Map<OperationId, PreviewSegment>();
+  let remoteRaster: Raster | undefined;
+  function clearPreviews() { remotePreviews.clear(); remoteRaster = undefined; }
+  function emitPreview() {
+    if (!drag?.previewId || !("sizePx" in style) || "filled" in style || !drag.points.length) return;
+    const points = drag.points.length <= 64 ? drag.points : Array.from({ length: 64 }, (_, i) =>
+      drag?.points[Math.round(i * (drag.points.length - 1) / 63)]).filter((p): p is Point => p !== undefined);
+    const segment = PreviewSegment.parse({ formatVersion: 1, drawingId: doc.drawingId, opId: drag.previewId,
+      baseRevision: doc.revision, sequence: drag.sequence ?? 0, ...style, points });
+    drag.sequence = (drag.sequence ?? 0) + 1;
+    for (const listener of previewListeners) listener(structuredClone(segment));
+  }
   let drag: Drag | undefined;
   let activeLayerId = [...doc.orderedLayers].reverse().find((entry) => entry.visible && !entry.locked)?.id ?? layer.id;
   let style: Style = { tool: "pen", color: "#000000ff", sizePx: 1, layerId: layer.id };
@@ -412,6 +428,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     preparedBase = undefined;
     seen.add(op.opId);
     doc.revision++;
+    clearPreviews();
     if (emit) for (const listener of listeners) listener(structuredClone(op));
     return ok;
   }
@@ -460,6 +477,32 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       filterPreview?.payload.preset === "pixelate" || filterPreview?.payload.preset === "blur" || filterPreview?.payload.preset === "neon";
   }
   function baseVisibleRaster() {
+    if (remotePreviews.size) {
+      if (remoteRaster) return remoteRaster;
+      const layers = new Map<LayerId, Raster>();
+      for (const segment of remotePreviews.values()) {
+        let layer = layers.get(segment.layerId);
+        if (!layer) {
+          layer = new Raster(doc.width, doc.height, "#00000000");
+          const original = rasters.get(segment.layerId);
+          if (original) layer.copyFrom(original);
+          layers.set(segment.layerId, layer);
+        }
+        const coverage = new Uint8Array(doc.width * doc.height);
+        let previous: Point | undefined;
+        for (const point of segment.points) {
+          layer.draw(segment, previous ?? point, point, coverage);
+          previous = point;
+        }
+      }
+      const composed = new Raster(doc.width, doc.height, doc.background);
+      composed.recompose(doc.orderedLayers.flatMap((meta) => {
+        const raster = layers.get(meta.id) ?? rasters.get(meta.id);
+        return meta.visible && raster ? [{ ...layerSource(raster, meta.id, false), opacity: meta.opacity, blendMode: meta.blendMode }] : [];
+      }));
+      remoteRaster = composed;
+      return composed;
+    }
     let spatialChanged = false;
     if (hasSpatialFilter()) {
       spatialChanged = spatialRevision !== doc.revision || spatialPreview !== filterPreview || compositeDirty;
@@ -584,12 +627,12 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       compositeFilterCache = undefined;
       return baseVisibleRaster();
     }
-    if (!drag && compositeFilterCache?.revision === doc.revision && compositeFilterCache.preview === filterPreview)
+    if (!drag && !remotePreviews.size && compositeFilterCache?.revision === doc.revision && compositeFilterCache.preview === filterPreview)
       return compositeFilterCache.raster;
     compositeFilterCache = undefined;
     const raster = baseVisibleRaster().filteredComposite(filters);
     // A stroke can change pixels without consuming a document revision.
-    if (!drag) compositeFilterCache = { revision: doc.revision, preview: filterPreview, raster };
+    if (!drag && !remotePreviews.size) compositeFilterCache = { revision: doc.revision, preview: filterPreview, raster };
     return raster;
   }
   async function exportPNG(): Promise<DrawingResult<Uint8Array>> {
@@ -644,6 +687,24 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       return operations;
   }
   return {
+    clearPreviews,
+    showPreview(raw) {
+      const parsed = PreviewSegment.safeParse(raw);
+      if (!parsed.success) return;
+      const segment = parsed.data;
+      const layer = doc.orderedLayers.find((l) => l.id === segment.layerId);
+      const prior = remotePreviews.get(segment.opId);
+      if (segment.drawingId !== doc.drawingId || segment.baseRevision !== doc.revision || !layer?.visible || layer.locked ||
+        seen.has(segment.opId) || (prior && (segment.sequence <= prior.sequence || prior.layerId !== segment.layerId ||
+          prior.tool !== segment.tool || prior.color !== segment.color || prior.sizePx !== segment.sizePx)) ||
+        (!prior && remotePreviews.size >= 12)) return;
+      remotePreviews.set(segment.opId, structuredClone(segment));
+      remoteRaster = undefined;
+    },
+    onPreviewSegment(listener) {
+      previewListeners.add(listener);
+      return () => previewListeners.delete(listener);
+    },
     getLocalStrokeDraft,
     getLocalInputDraft() {
       if (drag?.preview) return [{ ...envelope(), kind: "shape", payload: structuredClone(drag.preview) }];
@@ -738,7 +799,8 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       if (kind === "down") {
         if (drag || unfinishedStroke()) return invalid;
         cancelFilterPreview();
-        drag = { pointerId, start: sample, points: [] };
+        clearPreviews();
+        drag = { pointerId, start: sample, points: [], previewId: nextId(), sequence: 0 };
         covered.fill(0);
       }
       if (!drag || drag.pointerId !== pointerId) return invalid;
@@ -778,7 +840,8 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       const canvas = rasterFor(style.layerId);
       canvas.draw(style, points.at(-1) ?? sample, sample, covered);
       points.push(sample);
-      if (kind !== "up") return ok;
+      if (kind !== "up") { emitPreview(); return ok; }
+      const previewId = drag.previewId;
       drag = undefined;
       const strokeId = nextId();
       const selected = style;
@@ -787,6 +850,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
         const result = apply(
           {
             ...envelope(),
+            ...(i === 0 && previewId ? { opId: previewId } : {}),
             kind: "stroke",
             payload: {
               ...selected,

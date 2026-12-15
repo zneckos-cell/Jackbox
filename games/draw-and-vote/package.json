@@ -11,6 +11,7 @@
     "check:module": "biome lint --error-on-warnings src tests package.json tsconfig.json tsconfig.test.json && tsc -p tsconfig.test.json && pnpm run build && pnpm test"
   },
   "dependencies": {
+    "@jackbox/awards": "workspace:*",
     "@jackbox/drawing-ui": "workspace:*",
     "@jackbox/types": "workspace:*",
     "@jackbox/game-engine": "workspace:*"

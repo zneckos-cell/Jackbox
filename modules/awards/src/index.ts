@@ -1,4 +1,4 @@
-import { Award, type DrawingId, type Reaction, type Score, type Scoring, type Vote } from "@jackbox/types";
+import { Award, type DrawingId, type PlayerId, type Reaction, type Score, type Scoring, type Vote } from "@jackbox/types";
 import { ReactionType, Score as ScoreSchema, Vote as VoteSchema, Reaction as ReactionSchema } from "@jackbox/types";
 
 function checkedVotes(votes: readonly Vote[]) {
@@ -21,6 +21,17 @@ function totals(votes: readonly Vote[]) {
     scores.set(vote.drawingId, score);
   }
   return scores;
+}
+
+// Missing submissions and unrated submissions contribute zero without inventing votes.
+export function scoreRound(
+  entries: readonly { authorId: PlayerId; presentationId: DrawingId | null }[], votes: readonly Vote[],
+): { authorId: PlayerId; presentationId: DrawingId | null; score: Score; points: number }[] {
+  const scores = totals(checkedVotes(votes));
+  return entries.map(({ authorId, presentationId }) => {
+    const score = presentationId === null ? { sum: 0, count: 0 } : scores.get(presentationId) ?? { sum: 0, count: 0 };
+    return { authorId, presentationId, score, points: score.count ? score.sum / score.count : 0 };
+  });
 }
 
 export const localScoring: Scoring = {
@@ -49,16 +60,20 @@ export const localScoring: Scoring = {
       if (comparison > 0n) { best = score; winners = [id]; }
       else if (comparison === 0n) winners.push(id);
     }
-    if (best) awards.push(Award.parse({
-      scope: "image", awardType: "image-masterpiece", subjectIds: winners.toSorted(),
-      value: best.sum / best.count,
-    }));
+    const addImages = (awardType: string, ids: DrawingId[], value: number, voteCount?: number) => {
+      const sorted = ids.toSorted();
+      for (let i = 0; i < sorted.length; i += 144) awards.push(Award.parse({
+        scope: "image", awardType, subjectIds: sorted.slice(i, i + 144), value,
+        ...(voteCount === undefined ? {} : { voteCount }),
+      }));
+    };
+    if (best) addImages("image-masterpiece", winners, best.sum / best.count);
     for (const type of ReactionType.options) {
       const category = counts.get(type);
       if (!category) continue;
       const max = Math.max(...category.values());
       const ids = [...category].filter(([, count]) => count === max).map(([id]) => id).toSorted();
-      awards.push(Award.parse({ scope: "image", awardType: `image-${type}`, subjectIds: ids, value: max, voteCount: max }));
+      addImages(`image-${type}`, ids, max, max);
     }
     return awards;
   },

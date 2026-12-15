@@ -90,10 +90,10 @@ test("local session protects choices, drawing ownership, voting and reveal", () 
   assert.ok(voter);
   const voted = send(voting, voter, "vote", { drawingId: image.presentationId, rating: 8 });
   assert.ok(!("ok" in voted));
+  assert.equal(voted.phase.phaseKey, "reveal");
   const duplicate = send(voted, voter, "vote", { drawingId: image.presentationId, rating: 7 });
-  assert.ok("ok" in duplicate && duplicate.code === "duplicateVote");
-  const reveal = send(voted, chooser, "advance", {});
-  assert.ok(!("ok" in reveal));
+  assert.ok("ok" in duplicate && !duplicate.ok);
+  const reveal = voted;
   const view = plugin.projectView(reveal, actor(chooser, reveal.phase.phaseRevision));
   assert.ok(view.phase.phaseKey === "reveal");
   assert.deepEqual(view.phase.score, { sum: 8, count: 1 });
@@ -165,11 +165,12 @@ test("deadline fallback, pause and stale jobs use server clock", () => {
   assert.equal(draw.phase.phaseKey, "draw");
   clock.advance(180000);
   const voting = plugin.handleDeadline(draw, draw.phase.phaseRevision, clock);
-  assert.equal(voting.phase.phaseKey, "voting");
-  assert.equal(voting.finals.length, 2);
+  assert.equal(voting.phase.phaseKey, "roundResults");
+  assert.equal(voting.finals.length, 0);
+  assert.equal(voting.completedRounds.length, 1);
 });
 
-test("missing final blocks transition and unauthorized active viewers cannot access the session", () => {
+test("missing finals are skipped and unauthorized active viewers cannot access the session", () => {
   const { plugin, state, clock, actor } = fixture(true);
   const chooser = state.order[0];
   assert.ok(chooser);
@@ -179,6 +180,79 @@ test("missing final blocks transition and unauthorized active viewers cannot acc
   clock.advance(30000);
   const draw = plugin.handleDeadline(state, state.phase.phaseRevision, clock);
   clock.advance(180000);
-  assert.equal(plugin.handleDeadline(draw, draw.phase.phaseRevision, clock), draw);
-  assert.equal(draw.phase.phaseKey, "draw");
+  const result = plugin.handleDeadline(draw, draw.phase.phaseRevision, clock);
+  assert.equal(result.phase.phaseKey, "roundResults");
+  assert.deepEqual(result.completedRounds[0]?.finals, []);
+});
+
+test("deadline presents only confirmed submissions and preserves the frozen reference", () => {
+  const { plugin, state, clock, send } = fixture();
+  const chooser = state.order[0];
+  assert.ok(chooser);
+  const draw = send(state, chooser, "selectPrompt", { choice: { source: "custom", text: "Cat" } });
+  assert.ok(!("ok" in draw));
+  const assignment = draw.assignments[0];
+  assert.ok(assignment);
+  const submitted = send(draw, assignment.authorId, "submitDrawing", { drawingId: assignment.drawingId, expectedRevision: 5 });
+  assert.ok(!("ok" in submitted));
+  const frozen = submitted.finals[0];
+  clock.advance(180000);
+  const voting = plugin.handleDeadline(submitted, submitted.phase.phaseRevision, clock);
+  assert.equal(voting.phase.phaseKey, "voting");
+  assert.deepEqual(voting.finals, [frozen]);
+});
+
+test("only host can end an open session from round results", () => {
+  const { plugin, state, clock, send } = fixture(false, "open");
+  const host = state.order[0];
+  assert.ok(host);
+  const draw = plugin.handleDeadline(state, state.phase.phaseRevision, clock);
+  assert.equal(draw, state);
+  clock.advance(30000);
+  const drawing = plugin.handleDeadline(state, state.phase.phaseRevision, clock);
+  const denied = send(drawing, host, "finishSession", {});
+  assert.ok("ok" in denied);
+  clock.advance(180000);
+  const results = plugin.handleDeadline(drawing, drawing.phase.phaseRevision, clock);
+  assert.equal(results.phase.phaseKey, "roundResults");
+  const ended = send(results, host, "finishSession", {});
+  assert.ok(!("ok" in ended));
+  assert.equal(ended.phase.phaseKey, "finalResults");
+});
+
+test("spectator host can pause and resume without gaining drawing or voting rights", () => {
+  const { plugin, state, clock, actor } = fixture();
+  const spectator = roomFixture().players.find((p) => p.role === "spectator");
+  assert.ok(spectator);
+  const host = { ...actor(spectator.playerId, state.phase.phaseRevision), permissions: ["admin"] as ViewerContext["permissions"] };
+  const command = (kind: string, revision: number, payload: unknown = {}) => ({
+    schemaVersion: 1, commandId: crypto.randomUUID(), roomId: host.roomId, sessionId: host.sessionId,
+    expectedPhaseRevision: revision, kind, payload,
+  }) as CommandEnvelope;
+  const pause = plugin.validateCommand(state, host, command("pause", state.phase.phaseRevision), clock);
+  assert.ok(pause.ok);
+  const paused = plugin.reduce(state, pause.command);
+  const resumedHost = { ...host, phaseRevision: paused.phase.phaseRevision };
+  const resume = plugin.validateCommand(paused, resumedHost, command("resume", paused.phase.phaseRevision), clock);
+  assert.ok(resume.ok);
+  const resumed = plugin.reduce(paused, resume.command);
+  const viewer = { ...host, phaseRevision: resumed.phase.phaseRevision };
+  assert.equal(plugin.validateCommand(resumed, viewer, command("selectPrompt", resumed.phase.phaseRevision,
+    { choice: { source: "custom", text: "Cat" } }), clock).ok, false);
+  assert.equal(plugin.validateCommand(resumed, viewer, command("submitDrawing", resumed.phase.phaseRevision,
+    { drawingId: crypto.randomUUID(), expectedRevision: 0 }), clock).ok, false);
+  assert.equal(plugin.validateCommand(resumed, viewer, command("vote", resumed.phase.phaseRevision,
+    { drawingId: crypto.randomUUID(), rating: 10 }), clock).ok, false);
+});
+
+test("host can close drawing early without inventing submissions", () => {
+  const { state, send } = fixture();
+  const host = state.order[0];
+  assert.ok(host);
+  const draw = send(state, host, "selectPrompt", { choice: { source: "custom", text: "Cat" } });
+  assert.ok(!("ok" in draw));
+  const closed = send(draw, host, "advance", {});
+  assert.ok(!("ok" in closed));
+  assert.equal(closed.phase.phaseKey, "roundResults");
+  assert.equal(closed.completedRounds[0]?.finals.length, 0);
 });

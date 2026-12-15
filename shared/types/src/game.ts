@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  Award,
   ChainId,
   CommandId,
   Locale,
@@ -112,6 +113,48 @@ const command = <B extends z.ZodRawShape, K extends string, P extends z.ZodRawSh
   fields: P,
 ) => z.strictObject({ ...envelope, kind: z.literal(kind), payload: z.strictObject(fields) });
 
+export const GalleryQuery = z.strictObject({
+  sort: z.enum(["rating", "reactions", "creator", "prompt"]), direction: z.enum(["asc", "desc"]),
+  filters: z.strictObject({ creatorId: PlayerId.optional(), prompt: plainText(200).optional(), reaction: ReactionType.optional() }),
+  page: z.int().nonnegative(),
+});
+export type GalleryQuery = z.infer<typeof GalleryQuery>;
+export const defaultGalleryQuery: GalleryQuery = { sort: "rating", direction: "desc", filters: {}, page: 0 };
+
+export function galleryCreators(entries: readonly { authorId: z.infer<typeof PlayerId> }[], names: Readonly<Record<string, string>> = {}) {
+  return [...new Set(entries.map((entry) => entry.authorId))].map((playerId) => ({
+    playerId, name: names[playerId] ?? playerId.slice(0, 8),
+  })).toSorted((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : a.playerId.localeCompare(b.playerId));
+}
+
+// The same deterministic ordering is used before pagination in every game.
+export function queryGallery<T extends {
+  drawingId: DrawingId; authorId: z.infer<typeof PlayerId>; prompt: string;
+  score: { sum: number; count: number } | null;
+  reactions: readonly { type: z.infer<typeof ReactionType>; count: number }[];
+}>(entries: readonly T[], raw: GalleryQuery, names: Readonly<Record<string, string>> = {}) {
+  const query = GalleryQuery.parse(raw);
+  const normalize = (text: string) => text.normalize("NFC").toLowerCase();
+  const compareText = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+  const filtered = entries.filter((entry) =>
+    (!query.filters.creatorId || entry.authorId === query.filters.creatorId) &&
+    (!query.filters.prompt || normalize(entry.prompt) === normalize(query.filters.prompt)) &&
+    (!query.filters.reaction || entry.reactions.some((r) => r.type === query.filters.reaction && r.count > 0)));
+  return filtered.sort((a, b) => {
+    let order = 0;
+    if (query.sort === "rating") {
+      const ac = a.score?.count ?? 0, bc = b.score?.count ?? 0;
+      if (!ac || !bc) { if (ac !== bc) return ac ? -1 : 1; }
+      else order = (a.score?.sum ?? 0) * bc - (b.score?.sum ?? 0) * ac;
+    } else if (query.sort === "reactions") {
+      order = a.reactions.reduce((sum, r) => sum + r.count, 0) - b.reactions.reduce((sum, r) => sum + r.count, 0);
+    } else if (query.sort === "creator") {
+      order = compareText(normalize(names[a.authorId] ?? a.authorId), normalize(names[b.authorId] ?? b.authorId));
+    } else order = compareText(normalize(a.prompt), normalize(b.prompt));
+    return (query.direction === "asc" ? order : -order) || compareText(a.drawingId, b.drawingId);
+  });
+}
+
 export const CommandEnvelope = z.discriminatedUnion("kind", [
   command(entry, "createRoom", { nickname: Nickname, settings: Settings }),
   command(entry, "join", { code: RoomCode, nickname: Nickname }),
@@ -128,8 +171,12 @@ export const CommandEnvelope = z.discriminatedUnion("kind", [
   command(session, "describe", { chainId: ChainId, instruction: plainText(200) }),
   command(session, "submitDrawing", { drawingId: DrawingId, expectedRevision: Revision }),
   command(session, "vote", { drawingId: DrawingId, rating: Rating }),
+  command(session, "relayVote", { chainId: ChainId }),
   command(session, "toggleReaction", { drawingId: DrawingId, type: ReactionType }),
   command(session, "advance", {}),
+  command(session, "finishSession", {}),
+  command(session, "setGalleryPage", { page: z.int().nonnegative() }),
+  command(session, "setGalleryQuery", { query: GalleryQuery }),
   command(session, "pause", {}),
   command(session, "resume", {}),
   command(session, "rematch", {}),
@@ -165,6 +212,38 @@ const selection = z.discriminatedUnion("kind", [
     .refine((v) => new Set(v.options.map((p) => p.id)).size === 3),
 ]);
 const image = { drawingId: DrawingId, imageRef: id<"PresentationRef">(), prompt: plainText(200) };
+// Presentation data is projected only after the relevant reveal. It never grants access to a drawing.
+const presentationRef = id<"PresentationRef">();
+const rank = z.int().positive().nullable();
+const roundPresentation = z.strictObject({
+  round: z.int().positive(),
+  entries: z.array(z.strictObject({
+    playerId: PlayerId, drawingId: DrawingId.nullable(), imageRef: presentationRef.nullable(),
+    score: Score.nullable(), points: z.number().min(0).max(10).nullable(), rank,
+  }).refine((entry) => (entry.drawingId === null) === (entry.imageRef === null))).max(12),
+});
+const finalPresentation = z.strictObject({
+  entries: z.array(z.strictObject({ playerId: PlayerId, points: z.number().nonnegative(), rank })).max(12),
+});
+const galleryPresentation = z.strictObject({
+  page: z.int().nonnegative(),
+  pageCount: z.int().positive(),
+  query: GalleryQuery.optional(),
+  creators: z.array(z.strictObject({ playerId: PlayerId, name: Nickname })).max(144).optional(),
+  entries: z.array(z.strictObject({
+    ...image, authorId: PlayerId, score: Score.nullable(),
+    reactions: z.array(z.strictObject({ type: ReactionType, count: z.int().nonnegative() })).max(8),
+  })).max(144),
+}).refine((value) => value.page < value.pageCount);
+const relayPresentation = z.strictObject({
+  steps: z.array(z.strictObject({
+    chainId: ChainId, step: z.int().nonnegative(), describerId: PlayerId, drawerId: PlayerId,
+    instruction: plainText(200).nullable(), before: presentationRef.nullable(), after: presentationRef.nullable(),
+    drawingId: DrawingId.optional(),
+    reactions: z.array(z.strictObject({ type: ReactionType, count: z.int().nonnegative() })).max(8).optional(),
+    canReact: z.boolean().optional(), ownReactions: z.array(ReactionType).max(8).optional(),
+  })).max(144),
+});
 const phase = z.discriminatedUnion("phaseKey", [
   z.strictObject({ phaseKey: z.literal("promptSelect"), selection }),
   z.strictObject({
@@ -178,16 +257,21 @@ const phase = z.discriminatedUnion("phaseKey", [
   }),
   z.strictObject({ phaseKey: z.literal("draw"), drawingId: DrawingId.nullable(), prompt: plainText(200) }),
   z.strictObject({ phaseKey: z.literal("voting"), ...image, canVote: z.boolean() }),
-  z.strictObject({ phaseKey: z.literal("reveal"), ...image, authorId: PlayerId, score: Score }),
+  z.strictObject({ phaseKey: z.literal("reveal"), ...image, authorId: PlayerId, score: Score,
+    reactions: z.array(z.strictObject({ type: ReactionType, count: z.int().nonnegative() })).max(8).optional(),
+    canReact: z.boolean().optional(), ownReactions: z.array(ReactionType).max(8).optional() }),
+  z.strictObject({ phaseKey: z.literal("roundResults"), presentation: roundPresentation.optional() }),
+  z.strictObject({ phaseKey: z.literal("finalResults"), presentation: finalPresentation.optional() }),
+  z.strictObject({ phaseKey: z.literal("awards"), presentation: z.array(Award).max(144).optional() }),
+  z.strictObject({ phaseKey: z.literal("gallery"), presentation: galleryPresentation.optional() }),
+  z.strictObject({ phaseKey: z.literal("relayReveal"), presentation: relayPresentation.optional() }),
+  z.strictObject({ phaseKey: z.literal("finalVote"), presentation: z.strictObject({
+    choices: z.array(z.strictObject({ chainId: ChainId, drawingId: DrawingId, imageRef: presentationRef })).max(12),
+    selectedChainId: ChainId.nullable(),
+  }).optional() }),
   z.strictObject({
     phaseKey: z.literal([
       "lobby",
-      "roundResults",
-      "finalResults",
-      "relayReveal",
-      "finalVote",
-      "awards",
-      "gallery",
     ]),
   }),
 ]);

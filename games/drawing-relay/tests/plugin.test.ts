@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ChainId, CommandEnvelope, DrawingId, Settings, ViewerContext, type GameView } from "@jackbox/types";
+import { ChainId, CommandEnvelope, DrawingId, FrozenDrawingRef, Settings, ViewerContext, type GameView } from "@jackbox/types";
 import { roomFixture } from "@jackbox/types/testing";
 import { createRelayPlugin } from "../src/plugin.ts";
 
@@ -18,14 +18,14 @@ test("parallel plugin advances deadlines and projects only the assigned chain", 
     frozenDrawing: (drawingId, revision) => ({
       drawingId, revision, finalImageRef: crypto.randomUUID(), status: "frozen",
     }),
-    presentationFor: () => crypto.randomUUID() as NonNullable<
+    presentationFor: (drawing) => drawing.finalImageRef as unknown as NonNullable<
       Extract<GameView["phase"], { phaseKey: "describe" }>["assignment"]
     >["previousImageRef"],
     publicDrawLabel: "Drawing",
   });
   const settings = Settings.parse({
     ...room.settings, gameKey: "drawing-relay", relaySettings: {
-      mode: "parallel", describeMs: 30000, lockPrevious: true, finalVote: false,
+      mode: "parallel", describeMs: 30000, lockPrevious: true, finalVote: true,
     },
   });
   let state = plugin.initialState(settings, room.players, "seed");
@@ -62,6 +62,7 @@ test("parallel plugin advances deadlines and projects only the assigned chain", 
   assert.deepEqual(ownDraw.phase, { phaseKey: "draw", drawingId: drawings[0], prompt: "A tree" });
   const otherDraw = plugin.projectView(state, actor(0));
   assert.deepEqual(otherDraw.phase, { phaseKey: "draw", drawingId: null, prompt: "Drawing" });
+  assert.ok(!JSON.stringify(otherDraw).includes("A tree"));
   const submission = command("submitDrawing", { drawingId: drawings[0], expectedRevision: 3 });
   const submitted = plugin.validateCommand(state, actor(1), submission, clock);
   assert.ok(submitted.ok);
@@ -82,4 +83,82 @@ test("parallel plugin advances deadlines and projects only the assigned chain", 
   }
   assert.equal(state.phase.phaseKey, "relayReveal");
   assert.equal(state.entries.length, 1);
+  const reveal = plugin.projectView(state, actor(2)).phase;
+  assert.equal(reveal.phaseKey, "relayReveal");
+  if (reveal.phaseKey !== "relayReveal") throw Error("wrongPhase");
+  const steps = reveal.presentation?.steps;
+  assert.ok(steps);
+  assert.equal(steps.length, 4);
+  const first = steps.find((s) => s.chainId === chains[0] && s.step === 0);
+  const second = steps.find((s) => s.chainId === chains[0] && s.step === 1);
+  assert.ok(first && second);
+  assert.equal(first.instruction, "A tree");
+  assert.equal(first.before, null);
+  assert.ok(first.after);
+  assert.ok(second.before);
+  assert.equal(second.instruction, null);
+  assert.equal(second.after, null);
+  const secondChain = chains[1];
+  assert.ok(secondChain);
+  state = { ...state, entries: [...state.entries, { chainId: secondChain, step: 0, instruction: "A moon",
+    frozen: FrozenDrawingRef.parse({ drawingId: crypto.randomUUID(), revision: 1, finalImageRef: crypto.randomUUID(), status: "frozen" }) }] };
+  const host = { ...actor(0), permissions: ["admin", "vote", "react"] as ViewerContext["permissions"] };
+  const send = (kind: string, payload: unknown) => CommandEnvelope.parse({
+    schemaVersion: 1, commandId: crypto.randomUUID(), roomId: room.roomId, sessionId,
+    expectedPhaseRevision: state.phase.phaseRevision, kind, payload,
+  });
+  const spectatorHost = { ...actor(2), permissions: ["watch", "admin"] as ViewerContext["permissions"] };
+  const paused = plugin.validateCommand(state, spectatorHost, send("pause", {}), clock);
+  assert.ok(paused.ok);
+  state = plugin.reduce(state, paused.command);
+  const resumed = plugin.validateCommand(state, { ...spectatorHost, phaseRevision: state.phase.phaseRevision }, send("resume", {}), clock);
+  assert.ok(resumed.ok);
+  state = plugin.reduce(state, resumed.command);
+  host.phaseRevision = state.phase.phaseRevision;
+  const firstImage = first.after;
+  assert.ok(firstImage);
+  const reaction = plugin.validateCommand(state, host, send("toggleReaction", { drawingId: firstImage, type: "heart" }), clock);
+  assert.ok(reaction.ok);
+  state = plugin.reduce(state, reaction.command);
+  const advance = plugin.validateCommand(state, host, send("advance", {}), clock);
+  assert.ok(advance.ok);
+  state = plugin.reduce(state, advance.command);
+  assert.equal(state.phase.phaseKey, "finalVote");
+  const voter = { ...host, phaseRevision: state.phase.phaseRevision };
+  assert.equal(plugin.validateCommand(state, { ...spectatorHost, phaseRevision: state.phase.phaseRevision },
+    send("relayVote", { chainId: secondChain }), clock).ok, false);
+  assert.equal(plugin.validateCommand({ ...state, spectatorsCanVote: false }, { ...spectatorHost,
+    phaseRevision: state.phase.phaseRevision, permissions: ["watch", "admin", "vote"] },
+    send("relayVote", { chainId: secondChain }), clock).ok, false);
+  const vote = plugin.validateCommand(state, voter, send("relayVote", { chainId: secondChain }), clock);
+  assert.ok(vote.ok);
+  state = plugin.reduce(state, vote.command);
+  assert.deepEqual(plugin.validateCommand(state, voter, send("relayVote", { chainId: secondChain }), clock), { ok: false, code: "duplicateVote" });
+  time += 30000;
+  state = plugin.handleDeadline(state, state.phase.phaseRevision, clock);
+  assert.equal(state.phase.phaseKey, "awards");
+  const awards = plugin.projectView(state, { ...host, phaseRevision: state.phase.phaseRevision }).phase;
+  assert.ok(awards.phaseKey === "awards");
+  assert.ok(awards.presentation?.some((a) => a.awardType === "relay-favorite"));
+  assert.ok(awards.presentation?.some((a) => a.awardType === "image-heart"));
+  const gallery = plugin.validateCommand(state, { ...host, phaseRevision: state.phase.phaseRevision }, send("advance", {}), clock);
+  assert.ok(gallery.ok);
+  state = plugin.reduce(state, gallery.command);
+  const galleryView = plugin.projectView(state, { ...host, phaseRevision: state.phase.phaseRevision }).phase;
+  assert.ok(galleryView.phaseKey === "gallery");
+  assert.equal(galleryView.presentation?.entries.length, 2);
+  assert.ok(galleryView.presentation?.creators?.length);
+  const query = { sort: "prompt", direction: "asc", filters: { prompt: "A moon" }, page: 0 } as const;
+  const galleryHost = { ...host, phaseRevision: state.phase.phaseRevision };
+  const galleryQuery = plugin.validateCommand(state, galleryHost, send("setGalleryQuery", { query }), clock);
+  assert.ok(galleryQuery.ok);
+  assert.equal(plugin.validateCommand(state, { ...spectatorHost, phaseRevision: state.phase.phaseRevision,
+    permissions: ["watch"] }, send("setGalleryQuery", { query }), clock).ok, false);
+  assert.equal(plugin.validateCommand(state, galleryHost, send("setGalleryQuery", { query: { ...query, page: 1 } }), clock).ok, false);
+  state = plugin.reduce(state, galleryQuery.command);
+  const filtered = plugin.projectView(state, galleryHost).phase;
+  assert.ok(filtered.phaseKey === "gallery");
+  assert.equal(filtered.presentation?.entries.length, 1);
+  assert.equal(filtered.presentation?.entries[0]?.prompt, "A moon");
+  assert.equal(filtered.presentation?.creators?.length, galleryView.presentation?.creators?.length);
 });
