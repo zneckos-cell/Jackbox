@@ -1,5 +1,7 @@
 # drawing-ui
 
+`@jackbox/drawing-ui/tool-actions` binder textplacering och pipett till canvas i fångstfasen. Anroparen tillhandahåller koordinatöversättning, textvalidering och pipetthantering. `destroy()` tar bort lyssnaren.
+
 `@jackbox/drawing-ui/tool-settings` exporterar `bindEditorToolSettings` för bredd, fyllning, tolerans och textstorlek. Bindningen uppdaterar utdata och lämnar tolerans som ett värde mellan 0 och 1. `destroy()` tar bort lyssnarna.
 
 `@jackbox/drawing-ui/color` exporterar `bindEditorColor` för färgväljare, snabbpalett, HEX och opacitet. Bindningen lämnar färgen som `#rrggbbaa` till anroparen. Sexsiffrig HEX bevarar alfa, ogiltig HEX markeras och ändrar inte färgen. `setColor()` kan ta emot pipettens exakta färg. `setDisabled()` och `destroy()` styr kontroller och lyssnare.

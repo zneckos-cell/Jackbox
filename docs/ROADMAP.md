@@ -15,6 +15,7 @@
 * `@jackbox/drawing-ui/readonly` visar en renderkälla utan inmatningslyssnare och kan byta källa. Webbeditorns lokala förhandsvisning provar pixlar och att klick och historikgenvägar inte ändrar dokumentet. Behörig åskådarsynk återstår i fas 3.
 * `@jackbox/drawing-ui/color` kopplar snabbpalett, fri färg, HEX och opacitet till RGBA. Edge-provet kontrollerar färgad pixel med alfa och att pipetten återgår till föregående verktyg. Ogiltig HEX bevarar föregående färg.
 * `@jackbox/drawing-ui/tool-settings` binder bredd, formfyllning, tolerans och textstorlek. Modulprovet kontrollerar normalisering och städning, och webbproven kontrollerar utdata och ritresultat.
+* `@jackbox/drawing-ui/tool-actions` fångar text och pipett före ritmotorns pekarhantering. Webbproven kontrollerar textvalidering, färgprov och koordinater vid zoom.
 * Ritmotorns tvåfärgade 1/2-ytprov ligger på 16,2–18,8 ms p95 och hel editor/mobil är inte mätt; 60-FPS-målet är inte stabilt visat. Ändringar över 1/2 yta, över 2 048 rader, fler färger och exponerade buffertar följer fortsatt exakt reservväg. Renderingsprestandaarbetet är inte klart.
 
 **2026-12-13 · Robert godkände fas 0.** [Beslut och avgränsningar](PHASE_0.md). Grupp 1 utgår från bascommitten på main. Prioritera drawing-engine och dess första lokala prov före integration av övriga grenar.

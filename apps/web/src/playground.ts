@@ -8,6 +8,7 @@ import { bindEditorViewport } from "@jackbox/drawing-ui/viewport";
 import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
 import { bindEditorColor } from "@jackbox/drawing-ui/color";
 import { bindEditorToolSettings } from "@jackbox/drawing-ui/tool-settings";
+import { bindEditorToolActions } from "@jackbox/drawing-ui/tool-actions";
 import {
   DrawingId,
   LayerId,
@@ -469,22 +470,15 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     textError.hidden = true;
     caption.removeAttribute("aria-invalid");
   };
-  // Consume text and eyedropper taps before the canvas adapter starts a stroke with the previous tool.
-  canvas.addEventListener(
-    "pointerdown",
-    (event) => {
-      if (tool.value !== "text" && tool.value !== "picker") return;
-      event.stopImmediatePropagation();
-      if (!event.isPrimary || event.button !== 0) return;
-      const point = view.clientToDocument(event.clientX, event.clientY);
-      if (!point) return;
-      const at = { ...point, pressure: 1 };
-      if (tool.value === "picker") {
-        const picked = engine.sampleColor(at);
-        colorControls.setColor(picked);
-        toolControls.selectTool(previousTool);
-        return;
-      }
+  const toolActions = bindEditorToolActions({
+    canvas,
+    getAction: () => tool.value === "text" || tool.value === "picker" ? tool.value : null,
+    clientToDocument: (x, y) => view.clientToDocument(x, y),
+    onPick(at) {
+      colorControls.setColor(engine.sampleColor(at));
+      toolControls.selectTool(previousTool);
+    },
+    onText(at) {
       const op = DrawingOperation.safeParse({
         formatVersion: 1,
         drawingId,
@@ -501,16 +495,15 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
         },
       });
       if (!op.success) {
-        event.preventDefault();
         textError.hidden = false;
         caption.setAttribute("aria-invalid", "true");
         caption.focus();
-        return;
+        return false;
       }
       if (engine.applyOperation(op.data).ok) view.refresh();
+      return true;
     },
-    { capture: true },
-  );
+  });
   const toolControls = bindEditorTools({
     select: tool,
     onChange() {
@@ -874,6 +867,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       readonlyView?.destroy();
       colorControls.destroy();
       toolSettings.destroy();
+      toolActions.destroy();
       view.dispose();
     }
   });

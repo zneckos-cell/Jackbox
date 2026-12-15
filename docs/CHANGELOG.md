@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Text och pipett
+
+* Webbeditorn använder `@jackbox/drawing-ui/tool-actions` för pekarhantering av text och pipett. Anroparen behåller validering och verktygsbyte.
+
 ## 2026-12-15 | Fas 2 · Verktygsinställningar
 
 * Webbeditorn använder återanvändbara bindningar för bredd, fyllning, tolerans och textstorlek. Inställningarna kontrolleras i modul- och webbläsarprov.

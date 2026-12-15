@@ -11,6 +11,7 @@
     "./readonly": "./dist/readonly-canvas.js",
     "./shortcuts": "./dist/editor-shortcuts.js",
     "./tool-settings": "./dist/tool-settings.js",
+    "./tool-actions": "./dist/tool-actions.js",
     "./tools": "./dist/editor-tools.js",
     "./viewport": "./dist/editor-viewport.js"
   },
