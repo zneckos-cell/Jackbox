@@ -69,12 +69,17 @@ export type RestoredJournal = {
   engine: ReturnType<typeof createPenDocument>;
 };
 
-export async function restorePenJournal(bytes: Uint8Array, expected: DrawingId): Promise<RestoredJournal> {
+async function verifiedBody(bytes: Uint8Array) {
   if (!(bytes instanceof Uint8Array) || bytes.length <= 32 || bytes.length > MAX_BYTES + 32)
     throw Error("invalidLength");
   const body = bytes.slice(32);
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", body));
   if (!hash.every((v, i) => bytes[i] === v)) throw Error("invalidHash");
+  return body;
+}
+
+export async function restorePenJournal(bytes: Uint8Array, expected: DrawingId): Promise<RestoredJournal> {
+  const body = await verifiedBody(bytes);
   const raw: unknown = JSON.parse(decoder.decode(body));
   if (!Array.isArray(raw) || raw.length !== 3 || raw[0] !== VERSION) throw Error("invalidVersion");
   const checked = validate(raw[1], raw[2], expected);
@@ -101,7 +106,7 @@ function openDatabase() {
 }
 
 type RecordValue = { bytes: Uint8Array; revision: number };
-async function transact(id: string[], update?: RecordValue, snapshot?: ReturnType<typeof validate>) {
+async function transact(id: string[], update?: RecordValue, snapshot?: ReturnType<typeof validate>, verified?: RecordValue) {
   const db = await openDatabase();
   try {
     return await new Promise<RecordValue | undefined>((resolve, reject) => {
@@ -113,6 +118,16 @@ async function transact(id: string[], update?: RecordValue, snapshot?: ReturnTyp
       get.onsuccess = () => {
         if (!update || !snapshot) return;
         const existing = get.result;
+        // The preflight hash check runs outside the transaction. Reject any
+        // intervening write before replacing the verified record.
+        if ((existing === undefined) !== (verified === undefined) ||
+          (existing && verified && (existing.revision !== verified.revision ||
+            !(existing.bytes instanceof Uint8Array) || existing.bytes.length !== verified.bytes.length ||
+            !existing.bytes.every((byte, index) => byte === verified.bytes[index])))) {
+          tx.abort();
+          reject(Error("revisionConflict"));
+          return;
+        }
         if (existing !== undefined) {
           // Compare the entire canonical prefix inside the write transaction.
           const n = existing.revision;
@@ -150,7 +165,12 @@ export async function savePenJournal(
   const snapshot = validate(initial, operations, initial.drawingId);
   const revision = snapshot.operations.length;
   const bytes = await encodeChecked(snapshot);
-  await transact(id, { revision, bytes }, snapshot);
+  const existing = await transact(id);
+  if (existing !== undefined) {
+    // Never overwrite an unreadable record, even when its JSON prefix matches.
+    await verifiedBody(existing.bytes);
+  }
+  await transact(id, { revision, bytes }, snapshot, existing);
   return { revision, discarded: snapshot.discarded };
 }
 export async function loadPenJournal(scope: string, drawingId: DrawingId): Promise<RestoredJournal | null> {

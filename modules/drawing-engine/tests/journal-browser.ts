@@ -82,6 +82,34 @@ try {
         if (e.message !== "revisionConflict") throw e;
       },
     );
+    await journal.savePenJournal("corrupt", initial, ops);
+    async function corruptRecord(change: boolean) {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open("jackbox-pen-journals", 1);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      try {
+        return await new Promise<number>((resolve, reject) => {
+          const tx = db.transaction("documents", change ? "readwrite" : "readonly");
+          const store = tx.objectStore("documents");
+          const request = store.get(["corrupt", initial.drawingId]);
+          request.onsuccess = () => {
+            const record = request.result as { bytes: Uint8Array; revision: number };
+            if (change) { record.bytes[0] = (record.bytes[0] ?? 0) ^ 1; store.put(record, ["corrupt", initial.drawingId]); }
+          };
+          tx.oncomplete = () => resolve((request.result as { bytes: Uint8Array }).bytes[0] ?? 0);
+          tx.onabort = () => reject(tx.error);
+        });
+      } finally { db.close(); }
+    }
+    await corruptRecord(true);
+    const damaged = await corruptRecord(false);
+    await journal.savePenJournal("corrupt", initial, ops).then(
+      () => { throw Error("corrupt overwrite"); },
+      (error: Error) => { if (error.message !== "invalidHash") throw error; },
+    );
+    if (await corruptRecord(false) !== damaged) throw Error("corrupt record changed");
     return initial.drawingId;
   });
   await page.reload();
