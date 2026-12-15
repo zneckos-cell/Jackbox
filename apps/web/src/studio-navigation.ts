@@ -9,6 +9,7 @@ export function bindStudioNavigation(target: Pick<EventTarget, "addEventListener
   target.addEventListener("beforeunload", beforeUnload);
   return {
     markDirty() { dirty = true; },
+    markClean() { dirty = false; },
     allowNavigation() { allowed = true; },
     destroy() { target.removeEventListener("beforeunload", beforeUnload); },
   };

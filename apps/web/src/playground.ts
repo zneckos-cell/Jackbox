@@ -83,7 +83,7 @@ function newDocument(): Draft {
 }
 
 function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?: ReturnType<typeof createStudioDocument>) {
-  const navigation = studio ? bindStudioNavigation(window) : undefined;
+  const navigation = bindStudioNavigation(window);
   const fullscreenButton = element<HTMLButtonElement>("#fullscreen");
   const fullscreenStatus = element("#fullscreenStatus");
   let fullscreenState: FullscreenState = { active: false, available: false, pending: false };
@@ -168,7 +168,10 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?
     dirty = false;
     try {
       const result = await savePenJournal(scope, initial, operations);
-      if (!dirty && result.revision === operations.length && !result.discarded) status("saved");
+      if (!dirty && result.revision === operations.length && !result.discarded) {
+        navigation.markClean();
+        status("saved");
+      }
     } catch {
       status("saveError");
     } finally {
