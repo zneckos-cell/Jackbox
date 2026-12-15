@@ -219,8 +219,9 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
   function validateFilter(payload: FilterOperation["payload"], trustedReplay: boolean): DrawingResult {
     if (
       !(payload.preset === "invert" ||
-        (payload.preset === "grayscale" && (doc.engineVersion === "0.2.0" || doc.engineVersion === "0.3.0")) ||
-        (payload.preset === "sepia" && doc.engineVersion === "0.3.0")) ||
+        (payload.preset === "grayscale" && (doc.engineVersion === "0.2.0" || doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0")) ||
+        (payload.preset === "sepia" && (doc.engineVersion === "0.3.0" || doc.engineVersion === "0.4.0")) ||
+        (payload.preset === "contrast" && doc.engineVersion === "0.4.0")) ||
       unfinishedStroke() ||
       drag
     )

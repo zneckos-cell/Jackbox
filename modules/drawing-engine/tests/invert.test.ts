@@ -7,7 +7,7 @@ import { encodePenJournal, restorePenJournal } from "../src/storage/journal.ts";
 const target = LayerId.parse(crypto.randomUUID());
 const origin = { x: 0, y: 0, pressure: 1 };
 const invert = { target, preset: "invert", intensity: 1 } as const;
-function fixture(locked = false, engineVersion: "0.1.0" | "0.2.0" | typeof DRAWING_ENGINE_VERSION = "0.1.0") {
+function fixture(locked = false, engineVersion: "0.1.0" | "0.2.0" | "0.3.0" | "0.4.0" = "0.1.0") {
   const initial = DrawingDocument.parse({
     drawingId: crypto.randomUUID(),
     formatVersion: 1,
@@ -282,4 +282,41 @@ test("D05 opacity and visibility edits invalidate a rendered top preview", () =>
   assert.equal(engine.sampleColor(origin), "#00000000");
   assert.ok(engine.undo().ok);
   assert.equal(engine.sampleColor(origin), "#11223380");
+});
+
+
+test("D05 contrast preserves alpha and survives preview, history and journal replay", async () => {
+  const { engine, ops, initial, dot } = fixture(false, "0.4.0");
+  dot("#c8643280");
+  const contrast = { target, preset: "contrast", intensity: 1 } as const;
+  const revision = engine.getDocumentMeta().revision;
+  assert.ok(engine.previewFilter(contrast).ok);
+  assert.equal(engine.sampleColor(origin), "#ff490080");
+  assert.equal(engine.getDocumentMeta().revision, revision);
+  engine.cancelFilterPreview();
+  assert.equal(engine.sampleColor(origin), "#c8643280");
+  assert.ok(engine.previewFilter({ ...contrast, intensity: 0 }).ok);
+  assert.equal(engine.sampleColor(origin), "#c8643280");
+  engine.cancelFilterPreview();
+  assert.ok(engine.previewFilter(contrast).ok);
+  assert.ok(engine.commitFilter().ok);
+  assert.ok(engine.undo().ok);
+  assert.equal(engine.sampleColor(origin), "#c8643280");
+  assert.ok(engine.redo().ok);
+  const viewer = createPenDocument(initial);
+  for (const op of ops) assert.ok(viewer.replay({ operation: op, resultingRevision: op.baseRevision + 1 }).ok);
+  const restored = await restorePenJournal(await encodePenJournal(initial, ops), initial.drawingId);
+  for (const copy of [engine, viewer, restored.engine]) assert.equal(copy.sampleColor(origin), "#ff490080");
+});
+
+test("D05 earlier versions reject contrast and retain previous filters", () => {
+  for (const version of ["0.1.0", "0.2.0", "0.3.0"] as const) {
+    const { engine, operation } = fixture(false, version);
+    const contrast = { target, preset: "contrast", intensity: 1 } as const;
+    assert.equal(engine.previewFilter(contrast).ok, false);
+    assert.equal(engine.applyOperation(operation("filterApply", contrast)).ok, false);
+    assert.equal(engine.previewFilter({ target, preset: "grayscale", intensity: 1 }).ok, version !== "0.1.0");
+    engine.cancelFilterPreview();
+    assert.equal(engine.previewFilter({ target, preset: "sepia", intensity: 1 }).ok, version === "0.3.0");
+  }
 });

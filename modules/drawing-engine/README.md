@@ -553,3 +553,7 @@ Kör i PowerShell med `$env:D05_PROFILE='input'; pnpm --filter @jackbox/drawing-
 | Sluten kontur + fyllning | 12,3–22,1/10,2–18,9 ms | 14,9–23,4/10,3–25,6 ms | 20,3–30,3/10,1–15,0 ms | Kandidaten bygger 15 färgkartor och korrigerar inga rader |
 
 Två processer med tolv sampel vardera visar fortsatt stor variation, även efter brush-guarden. Kandidaten använde radväg för penna och pensel; fyllningskartorna kvalificerade i båda processerna. Vid 20 lager ligger penna och pensel över 16,7 ms p95, medan fyllningen låg under i båda serierna. Det här är syntetiska desktopprov, inte fysisk mobil eller hela editorns bildfrekvens. Kör fler processer och verifiera på äldre mobilhårdvara innan 60-FPS-målet bedöms.
+
+### Lokal kontrast
+
+Kontrast kräver engineVersion 0.4. Varje kanal beräknas som round(clamp(127.5 + (C - 127.5) * (1 + intensity), 0, 255)). Alfa bevaras. Förhandsvisning, historik och journal använder samma transform. Äldre dokument behåller sina tidigare filter.
