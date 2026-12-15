@@ -48,3 +48,5 @@ Kör `pnpm --filter @jackbox/drawing-ui run check:module` för lint, typkontroll
 ## Lageråtgärder
 
 Lagerpanelen erbjuder duplicering och borttagning på olåsta lager inom dokumentets lagergräns. Borttagning bekräftas i panelen och sista lagret kan inte tas bort. Värden skapar nytt lager-ID vid duplicering och validerar operationerna.
+
+Om en lagerflytt gör den fokuserade knappen otillgänglig flyttas fokus till lagrets väljare. För låsta lager används låsknappen som reserv.

@@ -239,5 +239,13 @@ export function renderLayerPanel(options: LayerPanelOptions, statusMessage?: str
     : [...list.querySelectorAll<HTMLElement>("[data-layer-control]")].find(
         (control) => control.dataset.layerId === keepFocusId && control.dataset.layerControl === keepFocusControl,
       );
-  target?.focus();
+  if (target && !target.matches(":disabled")) {
+    target.focus();
+  } else if (keepFocusId) {
+    // A move can reach an edge and disable its own button after rendering.
+    const controls = [...list.querySelectorAll<HTMLElement>("[data-layer-control]")];
+    const fallback = controls.find((control) => control.dataset.layerId === keepFocusId && control.dataset.layerControl === "select" && !control.matches(":disabled"))
+      ?? controls.find((control) => control.dataset.layerId === keepFocusId && control.dataset.layerControl === "lock");
+    fallback?.focus();
+  }
 }
