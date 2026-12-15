@@ -3,6 +3,7 @@ import { DrawingId, id, LayerId, OperationId, plainText, Revision, Timestamp } f
 
 export { DrawingId, LayerId, OperationId };
 export const FORMAT_VERSION = 1;
+export const DRAWING_ENGINE_VERSION = "0.2.0";
 export const MAX_OPERATION_BYTES = 64 * 1024;
 const formatVersion = z.literal(FORMAT_VERSION);
 const color = z.string().regex(/^#[0-9a-f]{8}$/i);
@@ -28,7 +29,7 @@ export const DrawingDocument = z
   .strictObject({
     drawingId: DrawingId,
     formatVersion,
-    engineVersion: z.literal("0.1.0"),
+    engineVersion: z.enum(["0.1.0", DRAWING_ENGINE_VERSION]),
     width: dimension,
     height: dimension,
     background: color,

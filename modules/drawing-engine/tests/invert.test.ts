@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DrawingDocument, DrawingOperation, LayerId } from "@jackbox/types/drawing";
+import { DRAWING_ENGINE_VERSION, DrawingDocument, DrawingOperation, LayerId } from "@jackbox/types/drawing";
 import { createPenDocument } from "../src/index.ts";
 import { encodePenJournal, restorePenJournal } from "../src/storage/journal.ts";
 
 const target = LayerId.parse(crypto.randomUUID());
 const origin = { x: 0, y: 0, pressure: 1 };
 const invert = { target, preset: "invert", intensity: 1 } as const;
-function fixture(locked = false) {
+function fixture(locked = false, engineVersion: "0.1.0" | typeof DRAWING_ENGINE_VERSION = "0.1.0") {
   const initial = DrawingDocument.parse({
     drawingId: crypto.randomUUID(),
     formatVersion: 1,
-    engineVersion: "0.1.0",
+    engineVersion,
     revision: 0,
     width: 2,
     height: 1,
@@ -39,6 +39,58 @@ function fixture(locked = false) {
   }
   return { engine, ops, initial, dot, operation };
 }
+
+test("D05 grayscale uses deterministic RGB luma, preserves alpha and survives history replay", async () => {
+  const { engine, ops, initial, dot } = fixture(false, DRAWING_ENGINE_VERSION);
+  dot("#ff000080");
+  const before = engine.getDocumentMeta();
+  const grayscale = { target, preset: "grayscale", intensity: 1 } as const;
+  assert.ok(engine.previewFilter(grayscale).ok);
+  assert.equal(engine.sampleColor(origin), "#4c4c4c80");
+  assert.equal(engine.getDocumentMeta().revision, before.revision);
+  engine.cancelFilterPreview();
+  assert.equal(engine.sampleColor(origin), "#ff000080");
+  assert.ok(engine.previewFilter({ ...grayscale, intensity: 0.5 }).ok);
+  assert.equal(engine.sampleColor(origin), "#a6262680");
+  engine.cancelFilterPreview();
+  assert.ok(engine.previewFilter(grayscale).ok);
+  assert.ok(engine.commitFilter().ok);
+  assert.equal(ops.at(-1)?.kind, "filterApply");
+  assert.equal(engine.sampleColor(origin), "#4c4c4c80");
+  assert.ok(engine.undo().ok);
+  assert.equal(engine.sampleColor(origin), "#ff000080");
+  assert.ok(engine.redo().ok);
+
+  const chained = { target, preset: "invert", intensity: 1 } as const;
+  assert.ok(engine.previewFilter(chained).ok);
+  assert.equal(engine.sampleColor(origin), "#b3b3b380");
+  engine.cancelFilterPreview();
+
+  const viewer = createPenDocument(initial);
+  for (const op of ops)
+    assert.ok(viewer.replay({ operation: op, resultingRevision: op.baseRevision + 1 }).ok);
+  const restored = await restorePenJournal(await encodePenJournal(initial, ops), initial.drawingId);
+  for (const copy of [engine, viewer, restored.engine]) {
+    assert.deepEqual(copy.getDocumentMeta().committedFilters, [grayscale]);
+    assert.equal(copy.sampleColor(origin), "#4c4c4c80");
+  }
+});
+
+test("D05 grayscale rounds an exact Rec. 601 half tie upward", () => {
+  const { engine, dot } = fixture(false, DRAWING_ENGINE_VERSION);
+  dot("#0000faff");
+  assert.ok(engine.previewFilter({ target, preset: "grayscale", intensity: 1 }).ok);
+  assert.equal(engine.sampleColor(origin), "#1d1d1dff");
+});
+
+test("D05 grayscale operations require the newer drawing engine version", () => {
+  const old = fixture();
+  old.dot("#ff0000ff");
+  assert.equal(old.engine.previewFilter({ target, preset: "grayscale", intensity: 1 }).ok, false);
+  const current = fixture(false, DRAWING_ENGINE_VERSION);
+  current.dot("#ff0000ff");
+  assert.ok(current.engine.previewFilter({ target, preset: "grayscale", intensity: 1 }).ok);
+});
 
 test("D05 preview derives from raw RGBA, preserves transparency and never enters history", () => {
   const { engine, ops, dot } = fixture();

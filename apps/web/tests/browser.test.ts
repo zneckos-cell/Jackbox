@@ -354,6 +354,71 @@ test("D05 invert preview, original, commit and history survive journal reload", 
   assert.deepEqual(errors, []);
 });
 
+test("D05 grayscale preview, cancel, commit and history are pixel exact", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.getByRole("button", { name: "Avancerat läge" }).click();
+  const canvas = page.locator("canvas");
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  const revision = async () => Number(await page.locator("#notice").getAttribute("data-revision"));
+  async function commit(action: () => Promise<unknown>) {
+    const previous = await revision();
+    await action();
+    await page.waitForFunction(
+      (value) => Number(document.querySelector<HTMLElement>("#notice")?.dataset.revision) > value,
+      previous,
+    );
+  }
+  async function pixel(expected: number[]) {
+    await page.waitForFunction(
+      (values) => {
+        const target = document.querySelector("canvas");
+        const actual = target?.getContext("2d")?.getImageData(Math.round((target?.width ?? 0) / 2), Math.round((target?.height ?? 0) / 2), 1, 1).data;
+        return values.every((value, i) => value === actual?.[i]);
+      },
+      expected,
+    );
+  }
+  await page.locator("#color").fill("#ff0000");
+  await commit(() => canvas.click({ position: { x: box.width / 2, y: box.height / 2 } }));
+  assert.equal(await page.locator("#filterPreset option[value=grayscale]").textContent(), "Gråskala");
+  await page.locator("#filterPreset").selectOption("grayscale");
+  const beforePreview = await revision();
+  await page.getByRole("button", { name: "Förhandsvisa" }).click();
+  await pixel([76, 76, 76, 255]);
+  assert.equal(await revision(), beforePreview);
+  await page.getByRole("button", { name: "Original" }).click();
+  await pixel([255, 0, 0, 255]);
+  assert.equal(await revision(), beforePreview);
+  await page.getByRole("button", { name: "Förhandsvisa" }).click();
+  await pixel([76, 76, 76, 255]);
+  await commit(() => page.getByRole("button", { name: "Tillämpa filter" }).click());
+  await pixel([76, 76, 76, 255]);
+  assert.match(await page.locator("#filterStatus").innerText(), /Gråskala tillämpad/);
+  await page.locator("#filterPreset").selectOption("invert");
+  assert.match(await page.locator("#filterStatus").innerText(), /Redo att förhandsvisa/);
+  await page.locator("#filterPreset").selectOption("grayscale");
+  await commit(() => page.locator("#undo").click());
+  await pixel([255, 0, 0, 255]);
+  await commit(() => page.locator("#redo").click());
+  await pixel([76, 76, 76, 255]);
+  await page.locator("#language").click();
+  assert.equal(await page.locator("#filterPreset option[value=grayscale]").textContent(), "Grayscale");
+  assert.deepEqual(errors, []);
+});
+
 test("D05 preview follows the selected layer and cancels on edits, locks and hidden targets", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());

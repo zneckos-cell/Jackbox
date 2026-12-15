@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Lokal gråskala
+
+* Delat `grayscale`-preset aktiveras för engine 0.2 på synliga, olåsta rasterlager. Filterformeln och avrundning dokumenteras i ADR 0011; preview, cancel, commit, undo/redo och journal/replay verifieras i fas 2. Schemaformatet för operationer består, nya dokument får engineVersion 0.2 och 0.1-dokument kan läsas men kan inte lägga till gråskala. Nätverk och server ska kontrollera version innan synk.
+
 ## 2026-12-15 | Fas 2 · Lokala ritgenvägar
 
 * `@jackbox/drawing-ui/shortcuts` erbjuder återanvändbar tangenthantering för P/B/E/G/I/L/R/O/T och Ctrl/Cmd+Z/Y. Textfält, väljare, contenteditable och modal rensning ignoreras. Webbprovet kontrollerar att alla nio verktyg väljs genom den publika, allowlistade modulen och att textfält behåller tangenttryck. Den mappningen är en lokal prototyp enligt ADR 0010, inte ett slutligt produktbeslut.

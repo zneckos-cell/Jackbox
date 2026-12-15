@@ -6,6 +6,8 @@
 
 2026-12-15 · Den lokala editorprototypen provar verktygsgenvägar och Ctrl/Cmd-historik enligt [ADR 0010](decisions/0010-editor-shortcuts.md). Mappningen är inte ett produktbeslut.
 
+2026-12-15 · Kontrakt 0.2.0 och [ADR 0011](decisions/0011-local-grayscale-filter.md) inför engine 0.2 för lokal, journalförd gråskala. Ingen server- eller synkaktivering ingår.
+
 ## Beslutade funktioner från samtalet
 | ID | Beslut |
 | --- | --- |

@@ -7,6 +7,7 @@ import {
   LayerId,
   OperationId,
   DrawingOperation,
+  DRAWING_ENGINE_VERSION,
   type DrawingDocument,
 } from "@jackbox/types/drawing";
 import type { Locale } from "@jackbox/types";
@@ -49,7 +50,7 @@ function newDocument(): Draft {
     width: 1920,
     height: 1080,
     formatVersion: 1,
-    engineVersion: "0.1.0",
+    engineVersion: DRAWING_ENGINE_VERSION,
     revision: 0,
     background: "#ffffffff",
     orderedLayers: [
@@ -75,6 +76,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   const modeStatus = element("#modeStatus");
   const layerPanel = element<HTMLFieldSetElement>("#layerPanel");
   const filterPanel = element<HTMLFieldSetElement>("#filterPanel");
+  const filterPreset = element<HTMLSelectElement>("#filterPreset");
   function modeLabels() {
     const t = drawingMessages[locale];
     return {
@@ -207,26 +209,31 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     else if (previewActive) message = "previewing";
     else if (filterMessage === "cancelled" || filterMessage === "stale" || filterMessage === "failed")
       message = filterMessage;
-    else if (meta.committedFilters.some((filter) => filter.target === activeId && filter.preset === "invert"))
+    else if (
+      meta.committedFilters.some(
+        (filter) => filter.target === activeId && filter.preset === (filterPreset.value === "grayscale" ? "grayscale" : "invert"),
+      )
+    )
       message = "applied";
     else message = "ready";
 
     const t = drawingMessages[locale];
-    const statusKeys: Record<FilterMessage, "filterReady" | "filterPreviewing" | "filterCancelled" | "filterApplied" | "filterLocked" | "filterHidden" | "filterStale" | "filterFailed"> = {
+    const statusKeys: Record<FilterMessage, "filterReady" | "filterPreviewing" | "filterCancelled" | "filterAppliedInvert" | "filterAppliedGrayscale" | "filterLocked" | "filterHidden" | "filterStale" | "filterFailed"> = {
       ready: "filterReady",
       previewing: "filterPreviewing",
       cancelled: "filterCancelled",
-      applied: "filterApplied",
+      applied: filterPreset.value === "grayscale" ? "filterAppliedGrayscale" : "filterAppliedInvert",
       locked: "filterLocked",
       hidden: "filterHidden",
       stale: "filterStale",
       failed: "filterFailed",
     };
     const statusText = t[statusKeys[message]];
-    element("#filterStatus").textContent = statusText.replace("{name}", layerName);
+    const presetText = filterPreset.value === "grayscale" ? t.filterGrayscaleName : t.filterInvertName;
+    element("#filterStatus").textContent = statusText.replace("{name}", layerName).replace("{filter}", presetText);
   }
 
-  function previewInvert() {
+  function previewFilter() {
     const meta = engine.getDocumentMeta();
     const target = engine.getActiveLayer();
     const layer = meta.orderedLayers.find((entry) => entry.id === target);
@@ -242,7 +249,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       resetFilterPreview("stale");
     const result = engine.previewFilter({
       target,
-      preset: "invert",
+      preset: filterPreset.value === "grayscale" ? "grayscale" : "invert",
       intensity: element<HTMLInputElement>("#filterIntensity").valueAsNumber / 100,
     });
     if (!result.ok) {
@@ -285,9 +292,13 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   filterIntensity.oninput = () => {
     filterIntensityOutput.value = `${filterIntensity.value}%`;
     filterIntensityOutput.textContent = filterIntensityOutput.value;
-    if (filterPreviewTarget !== undefined) previewInvert();
+    if (filterPreviewTarget !== undefined) previewFilter();
   };
-  element<HTMLButtonElement>("#filterPreview").onclick = previewInvert;
+  filterPreset.onchange = () => {
+    if (filterPreviewTarget !== undefined) resetFilterPreview("cancelled");
+    renderFilterControls();
+  };
+  element<HTMLButtonElement>("#filterPreview").onclick = previewFilter;
   element<HTMLButtonElement>("#filterOriginal").onclick = () => {
     resetFilterPreview("cancelled");
     renderFilterControls();
@@ -339,7 +350,9 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     element<HTMLButtonElement>("#addLayer").textContent = t.addLayer;
     element("#layerLimitHint").textContent = t.layerLimit;
     element("#filterLegend").textContent = t.filterPanel;
-    element("#filterPreset").textContent = t.filterInvert;
+    element("#filterPresetLabel").textContent = t.filterPreset;
+    element("#filterInvertOption").textContent = t.filterInvert;
+    element("#filterGrayscaleOption").textContent = t.filterGrayscale;
     element("#filterIntensityLabel").textContent = t.filterIntensity;
     element("#filterHint").textContent = t.filterHint;
     element<HTMLButtonElement>("#filterPreview").textContent = t.filterPreview;

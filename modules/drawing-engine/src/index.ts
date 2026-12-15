@@ -1,5 +1,6 @@
 import {
   CommittedOperation,
+  DRAWING_ENGINE_VERSION,
   DrawingDocument,
   DrawingOperation,
   type LayerId,
@@ -204,7 +205,13 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     return tail && "stroke" in tail && !tail.stroke.last ? tail : undefined;
   }
   function validateFilter(payload: FilterOperation["payload"], trustedReplay: boolean): DrawingResult {
-    if (payload.preset !== "invert" || unfinishedStroke() || drag) return invalid;
+    if (
+      (payload.preset !== "invert" &&
+        (payload.preset !== "grayscale" || doc.engineVersion !== DRAWING_ENGINE_VERSION)) ||
+      unfinishedStroke() ||
+      drag
+    )
+      return invalid;
     const target = doc.orderedLayers.find((entry) => entry.id === payload.target);
     if (!target) return invalid;
     if (target.locked && !trustedReplay) return { ok: false, code: "locked" };

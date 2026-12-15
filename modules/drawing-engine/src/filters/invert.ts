@@ -2,18 +2,45 @@ import type { DrawingOperation, LayerId } from "@jackbox/types/drawing";
 
 export type FilterOperation = Extract<DrawingOperation, { kind: "filterApply" }>;
 type Filter = FilterOperation["payload"];
+export type FilterPipeline = { readonly kind: "rgb"; readonly filters: readonly Filter[] };
+export type ColorTable = Uint8Array | FilterPipeline;
+
+export function transformColor(table: ColorTable | undefined, red: number, green: number, blue: number) {
+  if (!table) return [red, green, blue] as const;
+  if (table instanceof Uint8Array)
+    return [table[red] ?? red, table[green] ?? green, table[blue] ?? blue] as const;
+  for (const filter of table.filters) {
+    if (filter.preset === "invert") {
+      red = Math.round(red + filter.intensity * (255 - 2 * red));
+      green = Math.round(green + filter.intensity * (255 - 2 * green));
+      blue = Math.round(blue + filter.intensity * (255 - 2 * blue));
+    } else if (filter.preset === "grayscale") {
+      const luminance = Math.round(0.299 * red + 0.587 * green + 0.114 * blue);
+      red = Math.round(red + filter.intensity * (luminance - red));
+      green = Math.round(green + filter.intensity * (luminance - green));
+      blue = Math.round(blue + filter.intensity * (luminance - blue));
+    }
+  }
+  return [red, green, blue] as const;
+}
 
 // Chain rounded bytes in commit order. Lookups never mutate the original layer.
-export function channelTable(target: LayerId, filters: readonly Filter[], preview?: Filter) {
+export function channelTable(
+  target: LayerId,
+  filters: readonly Filter[],
+  preview?: Filter,
+): ColorTable | undefined {
+  const applicable = filters.filter((filter) => filter.target === target);
+  if (preview?.target === target) applicable.push(preview);
+  if (applicable.some((filter) => filter.preset === "grayscale"))
+    return { kind: "rgb", filters: applicable } satisfies FilterPipeline;
   let table: Uint8Array | undefined;
   function append(filter: Filter) {
-    if (filter.target !== target) return;
     table ??= Uint8Array.from({ length: 256 }, (_, value) => value);
     table.forEach((value, i, bytes) => {
       bytes[i] = Math.round(value + filter.intensity * (255 - 2 * value));
     });
   }
-  for (const filter of filters) append(filter);
-  if (preview) append(preview);
+  for (const filter of applicable) if (filter.preset === "invert") append(filter);
   return table;
 }

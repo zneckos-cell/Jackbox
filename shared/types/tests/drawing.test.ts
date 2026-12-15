@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import {
   CommittedOperation,
+  DRAWING_ENGINE_VERSION,
   DrawingDocument,
   DrawingId,
   DrawingOperation,
@@ -104,6 +105,7 @@ function fixture() {
 
 test("D04/D05 document order is unique and filters target known layers", () => {
   assert.deepEqual(DrawingDocument.parse(doc), doc);
+  assert.equal(DrawingDocument.parse({ ...doc, engineVersion: DRAWING_ENGINE_VERSION }).engineVersion, "0.2.0");
   for (const patch of [
     { orderedLayers: [layer, layer] },
     { orderedLayers: [] },

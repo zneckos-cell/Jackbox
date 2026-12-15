@@ -1,5 +1,6 @@
 import type { DrawingOperation } from "@jackbox/types/drawing";
 import type { UniformBlend } from "./filters/uniform-blend.ts";
+import { transformColor, type ColorTable } from "./filters/invert.ts";
 import { floodFill } from "./tools/fill/flood.ts";
 
 export type Stroke = Extract<DrawingOperation, { kind: "stroke" }>["payload"];
@@ -22,7 +23,7 @@ const identity = Uint8Array.from({ length: 256 }, (_, value) => value);
 const MAX_CORRECTED_ROWS = 2048;
 const MIN_COLOR_MAP_PIXELS = 32_768;
 
-type Layer = { raster: Raster; opacity: number; table?: Uint8Array | undefined };
+type Layer = { raster: Raster; opacity: number; table?: ColorTable | undefined };
 
 export class Raster {
   readonly width: number;
@@ -132,19 +133,34 @@ export class Raster {
 
   // A repeated intensity change cannot affect holes in the same layer. Mixed
   // alpha or uncached holes require the exact unrounded compositor instead.
-  previewTop(source: Raster, table: Uint8Array, reuseHoles: boolean): boolean {
+  previewTop(source: Raster, table: ColorTable, reuseHoles: boolean): boolean {
     if (this.#raw === this.composite) this.#untrusted = true;
     const bytes = source.#raw;
     const out = this.composite;
+    if (table instanceof Uint8Array) {
+      for (let i = 0; i < bytes.length; i += 4) {
+        const alpha = bytes[i + 3];
+        if (alpha !== 255) {
+          if (reuseHoles && alpha === 0) continue;
+          return false;
+        }
+        out[i] = table[bytes[i] ?? 0] ?? 0;
+        out[i + 1] = table[bytes[i + 1] ?? 0] ?? 0;
+        out[i + 2] = table[bytes[i + 2] ?? 0] ?? 0;
+        out[i + 3] = 255;
+      }
+      return true;
+    }
     for (let i = 0; i < bytes.length; i += 4) {
       const alpha = bytes[i + 3];
       if (alpha !== 255) {
         if (reuseHoles && alpha === 0) continue;
         return false;
       }
-      out[i] = table[bytes[i] ?? 0] ?? 0;
-      out[i + 1] = table[bytes[i + 1] ?? 0] ?? 0;
-      out[i + 2] = table[bytes[i + 2] ?? 0] ?? 0;
+      const [red, green, blue] = transformColor(table, bytes[i] ?? 0, bytes[i + 1] ?? 0, bytes[i + 2] ?? 0);
+      out[i] = red;
+      out[i + 1] = green;
+      out[i + 2] = blue;
       out[i + 3] = 255;
     }
     return true;
@@ -154,6 +170,7 @@ export class Raster {
   // visible composite on opaque backgrounds. Never quantize a blended base.
   cacheOpaqueBase(layers: readonly Layer[], ordinaryRender = false): boolean {
     if (this.background[3] !== 255) return false;
+    if (layers.some(({ table }) => table && !(table instanceof Uint8Array))) return false;
     // Avoid scanning part of the prefix and then repeating that work in a full render.
     if (ordinaryRender && layers.some(({ raster, opacity }) =>
       raster.hasContent && opacity !== 0 && (opacity !== 1 || raster.mayHaveMixedAlpha)
@@ -201,7 +218,7 @@ export class Raster {
         if (alpha !== 255) return false;
         for (let c = i; c < i + 3; c++) {
           const value = bytes[c] ?? 0;
-          base[c] = table[value] ?? value;
+          base[c] = table instanceof Uint8Array ? table[value] ?? value : value;
         }
       }
     }
@@ -246,13 +263,16 @@ export class Raster {
 
   #channelMap(layers: readonly Layer[], offset: number) {
     const map = new Uint8ClampedArray(3 * 256);
+    const sources = layers.map(({ raster, opacity, table }) => ({
+      alpha: ((raster.#raw[offset + 3] ?? 0) / 255) * opacity,
+      color: transformColor(table, raster.#raw[offset] ?? 0, raster.#raw[offset + 1] ?? 0, raster.#raw[offset + 2] ?? 0),
+    }));
     for (let channel = 0; channel < 3; channel++) {
       for (let base = 0; base < 256; base++) {
         let value = base;
-        for (const { raster, opacity, table } of layers) {
-          const alpha = ((raster.#raw[offset + 3] ?? 0) / 255) * opacity;
-          const source = raster.#raw[offset + channel] ?? 0;
-          value = (table?.[source] ?? source) * alpha + value * (1 - alpha);
+        for (const { alpha, color } of sources) {
+          const source = color[channel] ?? 0;
+          value = source * alpha + value * (1 - alpha);
         }
         map[channel * 256 + base] = value;
       }
@@ -434,12 +454,12 @@ export class Raster {
     } else this.recompose([top], undefined, true);
   }
 
-  previewOverOpaque(source: Raster, table: Uint8Array, blend?: Uint8ClampedArray, opacity = 1) {
+  previewOverOpaque(source: Raster, table: ColorTable, blend?: Uint8ClampedArray, opacity = 1) {
     if (this.#raw === this.composite) this.#untrusted = true;
     const bytes = source.#raw;
     const out = this.composite;
     const base = this.#raw;
-    if (blend) {
+    if (blend && table instanceof Uint8Array) {
       for (let i = 0; i < bytes.length; i += 4) {
         out[i] = blend[((table[bytes[i] ?? 0] ?? 0) << 8) | (base[i] ?? 0)] ?? 0;
         out[i + 1] = blend[((table[bytes[i + 1] ?? 0] ?? 0) << 8) | (base[i + 1] ?? 0)] ?? 0;
@@ -448,13 +468,37 @@ export class Raster {
       }
       return;
     }
+    if (table instanceof Uint8Array) {
+      for (let i = 0; i < bytes.length; i += 4) {
+        const alpha = ((bytes[i + 3] ?? 0) / 255) * opacity;
+        const under = 1 - alpha;
+        out[i] = (table[bytes[i] ?? 0] ?? 0) * alpha + (base[i] ?? 0) * under;
+        out[i + 1] = (table[bytes[i + 1] ?? 0] ?? 0) * alpha + (base[i + 1] ?? 0) * under;
+        out[i + 2] = (table[bytes[i + 2] ?? 0] ?? 0) * alpha + (base[i + 2] ?? 0) * under;
+        out[i + 3] = 255;
+      }
+      return;
+    }
     for (let i = 0; i < bytes.length; i += 4) {
+      const [sourceRed, sourceGreen, sourceBlue] = transformColor(
+        table,
+        bytes[i] ?? 0,
+        bytes[i + 1] ?? 0,
+        bytes[i + 2] ?? 0,
+      );
+      if (blend) {
+        out[i] = blend[(sourceRed << 8) | (base[i] ?? 0)] ?? 0;
+        out[i + 1] = blend[(sourceGreen << 8) | (base[i + 1] ?? 0)] ?? 0;
+        out[i + 2] = blend[(sourceBlue << 8) | (base[i + 2] ?? 0)] ?? 0;
+        out[i + 3] = 255;
+        continue;
+      }
       // Base alpha and output alpha are both exactly 1 for every input byte.
       const alpha = ((bytes[i + 3] ?? 0) / 255) * opacity;
       const under = 1 - alpha;
-      out[i] = (table[bytes[i] ?? 0] ?? 0) * alpha + (base[i] ?? 0) * under;
-      out[i + 1] = (table[bytes[i + 1] ?? 0] ?? 0) * alpha + (base[i + 1] ?? 0) * under;
-      out[i + 2] = (table[bytes[i + 2] ?? 0] ?? 0) * alpha + (base[i + 2] ?? 0) * under;
+      out[i] = sourceRed * alpha + (base[i] ?? 0) * under;
+      out[i + 1] = sourceGreen * alpha + (base[i + 1] ?? 0) * under;
+      out[i + 2] = sourceBlue * alpha + (base[i + 2] ?? 0) * under;
       out[i + 3] = 255;
     }
   }
@@ -485,9 +529,21 @@ export class Raster {
           const redByte = raster.#raw[i] ?? 0;
           const greenByte = raster.#raw[i + 1] ?? 0;
           const blueByte = raster.#raw[i + 2] ?? 0;
-          const sourceRed = (table?.[redByte] ?? redByte) * sourceAlpha;
-          const sourceGreen = (table?.[greenByte] ?? greenByte) * sourceAlpha;
-          const sourceBlue = (table?.[blueByte] ?? blueByte) * sourceAlpha;
+          let filteredRed: number, filteredGreen: number, filteredBlue: number;
+          if (table instanceof Uint8Array) {
+            filteredRed = table[redByte] ?? redByte;
+            filteredGreen = table[greenByte] ?? greenByte;
+            filteredBlue = table[blueByte] ?? blueByte;
+          } else if (table) {
+            [filteredRed, filteredGreen, filteredBlue] = transformColor(table, redByte, greenByte, blueByte);
+          } else {
+            filteredRed = redByte;
+            filteredGreen = greenByte;
+            filteredBlue = blueByte;
+          }
+          const sourceRed = filteredRed * sourceAlpha;
+          const sourceGreen = filteredGreen * sourceAlpha;
+          const sourceBlue = filteredBlue * sourceAlpha;
           const under = 1 - sourceAlpha;
           // Over an opaque base every intermediate alpha remains exactly one.
           // Keep the original operation order and clamp only after the last layer.

@@ -72,7 +72,8 @@ export function drawingPage(locale: Locale, styles: string, nonce: string) {
  </fieldset>
  <fieldset id="filterPanel" class="layer-panel filter-panel">
  <legend id="filterLegend">${t.filterPanel}</legend>
- <p id="filterPreset">${t.filterInvert}</p>
+ <label><span id="filterPresetLabel">${t.filterPreset}</span>
+ <select id="filterPreset"><option id="filterInvertOption" value="invert">${t.filterInvert}</option><option id="filterGrayscaleOption" value="grayscale">${t.filterGrayscale}</option></select></label>
  <label><span id="filterIntensityLabel">${t.filterIntensity}</span>
  <input id="filterIntensity" type="range" min="0" max="100" step="1" value="100" aria-describedby="filterHint filterStatus">
  <output id="filterIntensityOutput" for="filterIntensity">100%</output></label>

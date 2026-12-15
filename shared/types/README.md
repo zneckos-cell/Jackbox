@@ -1,6 +1,6 @@
 # types
 
-Samordnaren äger `@jackbox/types` 0.1.0. Detta är ett privat kontrakt godkänt för fas 0. Läs [CONTRACTS](../../docs/CONTRACTS.md) och [AGENTS](AGENTS.md). Kör `pnpm check` i roten före användning. Andra paket behöver ett samordnat `workspace:*`-beroende.
+Samordnaren äger `@jackbox/types` 0.2.0. Detta är en privat lokal kontraktsprototyp för ritmotorns 0.2.0 med migration för 0.1-dokument; server- och synkbruk är öppet enligt [ADR 0011](../../docs/decisions/0011-local-grayscale-filter.md). Läs [CONTRACTS](../../docs/CONTRACTS.md) och [AGENTS](AGENTS.md). Kör `pnpm check` i roten före användning. Andra paket behöver ett samordnat `workspace:*`-beroende.
 
 ```ts
 import { RoomSnapshot } from "@jackbox/types";

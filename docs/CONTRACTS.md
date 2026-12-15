@@ -1,6 +1,6 @@
-# Samarbetskontrakt · 0.1.0 godkänt av Robert för fas 0
+# Samarbetskontrakt · 0.2.0 lokal utökning för ritmotorn
 
-Samordnaren äger [källan](../shared/types/src/index.ts). **BESLUTAT 2026-12-13** gäller version 0.1.0 med, `schemaVersion = 1` och `formatVersion = 1`. Inga äldre lagrade data behöver migreras. Före varje inkompatibel ändring krävs ny version, migreringsanteckning, fixtures och samordning. Okända versioner avvisas. Paketet är privat. Inget har skickats till ett paketregister.
+Samordnaren äger [källan](../shared/types/src/index.ts). **Fas 0-kontraktet 0.1.0 godkändes av Robert 2026-12-13** med `schemaVersion = 1` och `formatVersion = 1`. Den lokala kompatibilitetsutökningen 0.2.0 lägger till `DrawingDocument.engineVersion = 0.2.0` och bevarar läsning av 0.1.0-dokument. Gråskala finns redan i operationens preset-enum, så payload och `formatVersion` ändras inte. Engine 0.2 skriver gråskala endast i dokument 0.2; engine 0.1 avvisar det nyare dokumentet. Ingen server-/nätverkskapacitet förhandlas ännu. Se [ADR 0011](decisions/0011-local-grayscale-filter.md). Paketet är privat. Inget har skickats till ett paketregister.
 
 ## Kodens omfattning i denna version
 
