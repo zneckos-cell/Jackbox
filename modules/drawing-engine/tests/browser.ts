@@ -93,6 +93,15 @@ try {
   assert.equal(tap.payload.points[0]?.y, 0.5);
   assert.equal((await info()).meta.width, 1920);
   console.log("Pointer checks passed", browser.version());
+  const png = await page.evaluate(() => window.probe.exportPngPixels());
+  assert.deepEqual(png.dimensions, [4, 3]);
+  assert.deepEqual(png.hiddenPixel, [0, 255, 255, 255]);
+  assert.deepEqual(png.previewBeforeExport, "#808080ff");
+  assert.deepEqual(png.previewAfterExport, png.previewBeforeExport);
+  assert.deepEqual(png.visiblePixel, [0, 0, 255, 255]);
+  assert.deepEqual(png.signature, [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(png.revisionUnchanged, true);
+  console.log("PNG export checks passed");
   assert.deepEqual(errors, []);
   const touch = await page.context().newCDPSession(page);
   // D02: move the existing tap at (0.25, 0.5) into the center of the cropped view.

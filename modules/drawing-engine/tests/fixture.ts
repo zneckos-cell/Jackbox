@@ -108,6 +108,80 @@ function measurePreview(engine: typeof pen, target: LayerId, ctx: CanvasRenderin
   }
 }
 export const probe = {
+  async exportPngPixels() {
+    const meta = DrawingDocument.parse({
+      drawingId: crypto.randomUUID(),
+      formatVersion: 1,
+      engineVersion: "0.1.0",
+      revision: 0,
+      width: 4,
+      height: 3,
+      background: "#ffffffff",
+      committedFilters: [],
+      orderedLayers: [
+        { id: crypto.randomUUID(), name: "Bottom", locked: false, visible: true, opacity: 1, blendMode: "normal" },
+      ],
+    });
+    const engine = createPenDocument(meta);
+    const bottom = meta.orderedLayers[0]?.id;
+    const top = LayerId.parse(crypto.randomUUID());
+    if (!bottom) throw Error("layer");
+    function apply(kind: string, payload: object) {
+      const operation = DrawingOperation.parse({
+        formatVersion: meta.formatVersion,
+        drawingId: meta.drawingId,
+        opId: OperationId.parse(crypto.randomUUID()),
+        baseRevision: engine.getDocumentMeta().revision,
+        kind,
+        payload,
+      });
+      if (!engine.applyOperation(operation).ok) throw Error(`operation:${kind}`);
+    }
+    apply("fill", { layerId: bottom, at: { x: 0, y: 0, pressure: 1 }, color: "#ff0000ff", tolerance: 0 });
+    apply("layerCreate", { id: top, name: "Top" });
+    apply("fill", { layerId: top, at: { x: 0, y: 0, pressure: 1 }, color: "#0000ffff", tolerance: 0 });
+    apply("layerVisibility", { layerId: top, visible: false });
+    apply("filterApply", { target: bottom, preset: "invert", intensity: 1 });
+    const preview = engine.previewFilter({ target: bottom, preset: "invert", intensity: 0.5 });
+    if (!preview.ok) throw Error(`preview:${preview.code}`);
+    const previewBeforeExport = engine.sampleColor({ x: 0.5, y: 0.5 });
+    const hiddenRevision = engine.getDocumentMeta().revision;
+    const hidden = await engine.exportPNG();
+    if (!hidden.ok) throw Error(`export:${hidden.code}`);
+    const hiddenRevisionAfterExport = engine.getDocumentMeta().revision;
+    const hiddenImage = await createImageBitmap(new Blob([Uint8Array.from(hidden.value).buffer], { type: "image/png" }));
+    const hiddenSurface = new OffscreenCanvas(hiddenImage.width, hiddenImage.height);
+    const hiddenContext = hiddenSurface.getContext("2d");
+    if (!hiddenContext) throw Error("context");
+    hiddenContext.drawImage(hiddenImage, 0, 0);
+    const hiddenPixel = [...hiddenContext.getImageData(1, 1, 1, 1).data];
+    hiddenImage.close();
+    const previewAfterExport = engine.sampleColor({ x: 0.5, y: 0.5 });
+
+    apply("layerVisibility", { layerId: top, visible: true });
+    const visibleRevision = engine.getDocumentMeta().revision;
+    const visible = await engine.exportPNG();
+    if (!visible.ok) throw Error(`export:${visible.code}`);
+    const visibleRevisionAfterExport = engine.getDocumentMeta().revision;
+    const visibleImage = await createImageBitmap(new Blob([Uint8Array.from(visible.value).buffer], { type: "image/png" }));
+    const visibleSurface = new OffscreenCanvas(visibleImage.width, visibleImage.height);
+    const visibleContext = visibleSurface.getContext("2d");
+    if (!visibleContext) throw Error("context");
+    visibleContext.drawImage(visibleImage, 0, 0);
+    const visiblePixel = [...visibleContext.getImageData(1, 1, 1, 1).data];
+    const dimensions = [visibleImage.width, visibleImage.height];
+    visibleImage.close();
+    return {
+      dimensions,
+      hiddenPixel,
+      previewBeforeExport,
+      previewAfterExport,
+      visiblePixel,
+      signature: [...visible.value.slice(0, 8)],
+      revisionUnchanged:
+        hiddenRevisionAfterExport === hiddenRevision && visibleRevisionAfterExport === visibleRevision,
+    };
+  },
   profileArea(count: number, columns: number, rows: number, patchFirst = false, forceLegacyRows = false) {
     const surface = document.createElement("canvas");
     surface.width = 1920;

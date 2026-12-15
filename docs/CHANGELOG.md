@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Lokal PNG-export
+
+* Ritmotorns `exportPNG()` avbildar den synliga lagerkompositionen utan att ändra historik eller revision. Det lokala ritprovet erbjuder en svensk/engelsk nedladdningsknapp med status för lyckad export och fel. Ritmotorns Edge-prov verifierar PNG-signatur, dimensioner, lagerdöljning, filterpixlar och revisionsstabilitet. Webbens Edge-prov verifierar filnamn, MIME-typ, 1920×1080-pixlar och översatt knapp. `pnpm --filter @jackbox/drawing-engine run check:module` passerade (95/95), `pnpm --filter @jackbox/drawing-engine run test:browser` passerade och `pnpm --filter @jackbox/web run check:module` passerade (5/5); `pnpm --filter @jackbox/web run test:browser` passerade (14/14) i Edge 159. Redigerbart projektformat, lista och import/öppning återstår. Fysisk mobil är inte verifierad.
+
 ## 2026-12-15 | Ritmotor · flerfärg och sammanhängande input
 
 * `D05_PROFILE=continuous` mäter tjugo sekventiella, committade pennkurvor med 1, 2, 4 och 8 färger vid 5/10/20 lager. Kandidat och forcerad radreserv växlar ordning, och tre bildkontroller per pass matchar byte för byte. I tre separata Edge 159-processer använde enfärgsserien kartan 20/20 gånger; flerfärgsserierna använde den först och tog sedan reservvägen efter tredje råfärgen. Ett sent tredje färgvärde gav 19 kartor följt av exakt reservväg. Vid 20 lager låg enfärgad render-p50 på 7,2–9,7/12,8–15,7 ms (karta/radreserv); två till åtta färger låg ungefär lika mellan vägarna och varierade mer mellan processer. Den sena reservvägens p50 matchade radreferensen inom 0,1 ms i dessa prov. Input-p50 låg runt 0,5–0,6 ms per kurva. `check:module` passerade (95/95) och browser-smoket gick igenom. Render-p95 är max av 16 sampel i dessa rapporter; vid 20 lager nådde maxvärden 54–80 ms. Det är syntetisk Edge-desktopdata och visar inte stabila 60 FPS. Äldre mobil saknas.

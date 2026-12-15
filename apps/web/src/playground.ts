@@ -30,6 +30,8 @@ const textError = element("#textError");
 const hint = element("#toolHint");
 const undo = element<HTMLButtonElement>("#undo");
 const redo = element<HTMLButtonElement>("#redo");
+const exportPng = element<HTMLButtonElement>("#exportPng");
+const exportPngStatus = element("#exportPngStatus");
 const language = element<HTMLButtonElement>("#language");
 // One local scratchpad per browser origin. Never share keys with a game room.
 const scope = "web-playground";
@@ -286,6 +288,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     language.lang = locale === "sv" ? "en" : "sv";
     undo.textContent = t.undo;
     redo.textContent = t.redo;
+    exportPng.textContent = t.exportPng;
+    exportPngStatus.textContent = "";
     for (const key of ["clear", "clearQuestion", "clearHint", "cancel", "confirmClear"] as const)
       element(`#${key}`).textContent = t[key];
     element("#textLabel").textContent = t.textLabel;
@@ -781,6 +785,29 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   element("#confirmClear").onclick = () => {
     clearDialog.close();
     if (engine.clear().ok) view.refresh();
+  };
+  exportPng.onclick = async () => {
+    exportPng.disabled = true;
+    exportPngStatus.textContent = "";
+    try {
+      const result = await engine.exportPNG();
+      if (!result.ok) throw Error("pngExportFailed");
+      const blob = new Blob([Uint8Array.from(result.value).buffer], { type: "image/png" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `drawing-${drawingId}.png`;
+      link.hidden = true;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      exportPngStatus.textContent = drawingMessages[locale].exportPngDone;
+    } catch {
+      exportPngStatus.textContent = drawingMessages[locale].exportPngFailed;
+    } finally {
+      exportPng.disabled = false;
+    }
   };
   undo.onclick = () => {
     if (engine.undo().ok) view.refresh();

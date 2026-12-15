@@ -4,6 +4,63 @@ import { chromium } from "playwright-core";
 import { roomFixture } from "@jackbox/types/testing";
 import { startPreview } from "../src/preview.ts";
 
+test("D07 exports the visible drawing as a localized PNG download", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    const target = window as Window & { lastExport?: Blob };
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => {
+      if (blob instanceof Blob) target.lastExport = blob;
+      return create(blob);
+    };
+  });
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  const canvas = page.locator("canvas");
+  await page.locator("#color").fill("#ff0000");
+  await page.locator("#tool").selectOption("fill");
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  await canvas.click({ position: { x: box.width / 2, y: box.height / 2 } });
+  await page.locator('#notice[data-state="saved"]').waitFor();
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Exportera PNG" }).click();
+  const download = await downloadPromise;
+  assert.equal(download.suggestedFilename(), "drawing-e990b8a8-88e6-40a0-81d0-c11a4d214123.png");
+  assert.equal(await page.locator("#exportPngStatus").innerText(), "PNG-bilden har exporterats.");
+  const result = await page.evaluate(async () => {
+    const blob = (window as Window & { lastExport?: Blob }).lastExport;
+    if (!blob) throw Error("missingExport");
+    const image = await createImageBitmap(blob);
+    const surface = document.createElement("canvas");
+    surface.width = image.width;
+    surface.height = image.height;
+    const context = surface.getContext("2d");
+    if (!context) throw Error("context");
+    context.drawImage(image, 0, 0);
+    const pixel = [...context.getImageData(960, 540, 1, 1).data];
+    image.close();
+    return { type: blob.type, dimensions: [surface.width, surface.height], pixel };
+  });
+  assert.equal(result.type, "image/png");
+  assert.deepEqual(result.dimensions, [1920, 1080]);
+  assert.deepEqual(result.pixel, [255, 0, 0, 255]);
+  await page.locator("#language").click();
+  assert.equal(await page.getByRole("button", { name: "Export PNG" }).count(), 1);
+  assert.deepEqual(errors, []);
+});
+
 test("D05 invert preview, original, commit and history survive journal reload", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());

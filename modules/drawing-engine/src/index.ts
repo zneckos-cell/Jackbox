@@ -15,7 +15,7 @@ import { renderShape } from "./tools/shapes/render.ts";
 
 type PenDocument = Pick<
   DrawingEngine,
-  "getDocumentMeta" | "render" | "applyOperation" | "onCommittedOperation" | "replay" | "undo" | "redo"
+  "getDocumentMeta" | "render" | "applyOperation" | "onCommittedOperation" | "replay" | "undo" | "redo" | "exportPNG"
 > & {
   previewFilter(payload: FilterOperation["payload"]): DrawingResult;
   cancelFilterPreview(): void;
@@ -410,6 +410,42 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
     compositeDirty = false;
     return compositeRaster;
   }
+  async function exportPNG(): Promise<DrawingResult<Uint8Array>> {
+    const exportFailure: DrawingResult<Uint8Array> = { ok: false, code: "invalidOperation" };
+    try {
+      const exportRaster = new Raster(doc.width, doc.height, doc.background);
+      const exportLayers = doc.orderedLayers.flatMap((meta) => {
+        const raster = rasters.get(meta.id);
+        return meta.visible && raster
+          ? [{ raster, opacity: meta.opacity, table: channelTable(meta.id, doc.committedFilters) }]
+          : [];
+      });
+      exportRaster.recompose(exportLayers);
+      if (typeof OffscreenCanvas !== "undefined") {
+        const surface = new OffscreenCanvas(doc.width, doc.height);
+        const context = surface.getContext("2d");
+        if (!context) return exportFailure;
+        exportRaster.render(context);
+        const blob = await surface.convertToBlob({ type: "image/png" });
+        if (blob.type !== "image/png") return exportFailure;
+        return { ok: true, value: new Uint8Array(await blob.arrayBuffer()) };
+      }
+      if (typeof document !== "undefined") {
+        const surface = document.createElement("canvas");
+        surface.width = doc.width;
+        surface.height = doc.height;
+        const context = surface.getContext("2d");
+        if (!context) return exportFailure;
+        exportRaster.render(context);
+        const blob = await new Promise<Blob | null>((resolve) => surface.toBlob(resolve, "image/png"));
+        if (blob?.type !== "image/png") return exportFailure;
+        return { ok: true, value: new Uint8Array(await blob.arrayBuffer()) };
+      }
+      return { ok: false, code: "unsupportedVersion" };
+    } catch {
+      return exportFailure;
+    }
+  }
   return {
     previewFilter(payload) {
       const parsed = DrawingOperation.safeParse({ ...envelope(), kind: "filterApply", payload });
@@ -434,6 +470,7 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       return ok;
     },
     render: (target) => visibleRaster().render(target),
+    exportPNG,
     onCommittedOperation(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

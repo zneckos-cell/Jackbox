@@ -90,7 +90,9 @@ ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</optio
  <button id="undo" disabled>${t.undo}</button>
  <button id="redo" disabled>${t.redo}</button>
  <button id="clear" disabled>${t.clear}</button>
+ <button id="exportPng" type="button">${t.exportPng}</button>
  </div>
+ <p id="exportPngStatus" role="status" aria-live="polite"></p>
  <dialog id="clearDialog" aria-labelledby="clearQuestion" aria-describedby="clearHint">
  <h2 id="clearQuestion">${t.clearQuestion}</h2>
  <p id="clearHint">${t.clearHint}</p>

@@ -48,6 +48,8 @@ Föreslagen omfattning:
 
 ## Dokumentformat och export
 Versionerat eget projektformat som bevarar alla rasterlager, lås och filter, ordning, namn, storlek och dokumentversion. Ritmotor kan exportera till PNG (slutbild) med riktig sammansättning inklusive synliga lager; osynliga lager ingår ej i PNG. Sparad final har fast revision; inget redigerande efter tidsgränsen. Studio exporterar PNG och redigerbart projekt, kan öppna egna säkra projekt efter schema-, storleks- och resursvalidering. Studio får ha fri storlek och en framtida separat importfunktion; aldrig läck in i tävlingsspel. Inga godtyckliga externa SVG/script/HTML. Lås spelversionen av dokumentet till en kompatibel motorversion.
+
+**Lokal status · 2026-12-15:** `exportPNG()` och det lokala ritprovets nedladdningsknapp täcker PNG-slutbilden. Exporten använder sparade filter och synliga lager och lämnar tillfälliga verktygs-/filterförhandsvisningar utanför filen; revision och historik ändras inte. Edge 159 verifierar PNG-byte och webbnedladdning. Detta täcker inte versionerat redigerbart projektformat, projektlista, import/öppning eller en fristående studio.
 ## Studio (FÖRSLAG, planerad)
 Från startsidan: "Ritstudio", rita utan timer/rum/röstning. Samma drawing-ui och motor. Lokal automatisk sparning och listade projekt, nytt projekt, öppna eget redigerbart format och exportera. Gäster lokal lagring, konton kan senare synka projekt med samtycke. Fortsätt på egen teckning efter avslutat spel via en separat kopia; finalresultatet ändras inte.
 

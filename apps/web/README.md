@@ -55,3 +55,7 @@ Välj Text, skriv en rad, välj färg och textstorlek och tryck på ritytan vid 
 Efter avslutat drag, form, fyllning, textplacering, ångra eller gör om köas en asynkron sparning med motorns journal i IndexedDB. Vänta tills sparningen bekräftats innan sidan laddas om. Återställningen använder motorns validerade återspelning. Vid skrivfel finns bilden kvar i minnet och nästa ändring ger ett nytt sparförsök. Ett läsfel startar en tom rityta med sparande avstängt för att skydda tidigare data.
 
 Samtidiga flikar kan ge konflikt. Motorn nekar överskrivning av en avvikande historik. Ingen automatisk sammanslagning görs. Lagringskvot och nekad läsning testas med simulerade fel. Verklig kvotbrist, flikkrasch och prestanda med långa historiker återstår.
+
+## PNG-export
+
+**Exportera PNG** laddar ned den aktuella synliga lagerkompositionen som en PNG-fil. Dolda lager följer inte med, medan sparade filter redan ingår i synliga pixlar. Knapp, bekräftelse och felstatus finns på svenska och engelska. Exporten ändrar inte den lokala journalen. Webbprovet kontrollerar nedladdningsnamn, MIME-typ, dimensioner och pixlar i Edge. Redigerbart projektformat, projektlista och öppna/importera projekt ingår inte ännu.
