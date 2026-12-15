@@ -25,6 +25,10 @@ export type MockReconnectResult =
   | { ok: true; room: RoomSnapshotType; playerId: PlayerId }
   | { ok: false; errorCode: ErrorCode };
 
+export type MockCommandResult =
+  | { ok: true; room: RoomSnapshotType; hasStartConsensus: boolean }
+  | { ok: false; errorCode: ErrorCode };
+
 /**
  * In-memory fixture for room membership and reconnect tests. It is not a server,
  * credential issuer, or security boundary; credentials live only in this process.
@@ -44,6 +48,31 @@ export function createMockMembershipFixture(initialRoom: RoomSnapshotType, initi
     credentials.set(credential, playerId);
     credentialsByPlayer.set(playerId, credential);
     return credential;
+  }
+
+  function credentialFor(playerId: PlayerId): MockMemberSession | null {
+    const player = room.players.find((candidate) => candidate.playerId === playerId);
+    if (!player?.connected) return null;
+    const credential = credentialsByPlayer.get(playerId) ?? issueCredential(playerId);
+    return { playerId, credential };
+  }
+
+  function view(credential: MockMembershipCredential): MockReconnectResult {
+    const playerId = credentials.get(credential);
+    const player = playerId ? room.players.find((candidate) => candidate.playerId === playerId) : undefined;
+    if (!playerId || !player?.connected) return { ok: false, errorCode: "denied" };
+    return { ok: true, room: snapshot(), playerId };
+  }
+
+  function command(credential: MockMembershipCredential, input: unknown): MockCommandResult {
+    const playerId = credentials.get(credential);
+    const player = playerId ? room.players.find((candidate) => candidate.playerId === playerId) : undefined;
+    if (!playerId || !player?.connected) return { ok: false, errorCode: "denied" };
+    const result = applyMockLobbyCommand({ room, locked }, playerId, input);
+    if (typeof result === "string") return { ok: false, errorCode: result };
+    room = result.room;
+    locked = result.locked;
+    return { ok: true, room: snapshot(), hasStartConsensus: hasStartConsensus(room) };
   }
 
   function join(code: string, nickname: string): MockJoinResult {
@@ -144,6 +173,9 @@ export function createMockMembershipFixture(initialRoom: RoomSnapshotType, initi
 
   return {
     join,
+    credentialFor,
+    view,
+    command,
     disconnect,
     reconnect,
     kick,

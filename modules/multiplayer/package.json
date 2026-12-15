@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Pure lobby rules for the private game platform",
   "scripts": {
-    "check:module": "biome lint --error-on-warnings src tests package.json tsconfig.json && tsc --noEmit && tsc && node --test dist/tests/lobby.test.js dist/tests/reconnect.test.js"
+    "check:module": "biome lint --error-on-warnings src tests package.json tsconfig.json && tsc --noEmit && tsc && node --test dist/tests/lobby.test.js dist/tests/reconnect.test.js",
+    "test:browser": "tsc && node --test dist/tests/multiclient.browser.test.js"
   },
   "dependencies": {
     "@jackbox/types": "workspace:*"
