@@ -410,14 +410,6 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
       }
       return previewRaster;
     }
-    // Normal-only fast paths assume source-over and an opaque cached prefix.
-    if (layers.some((layer) => layer.blendMode !== "normal")) {
-      for (const raster of rasters.values()) raster.consumeDirtyBounds();
-      compositeRaster.recompose(layers);
-      compositeDirty = false;
-      resetPreviewCache();
-      return compositeRaster;
-    }
     let dirty: RasterBounds | undefined;
     if (!compositeDirty) {
       for (const raster of rasters.values()) {
@@ -433,6 +425,14 @@ export function createPenDocument(initial: DrawingDocument): PenDocument {
           : bounds;
       }
     } else for (const raster of rasters.values()) raster.consumeDirtyBounds();
+    // Normal-only fast paths assume source-over and an opaque cached prefix.
+    // Blend modes can still reuse the output outside changed raster bounds.
+    if (layers.some((layer) => layer.blendMode !== "normal")) {
+      if (compositeDirty || dirty) compositeRaster.recompose(layers, compositeDirty ? undefined : dirty);
+      compositeDirty = false;
+      resetPreviewCache();
+      return compositeRaster;
+    }
     if (compositeDirty || dirty) {
       const top = layers.at(-1);
       const target = filterPreview?.payload.target;
