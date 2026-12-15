@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Ritmotor · flerfärg och sammanhängande input
+
+* `D05_PROFILE=continuous` mäter tjugo sekventiella, committade pennkurvor med 1, 2, 4 och 8 färger vid 5/10/20 lager. Kandidat och forcerad radreserv växlar ordning, och tre bildkontroller per pass matchar byte för byte. I tre separata Edge 159-processer använde enfärgsserien kartan 20/20 gånger; flerfärgsserierna använde den först och tog sedan reservvägen efter tredje råfärgen. Ett sent tredje färgvärde gav 19 kartor följt av exakt reservväg. Vid 20 lager låg enfärgad render-p50 på 7,2–9,7/12,8–15,7 ms (karta/radreserv); två till åtta färger låg ungefär lika mellan vägarna och varierade mer mellan processer. Den sena reservvägens p50 matchade radreferensen inom 0,1 ms i dessa prov. Input-p50 låg runt 0,5–0,6 ms per kurva. `check:module` passerade (95/95) och browser-smoket gick igenom. Render-p95 är max av 16 sampel i dessa rapporter; vid 20 lager nådde maxvärden 54–80 ms. Det är syntetisk Edge-desktopdata och visar inte stabila 60 FPS. Äldre mobil saknas.
+
 ## 2026-12-15 | Ritmotor · lägre tröskel för tvåfärgskarta
 
 * Commit `8971394` sänker på `codex/d05-pen-small-maps` kartgränsen för ett betrott, ensamt ändrat raster från 65 536 till 32 768 pixlar i korrigeringsintervallen. `D05_PROFILE=input` räknar nu intervallens samlade pixelbredd, inte antal radanrop. Pennkurvan omfattar 38 227 intervallpixlar per preview; två separata Edge 159-processer med tolv mätningar per väg gav pennans render-p95-intervall 10,9–13,0/10,4–10,5 ms vid 5 lager, 11,0–13,0/7,5–9,9 ms vid 10 och 12,6–14,6/8,2–9,7 ms vid 20 (tvingad radväg/kandidat). Kandidaten aktiverade kartan i samtliga 15 anrop per profil; bytejämförelser matchade radvägen. Brush-guarden fortsatte hoppa över färgskanningen. Fyllningsprofilens karta förblev exakt. Se [ADR 0008](decisions/0008-two-color-map-threshold.md).

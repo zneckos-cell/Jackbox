@@ -475,6 +475,131 @@ export const probe = {
       engine.cancelFilterPreview();
     }
   },
+  profileContinuousInput(colorCount: 1 | 2 | 4 | 8, layerCount: 5 | 10 | 20 = 10, thirdColorAtEnd = false) {
+    if (thirdColorAtEnd && colorCount !== 2) throw Error("lateThirdColorCount");
+    const width = 1920, height = 1080, strokeCount = 20, warmup = 4;
+    const surface = document.createElement("canvas");
+    surface.width = width;
+    surface.height = height;
+    const ctx = surface.getContext("2d");
+    if (!ctx) throw Error("context");
+    const ids = Array.from({ length: layerCount }, () => LayerId.parse(crypto.randomUUID()));
+    const targetIndex = Math.floor((layerCount - 1) / 2);
+    const target = ids[targetIndex];
+    if (!target) throw Error("target");
+    const initial = DrawingDocument.parse({
+      ...documentMeta,
+      drawingId: crypto.randomUUID(),
+      width,
+      height,
+      revision: 0,
+      background: "#ffffffff",
+      orderedLayers: ids.map((id, i) => ({
+        id, name: String(i), visible: true, locked: false, opacity: 1, blendMode: "normal",
+      })),
+    });
+    const engine = createPenDocument(initial);
+    const applyFill = (layerId: LayerId, color: string) => {
+      const operation = DrawingOperation.parse({
+        formatVersion: 1, drawingId: initial.drawingId, opId: crypto.randomUUID(),
+        baseRevision: engine.getDocumentMeta().revision, kind: "fill",
+        payload: { layerId, at: { x: 0, y: 0, pressure: 1 }, color, tolerance: 0 },
+      });
+      if (!engine.applyOperation(operation).ok) throw Error("layerFill");
+    };
+    for (const [i, id] of ids.entries()) {
+      if (!id) throw Error("layer");
+      const color = i < targetIndex ? ["#17324dff", "#28435eff", "#394f6fff", "#4a5b80ff"][i % 4] : i === targetIndex ? "#172a43ff" : `#${(30 + (i % 20)).toString(16).padStart(2, "0")}557322`;
+      if (!color) throw Error("layerColor");
+      applyFill(id, color);
+    }
+    if (!engine.selectLayer(target).ok) throw Error("selectLayer");
+
+    type ColorMethod = (this: Raster) => { first: number; second: number } | null | undefined;
+    const colorHost = Raster.prototype as unknown as { editColorOffsets: ColorMethod };
+    const originalColorMethod = colorHost.editColorOffsets;
+    const originalRecompose = Raster.prototype.recompose;
+    let candidateMaps = 0, candidateScans = 0, rejectedScans = 0;
+    let candidateRows = 0, fallbackRows = 0, candidatePixels = 0, fallbackPixels = 0;
+    colorHost.editColorOffsets = function () {
+      const result = originalColorMethod.call(this);
+      candidateScans++;
+      if (result) candidateMaps++;
+      else if (result === undefined) rejectedScans++;
+      return result;
+    };
+    const countedColorMethod = colorHost.editColorOffsets;
+    Raster.prototype.recompose = function (layers, bounds, base) {
+      if (bounds) correctedPixels += bounds.right - bounds.left + 1;
+      return originalRecompose.call(this, layers, bounds, base);
+    };
+    const strokeTimes: number[] = [], candidateRender: number[] = [], fallbackRender: number[] = [];
+    const candidateTotal: number[] = [], fallbackTotal: number[] = [];
+    let correctedPixels = 0;
+    const palette = ["#ee5533ff", "#38a95fff", "#3656e8ff", "#e1bd35ff", "#a840cfff", "#28b9b9ff", "#dc8733ff", "#4854b8ff"];
+    try {
+      for (let pass = 0; pass < strokeCount; pass++) {
+        const color = palette[thirdColorAtEnd ? (pass === strokeCount - 1 ? 1 : 0) : pass % colorCount];
+        if (!color || !engine.setTool({ tool: "pen", layerId: target, color, sizePx: 9 }).ok) throw Error("setTool");
+        const point = (x: number, y: number) => ({ x: x / (width - 1), y: y / (height - 1), pressure: 1 });
+        const shiftX = (pass % 4) * 2, shiftY = Math.floor(pass / 4) * 2;
+        const points = thirdColorAtEnd && pass === strokeCount - 1
+          ? [point(1180 + shiftX, 600 + shiftY), point(1180 + shiftX, 600 + shiftY)]
+          : Array.from({ length: 65 }, (_, i) => {
+              const t = i / 64;
+              return point(420 + 760 * t + shiftX, 300 + 300 * t + 95 * Math.sin(t * Math.PI * 2) + shiftY);
+            });
+        const inputStart = performance.now();
+        for (let i = 0; i < points.length; i++) {
+          const p = points[i];
+          if (!p) throw Error("point");
+          const kind: "down" | "move" | "up" = i === 0 ? "down" : i === points.length - 1 ? "up" : "move";
+          if (!engine.input({ kind, pointerId: 7, point: p }).ok) throw Error("input");
+        }
+        strokeTimes.push(performance.now() - inputStart);
+
+        const sample = pass === 0 || pass === 10 || pass === strokeCount - 1;
+        let pairPixels: Uint8ClampedArray | undefined;
+        for (const useCandidate of (pass % 2 === 0 ? [true, false] : [false, true])) {
+          colorHost.editColorOffsets = useCandidate ? countedColorMethod : () => undefined;
+          const beforeRows = correctedPixels;
+          const totalStart = performance.now();
+          if (!engine.previewFilter({ target, preset: "invert", intensity: 0.4 }).ok) throw Error("previewFilter");
+          const prepared = performance.now();
+          engine.render(ctx);
+          const end = performance.now();
+          const elapsed = end - prepared, total = end - totalStart, rows = correctedPixels - beforeRows;
+          if (pass >= warmup) {
+            (useCandidate ? candidateRender : fallbackRender).push(elapsed);
+            (useCandidate ? candidateTotal : fallbackTotal).push(total);
+            if (useCandidate) { candidateRows += rows; candidatePixels += correctedPixels - beforeRows; }
+            else { fallbackRows += rows; fallbackPixels += correctedPixels - beforeRows; }
+          }
+          if (sample) {
+            const pixels = new Uint8ClampedArray(ctx.getImageData(0, 0, width, height).data);
+            if (pairPixels && !pixels.every((value, j) => pairPixels?.[j] === value)) throw Error("continuousInputParity");
+            pairPixels = pixels;
+          }
+        }
+      }
+      const expectedMaps = colorCount === 1 ? strokeCount : thirdColorAtEnd ? strokeCount - 1 : 1;
+      const expectedRejected = thirdColorAtEnd ? 1 : colorCount === 1 ? 0 : strokeCount - 1;
+      if (candidateMaps !== expectedMaps || rejectedScans !== expectedRejected) throw Error("continuousInputColorPath");
+      if (fallbackRows === 0 || (expectedMaps === strokeCount ? candidateRows !== 0 : candidateRows === 0)) throw Error("continuousInputRows");
+      return {
+        colorCount, layerCount, strokeCount, thirdColorAtEnd,
+        input: stats(strokeTimes.slice(warmup)),
+        candidate: { render: stats(candidateRender), total: stats(candidateTotal) },
+        fallback: { render: stats(fallbackRender), total: stats(fallbackTotal) },
+        candidateMaps, candidateScans, rejectedScans, candidateRows, fallbackRows,
+        intervalPixelsPerPreview: { candidate: candidatePixels / (strokeCount - warmup), fallback: fallbackPixels / (strokeCount - warmup) },
+      };
+    } finally {
+      colorHost.editColorOffsets = originalColorMethod;
+      Raster.prototype.recompose = originalRecompose;
+      engine.cancelFilterPreview();
+    }
+  },
   profileFill(scene: "direct" | "fill" | "area" | "overArea" | "overHalf" | "rows" | "overRows") {
     type ColorMethod = (this: Raster) => { first: number; second: number } | undefined;
     const colorHost = Raster.prototype as unknown as { editColorOffsets: ColorMethod };

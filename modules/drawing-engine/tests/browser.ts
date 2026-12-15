@@ -220,6 +220,24 @@ try {
       }
     }
   }
+  if (process.env.D05_PROFILE === "continuous") {
+    for (const layerCount of [5, 10, 20] as const) {
+      for (const colorCount of [1, 2, 4, 8] as const) {
+        const report = await page.evaluate(
+          ([colors, layers]) => window.probe.profileContinuousInput(colors, layers),
+          [colorCount, layerCount] as const,
+        );
+        console.log("profile", browser.version(), colorCount, layerCount, JSON.stringify(report));
+      }
+    }
+    for (const layerCount of [5, 10, 20] as const) {
+      const report = await page.evaluate(
+        ([colors, layers]) => window.probe.profileContinuousInput(colors, layers, true),
+        [2, layerCount] as const,
+      );
+      console.log("profile", browser.version(), "lateThirdColor", layerCount, JSON.stringify(report));
+    }
+  }
   if (process.env.D05_PROFILE === "fill") {
     for (const scene of ["direct", "fill", "area", "overArea", "overHalf", "rows", "overRows"] as const) {
       const report = await page.evaluate((kind) => window.probe.profileFill(kind), scene);
