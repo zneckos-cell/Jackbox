@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Lokala nätverks- och säkerhetsprov
+
+Livevisning har provats med simulerade HTTP-fel och fördröjning mot lokal PostgreSQL. Ett frivilligt Edge-prov mäter processminne. Arbetsytan skannar byggda klientfiler efter kända hemlighetsmönster. En plan för kontoexport och radering dokumenterar öppna beslut.
+
 ## 2026-12-15 | Spelljud och tillgänglighetsprov
 
 Webbklienten har frivilliga spelljud med lokal volym. Språkpar provas automatiskt och Edge-prov täcker tangentbordsfokus, anslutningsstatus och återhämtning. Livevisningen återhämtar sig efter tillfälliga serverfel. Lokala belastnings-, prestanda- och minnesprov har dokumenterats.

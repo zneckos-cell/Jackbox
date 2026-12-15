@@ -11,6 +11,7 @@
     "test:polish-browser": "pnpm build && node --test dist/apps/web/tests/game-sound-browser.test.js dist/apps/web/tests/studio-dialog-keyboard-browser.test.js dist/apps/web/tests/reconnect-keyboard-browser.test.js dist/apps/web/tests/heartbeat-focus-browser.test.js",
     "test:studio-performance": "pnpm build && node --test dist/apps/web/tests/studio-performance-browser.test.js",
     "test:studio-memory": "pnpm build && node --test dist/apps/web/tests/studio-memory-browser.test.js",
+    "test:process-memory": "pnpm build && node --test dist/apps/web/tests/studio-process-memory-browser.test.js",
     "test:live-recovery-browser": "pnpm build && node --test dist/apps/web/tests/live-recovery-browser.test.js",
     "test:account-browser": "pnpm build && node --test dist/apps/web/tests/account-browser.test.js",
     "test:browser": "pnpm --filter @jackbox/drawing-studio --filter @jackbox/draw-and-vote run build && pnpm build && node --test dist/apps/web/tests/browser.test.js",

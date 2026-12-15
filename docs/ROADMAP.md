@@ -1,5 +1,13 @@
 # Roadmap och leveransgrindar
 
+## Fas 6 · Lokala nätverks- och säkerhetsprov · 2026-12-15
+
+* Ett isolerat PostgreSQL- och HTTP-prov verifierade livebilder för 2, 5 och 12 ritare med lika många åskådare. Simulerad fördröjning och HTTP 503 hanterades med återförsök. Slutrevision och återhämtade bilder stämde. Se [testloggen](TESTING.md).
+* Ett treminutersprov mätte privata byte, arbetsmängd och tillgängliga Windows GPU-räknare för isolerad Edge. Räknarna gäller processer och adaptrar och kan ha felvärden. Canvasens egna allokeringar och långsiktig läckfrihet återstår att verifiera.
+* Byggda klientfiler skannas efter kända mönster för serverhemligheter i arbetsytans kontroller. Syntetiska prov passerade och 76 filer gav inga fynd.
+* [ADR 0040](decisions/0040-account-data-lifecycle.md) beskriver föreslagen kontoexport och radering med spärrar för delade bilder och gamla token. Lagringstider och hantering av gemensamma verk väntar på beslut.
+* Nästa verifiering kräver fysisk inmatning och nätverk mellan enheter. Mobilprov och extern drift återstår enligt tidigare avgränsningar.
+
 ## Fas 6 · Ljud och lokal tillgänglighet · 2026-12-15
 
 * Diskreta spelljud finns för start, nedräkning, tidsslut, avslöjande och priser. Gäster kan aktivera ljud lokalt. Konton använder profilens ljudval och volymen sparas i webbläsaren. Se [ADR 0039](decisions/0039-local-game-sounds.md).

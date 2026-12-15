@@ -1,5 +1,17 @@
 # Testning och acceptanskriterier
 
+## Lokalt nätverk, processminne och klientfiler · 2026-12-15
+
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\apps\server\tests\real-supabase\Run-LiveNetworkQa.ps1` passerade med lokal Supabase och en separat tillfällig PostgreSQL-databas. Provet använde 2, 5 och 12 ritare och lika många åskådare. Det lade till 25 ms per riktning och simulerade HTTP 503 enligt ett deterministiskt schema på 1, 3 respektive 5 procent. Högst fyra läsningar kördes samtidigt. Median och p95 var 62,35 och 137,21 ms, 62,81 och 303,06 ms samt 77,91 och 365,15 ms. Slutrevision 1 och upprepade bilder stämde. Provet mäter lokal HTTP med simulerade fel, inte verklig paketförlust eller flera fysiska enheter.
+
+`JACKBOX_PROCESS_MEMORY=1` aktiverar `pnpm --config.verify-deps-before-run=false --filter @jackbox/web run test:process-memory`. På Windows passerade 180 sekunder i isolerad Edge med 664 korta streck och 13 mätpunkter. Privat minne gick från 442 896 384 till 392 794 112 byte och arbetsmängden från 560 271 360 till 592 330 752 byte. Arbetsmängden kan dubbelräkna delade sidor. Antalet processer kan ändras under provet.
+
+För GPU-processen rapporterade Windows dedikerat minne från 163 201 024 till 107 634 688 byte och delat minne från 10 190 848 till 26 791 936 byte. Räknarna gäller process och adapter och anger inte canvasens egna allokeringar. [Microsoft beskriver möjliga felvärden](https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/gpu-process-memory-counters-report-wrong-value). Saknade räknare redovisas som otillgängliga. Provet visar ingen långsiktig läckfrihet. Återställ miljövariabeln efter körning.
+
+`pnpm --config.verify-deps-before-run=false test:browser-assets` passerade två syntetiska prov och skannade 76 byggda klientfiler utan fynd. Skannern söker kända textmönster och privilegierade JWT. Kodade värden och dynamiska externa resurser kan undgå kontrollen.
+
+`pnpm --config.verify-deps-before-run=false check` passerade arbetsytans lint, typkontroll, tester, bygge, prestandakontroll, databasprov och klientfilskanning.
+
 ## Ljud och tillgänglighet · 2026-12-15
 
 `pnpm --config.verify-deps-before-run=false --filter @jackbox/web run test:polish-browser` bygger webben och provar spelljud samt studions tangentbordsdialog i Edge eller Chrome. Ljudprovet använder simulerad Web Audio och kontrollerar aktivering, nedräkningssignal, omladdning och sparad volym. Dialogprovet kontrollerar fokus, Tab och Escape med reducerad rörelse. Faktiskt ljud och skärmläsare är oprövade.

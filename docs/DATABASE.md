@@ -49,6 +49,8 @@ Further relational integrity: enforce member/round/drawing belongs to same sessi
 No broad SELECT on raw game state, internal events, in-progress ops or vote identity data. Membership-restricted private channels, signed/authorized storage path access only; expiry short for live and sensitive phases, avoid leaked cached URLs, revocation on role switch/kick. Prevent guessing codes with limits, no cross-room privilege; validate both HTTP/API and realtime. Test unauthenticated requests default deny. Auth anon/public keys used only as intended, service-role secret is server only.
 
 ## Retention and export
+
+En konkret plan för export, radering, delade bilder och återförsök finns i [ADR 0040](decisions/0040-account-data-lifecycle.md). Lagringstider och hantering av gemensamma verk väntar på beslut.
 ÖPPET: propose room TTL e.g. 24 h inactivity for temporary sessions, limited grace and deletion of orphan drafts/ops. Confirm storage cost and retention with Robert; account galleries persistent only as selected, delete/export policies and retention of backups. Guest transfer requires verified original session. Use lifecycle job to remove deleted object refs/files, avoid breaking referenced finals. Account deletion must define what happens to shared relay/artwork and anonymized session records. No advertising/data harvesting. If children ever register publicly, review requirements first.
 
 ## Migration process

@@ -1,5 +1,7 @@
 # Beslutslogg
 
+2026-12-15 · [ADR 0040](decisions/0040-account-data-lifecycle.md) föreslår en plan för kontoexport och radering. Lagringstider och delade verk är öppna.
+
 2026-12-15 · [ADR 0039](decisions/0039-local-game-sounds.md) föreslår lokal Web Audio för frivilliga spelljud och beskriver webbläsarens begränsningar.
 
 2026-12-15 · Robert godkände uttrycklig gästuppgradering med historik och teckningar enligt [ADR 0038](decisions/0038-explicit-guest-upgrade.md).
