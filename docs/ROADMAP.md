@@ -1,11 +1,19 @@
 # Roadmap och leveransgrindar
 
+## Gästuppgradering · 2026-12-15
+
+* Robert har godkänt uttrycklig överföring av spelhistorik och teckningar till konto. [ADR 0038](decisions/0038-explicit-guest-upgrade.md) anger lokal omfattning och säkerhetsvillkor.
+* Lokal överföring är implementerad. Samma webbläsarprofil verifierar gäst och konto, visar berörda rum och sessioner och kräver uttrycklig bekräftelse. Pågående spel och konflikter med befintligt medlemskap avvisas. Avslutad historik och egna teckningar blir läsbara från kontosidan.
+* Överföringen bevarar identifierare, uppdaterar lobbymedlemskap transaktionellt och spärrar gästreferensen. Arbetsytans kontroller, riktade prov och ett riktigt Edge-prov med lokal Supabase och PostgreSQL passerade, inklusive samtidiga bildhämtningar. Se [testloggen](TESTING.md).
+* Ett separat PostgreSQL-prov verifierade låsning i båda ordningarna, rollback och spärrad gäståtkomst med flera anslutningar.
+* Nästa steg är att välja fortsatt arbete med lokal drift eller extern testmiljö. Extern drift kräver Roberts beslut och säkerhetsgranskning. Fysisk mobilprovning är uppskjuten.
+
 ## Verifierade konton i spelrum · 2026-12-15
 
 * Konton kan skapa och gå med i rum med verifierad serveridentitet. Gäster använder sin egen identitet med samma spelfunktioner. Webbens kontosida leder till spelrummen och har fått tydligare form och fokusmarkeringar.
 * Kontoreferensen binds till en aktiv lokal session. Utloggning och lösenordsbyte spärrar spelåtkomst. Återinträde med samma konto behåller rummet. Byte av konto skapar en ny spelkontext. Se [ADR 0036](decisions/0036-local-account-game-identity.md).
 * Arbetsytans lint, typkontroll, bygge och modulprov passerade. Edge provade två konton och en gäst genom slutresultat med lokal Supabase och en separat PostgreSQL-databas. Återkallelse och kontobyte har riktade prov. Se [testloggen](TESTING.md).
-* Nästa steg är beslut om gästuppgradering enligt A05. [ADR 0037](decisions/0037-guest-account-linking.md) beskriver alternativen och säkerhetsvillkoren. Gästdata länkas tills vidare aldrig automatiskt. Fysisk mobilprovning och extern drift återstår enligt tidigare beslut.
+* Beslutet om gästuppgradering genomförs i steget ovan. [ADR 0037](decisions/0037-guest-account-linking.md) beskriver alternativen och säkerhetsvillkoren. Gästdata länkas aldrig automatiskt.
 
 ## Lokala konton och privata profiler · 2026-12-15
 

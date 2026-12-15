@@ -1,4 +1,10 @@
-# Samarbetskontrakt · 0.19.0 kontosäkerhet
+# Samarbetskontrakt · lokal gästuppgradering
+
+`POST /account/guest-link/preview` kräver aktiv kontosession, verifierad gästreferens och rätt ursprung. Svaret innehåller rum, avslutade sessioner, antal egna teckningar och ett manifest. `POST /account/guest-link` kräver uttrycklig bekräftelse och samma manifest. Webbproxyn binder bekräftelsen till förhandsvisningen. Ändrat underlag avvisas och gästreferensen spärras efter lyckad överföring.
+
+`GET /account/history` listar överförda sessioner. `GET /account/history/:sessionId` ger en skrivskyddad vy och referenser till egna frysta teckningar. `GET /account/history/:sessionId/images/:drawingId` hämtar enbart kontots egna bilder. Alla tre kräver aktiv kontosession. Se [ADR 0038](decisions/0038-explicit-guest-upgrade.md).
+
+## 0.19.0 kontosäkerhet
 
 Den lokala HTTP-gränsen `POST /account/game-token` kräver verifierad kontosession och rätt ursprung. Den svarar med `token` och `accountId`. Spelreferensen verifieras av servern och binds till den lokala sessionen. Webbens `POST /account/game-session` förmedlar referensen i en krypterad HttpOnly-kaka. Ingen ändring av delade typer krävs. Se [ADR 0036](decisions/0036-local-account-game-identity.md).
 

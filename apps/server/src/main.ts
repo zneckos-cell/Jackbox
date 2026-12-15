@@ -5,6 +5,7 @@ import { RoomRepository, SessionRepository } from "./repository.ts";
 import { createPlatform } from "./platform/index.ts";
 import { DeadlineWorker } from "./worker.ts";
 import { createLocalAccounts } from "./local-accounts.ts";
+import { createGuestLinks } from "./guest-links.ts";
 
 async function main() {
   const url = process.env.DATABASE_URL;
@@ -22,14 +23,15 @@ async function main() {
     try { await repository.migrate(); } finally { await pool.end(); }
     return;
   }
+  const links = createGuestLinks(pool, identity);
   try {
     await pool.query("SELECT 1 FROM jb_sessions LIMIT 1");
-    accounts = createLocalAccounts(process.env, identity);
+    accounts = createLocalAccounts(process.env, identity, links);
     const rooms = new RoomRepository(pool, repository);
     const platform = createPlatform(pool, repository, rooms);
     const worker = new DeadlineWorker(repository, platform.expire, () => process.stderr.write("Deadline worker error\n"),
       1000, platform.maintenance);
-    const server = createApi(identity, platform.handle, platform.view, platform.drawings, undefined, accounts?.handle);
+    const server = createApi(identity, platform.handle, platform.view, platform.drawings, undefined, accounts?.handle, links.guard);
     const port = Number(process.env.PORT ?? 3001);
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("invalidPort");
     await new Promise<void>((resolve, reject) => {

@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from "pg";
-import { ServerDenied, type RoomState, type SessionRepository } from "../repository.ts";
+import { authorizeGuestWrite, ServerDenied, type RoomState, type SessionRepository } from "../repository.ts";
 import { pack, unpack } from "./game.ts";
 import { disconnectLobby, joinLobby, type LobbyState } from "./lobby.ts";
 
@@ -79,6 +79,7 @@ export class PresenceService {
   }
   async touch(roomId: string, subject: string) {
     return this.transaction(async (client) => {
+      await authorizeGuestWrite(client, subject);
       const room = await this.lockRoom(client, roomId);
       if (!room) throw new ServerDenied("denied");
       let lobby = room.data as LobbyState;

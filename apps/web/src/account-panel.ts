@@ -4,7 +4,8 @@ import { createAccountFlow } from "./account-flow.ts";
 
 let nextAccountPanelId = 0;
 
-export function mountAccountPanel(root: HTMLElement, gateway: AuthGateway, locale: Locale, hideGuest = false) {
+export function mountAccountPanel(root: HTMLElement, gateway: AuthGateway, locale: Locale, hideGuest = false,
+  onAccount?: (id: string | null) => void) {
   const flow = createAccountFlow(gateway);
   const t = accountMessages[locale];
   const doc = root.ownerDocument;
@@ -51,6 +52,7 @@ export function mountAccountPanel(root: HTMLElement, gateway: AuthGateway, local
   root.append(panel);
   const listeners: [EventTarget, string, EventListener][] = [];
   let disposed = false;
+  let accountId: string | null = null;
   function listen(target: EventTarget, name: string, listener: EventListener) {
     target.addEventListener(name, listener);
     listeners.push([target, name, listener]);
@@ -58,6 +60,8 @@ export function mountAccountPanel(root: HTMLElement, gateway: AuthGateway, local
   function render() {
     if (disposed) return;
     const state = flow.getState();
+    const nextAccount = state.subject?.kind === "account" ? state.subject.accountId : null;
+    if (accountId !== nextAccount) { accountId = nextAccount; onAccount?.(nextAccount); }
     for (const control of [email, password, remember, signIn, signUp, reset, guest, signOut, signOutAll]) control.disabled = state.pending !== null;
     form.hidden = state.subject?.kind === "account";
     guest.hidden = hideGuest || state.subject !== null;

@@ -1,5 +1,15 @@
 # Testning och acceptanskriterier
 
+## Gästuppgradering · 2026-12-15
+
+`pnpm --config.verify-deps-before-run=false check` passerade för arbetsytan med lint, typkontroll, tester, bygge och prestandakontroll.
+
+`apps/server/tests/guest-link.test.ts` provar överföring, konflikter, återförsök, behörighet och återställning vid databasfel i isolerad PGlite. Webbproven täcker förhandsvisning, bekräftelse och spärrad åtkomst. PGlite verifierar inte låsning mellan separata PostgreSQL-anslutningar.
+
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\apps\server\tests\real-supabase\Run-BrowserGuestLink.ps1` passerade med Edge, lokal Supabase och en separat PostgreSQL-databas. Provet spelade som gäst, skapade konto, bekräftade överföring och läste historik med tolv samtidiga privata PNG-hämtningar. Testdata rensades.
+
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\apps\server\tests\real-supabase\Run-GuestLinkLocks.ps1` passerade med separata PostgreSQL-anslutningar. Provet kontrollerade båda låsordningarna, rollback och spärrad gäståtkomst. Testdatabasen rensades.
+
 ## Konton i spelrum · 2026-12-15
 
 * `pnpm --config.verify-deps-before-run=false check` passerade med lint, typkontroll, bygge och modulprov.

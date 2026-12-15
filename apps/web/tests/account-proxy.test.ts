@@ -5,6 +5,48 @@ import { test } from "node:test";
 import { createAccountProxy } from "../src/account-proxy.ts";
 import { LocalSessionCookie } from "../src/local-session-cookie.ts";
 
+test("guest linking requires matching account, guest cookie and preview proof", async () => {
+  const cookies = new LocalSessionCookie("k".repeat(32));
+  const accountId = "00000000-0000-4000-8000-000000000001";
+  const guest = { token: "signed-guest-token", csrf: "a".repeat(64), touched: Date.now() };
+  const currentRooms = [{ roomCode: "ABC234" }];
+  const sessions = [{ sessionId: "00000000-0000-4000-8000-000000000002", roomCode: "DEF567", drawings: 2 }];
+  const calls: string[] = [];
+  const upstream: typeof fetch = async (url, init) => {
+    const path = new URL(String(url)).pathname;
+    if (path === "/account/session") return Response.json({ subject: { kind: "account", accountId } });
+    calls.push(path);
+    assert.equal(new Headers(init?.headers).get("authorization"), `Bearer ${guest.token}`);
+    return Response.json(path.endsWith("/preview") ? { rooms: 2, drawings: 2, manifest: "c".repeat(64), currentRooms, sessions } : { linked: true });
+  };
+  const server = createServer().listen(0, "127.0.0.1");
+  try {
+    await once(server, "listening");
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const origin = `http://127.0.0.1:${address.port}`;
+    const proxy = createAccountProxy(origin, "http://127.0.0.1:3001", upstream, cookies);
+    server.on("request", (req, res) => { void proxy(req, res).then((ok) => { if (!ok) res.writeHead(404).end(); }); });
+    const post = (path: string, body: object, id = accountId) => fetch(`${origin}/account/${path}`, {
+      method: "POST", headers: { origin, "content-type": "application/json", "x-jackbox-account-id": id,
+        cookie: `jb-account=${"b".repeat(43)}; jb_guest=${cookies.encode(guest)}` }, body: JSON.stringify(body),
+    });
+    assert.equal((await post("guest-link/preview", {}, "wrong")).status, 409);
+    assert.equal((await post("guest-link", { confirm: true, proof: "wrong" })).status, 403);
+    const preview = await post("guest-link/preview", {});
+    const result = await preview.json() as { proof: string; manifest: string; currentRooms: unknown; sessions: unknown };
+    const { proof, manifest } = result;
+    assert.deepEqual(result.currentRooms, currentRooms);
+    assert.deepEqual(result.sessions, sessions);
+    assert.ok(proof);
+    assert.equal((await post("guest-link", { confirm: true, proof, manifest: "d".repeat(64) })).status, 403);
+    const linked = await post("guest-link", { confirm: true, proof, manifest });
+    assert.equal(linked.status, 200);
+    assert.match(linked.headers.get("set-cookie") ?? "", /jb_guest=;/);
+    assert.deepEqual(calls, ["/account/guest-link/preview", "/account/guest-link"]);
+  } finally { server.close(); }
+});
+
 test("local account proxy confines origins, cookies and routes", async () => {
   const seen: { cookie: string | undefined; origin: string | undefined; url: string | undefined }[] = [];
   const upstream = createServer((req, res) => {

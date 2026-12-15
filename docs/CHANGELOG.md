@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Uttrycklig gästuppgradering
+
+Kontosidan kan efter förhandsvisning och bekräftelse överföra avslutad spelhistorik och egna teckningar från den lokala gästen. Servern verifierar båda identiteterna, bevarar spelaridentifierare och spärrar gästreferensen.
+
 ## 2026-12-15 | Konton i lokala spelrum
 
 Verifierade konton kan skapa och gå med i spelrum. Gäster har kvar samma spelfunktioner. Kontosidan har tydligare formgivning och länkar till spelrummen. Lokala konto- och spelreferenser återkallas tillsammans vid utloggning. Två konton och en gäst har provats genom slutresultat i ett isolerat serverprov.

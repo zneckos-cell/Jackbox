@@ -1,5 +1,7 @@
 # Beslutslogg
 
+2026-12-15 · Robert godkände uttrycklig gästuppgradering med historik och teckningar enligt [ADR 0038](decisions/0038-explicit-guest-upgrade.md).
+
 2026-12-15 · [ADR 0037](decisions/0037-guest-account-linking.md) lämnar valet om gästuppgradering öppet och beskriver säkerhetsvillkor för eventuell länkning.
 
 2026-12-15 · [ADR 0036](decisions/0036-local-account-game-identity.md) föreslår lokal kontoidentitet i spelrum med återkallbara spelreferenser. Gästlänkning är öppen.

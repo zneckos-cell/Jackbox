@@ -1,8 +1,20 @@
 -- Local server schema. Apply explicitly to a dedicated database.
+CREATE TABLE IF NOT EXISTS jb_guest_links (
+  guest_id text PRIMARY KEY,
+  account_id text NOT NULL,
+  manifest text NOT NULL,
+  linked_at_ms bigint NOT NULL
+);
 CREATE TABLE IF NOT EXISTS jb_sessions (
   id text PRIMARY KEY,
   revision integer NOT NULL CHECK (revision >= 0),
   state jsonb NOT NULL
+);
+CREATE TABLE IF NOT EXISTS jb_account_history (
+  account_id text NOT NULL,
+  session_id text NOT NULL REFERENCES jb_sessions(id),
+  player_id text NOT NULL,
+  PRIMARY KEY (account_id, session_id)
 );
 CREATE TABLE IF NOT EXISTS jb_receipts (
   session_id text NOT NULL REFERENCES jb_sessions(id),

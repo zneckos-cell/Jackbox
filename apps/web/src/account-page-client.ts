@@ -1,6 +1,7 @@
 import { accountMessages } from "../../../modules/localization/index.ts";
 import { createAccountHttpClient } from "./account-http-client.ts";
 import { mountAccountPanel } from "./account-panel.ts";
+import { mountAccountHistory } from "./account-history-panel.ts";
 import { mountAccountSecurity } from "./account-security-panel.ts";
 import { mountProfilePanel } from "./profile-panel.ts";
 
@@ -85,7 +86,12 @@ if (callback) {
   const intro = document.createElement("p");
   intro.textContent = t.intro;
   root.append(heading, intro);
-  mountAccountPanel(root, auth, locale, true);
+  const history = document.createElement("div");
+  mountAccountPanel(root, auth, locale, true, (id) => {
+    history.replaceChildren();
+    if (id) mountAccountHistory(history, locale, id);
+  });
+  root.append(history);
   link(t.profile, `/accounts/${locale}/profile`);
   link(t.security, `/accounts/${locale}/security`);
   const play = link(t.play, `/play/${locale}`);

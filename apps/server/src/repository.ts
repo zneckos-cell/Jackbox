@@ -22,6 +22,14 @@ type Job = { session_id: string; phase_revision: number; due_at_ms: string | num
 export class ServerConflict extends Error {}
 export class ServerDenied extends Error {}
 
+// Serialize guest writes with linking even if the request guard connection is lost.
+export async function authorizeGuestWrite(client: PoolClient, actor: string) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(actor)) return;
+  await client.query("SELECT pg_advisory_xact_lock_shared(hashtextextended($1, 0))", [`jb_guest_write:${actor}`]);
+  const linked = await client.query("SELECT 1 FROM jb_guest_links WHERE guest_id=$1", [actor]);
+  if (linked.rowCount) throw new ServerDenied("denied");
+}
+
 // All callers are trusted server adapters. Identity must be verified before entering this API.
 export class SessionRepository {
   private readonly pool: Pool;
@@ -106,6 +114,7 @@ export class SessionRepository {
     authorize: Authorize, decide: Decide, expire: Decide) {
     const hash = createHash("sha256").update(normalizedPayload).digest("hex");
     return this.transaction(async (client) => {
+      await authorizeGuestWrite(client, actorId);
       const row = (await client.query<SessionRow>("SELECT revision,state FROM jb_sessions WHERE id=$1 FOR UPDATE", [sessionId])).rows[0];
       if (!row) throw new ServerDenied("denied");
       const state = StoredState.parse(row.state);
@@ -213,6 +222,7 @@ export class RoomRepository {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
+      await authorizeGuestWrite(client, actor);
       // Serialize retries even before a room exists.
       await client.query("SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))", [actor, commandId]);
       const receipt = (await client.query<{ room_id: string; payload_hash: string; result: unknown }>(

@@ -109,6 +109,10 @@ test("account and guest use separate browser sessions in the same room", async (
       return json({ subject });
     }
     if (req.url === "/account/session") return json({ subject: req.headers.cookie?.includes(accountCookie) ? subject : null });
+    if (req.url === "/account/guest-link/preview" || req.url === "/account/guest-link") {
+      assert.equal(req.headers.authorization, "Bearer guest-token");
+      return json(req.url.endsWith("/preview") ? { rooms: 1, drawings: 2, manifest: "c".repeat(64), currentRooms: [], sessions: [] } : { linked: true });
+    }
     if (req.url === "/account/game-token") {
       if (!req.headers.cookie?.includes(accountCookie)) { res.writeHead(401).end(); return; }
       return json({ token: gameToken, accountId });
@@ -181,4 +185,16 @@ test("account and guest use separate browser sessions in the same room", async (
   await page.locator('[name="name"]').waitFor();
   await other.reload();
   await other.locator("#invite-link").waitFor();
+  await other.goto(new URL("/accounts/en", url).href);
+  await other.getByLabel("Email", { exact: true }).fill("test@example.invalid");
+  await other.getByLabel("Password", { exact: true }).fill("test-password");
+  await other.getByRole("button", { name: "Sign in", exact: true }).click();
+  await other.getByText("Signed in", { exact: true }).waitFor();
+  await other.getByRole("button", { name: "Preview eligible data" }).click();
+  await other.getByText("Rooms: 1 · Drawings: 2").waitFor();
+  const consent = other.getByLabel("I want to link this data to my account");
+  assert.equal(await other.getByRole("button", { name: "Confirm linking" }).isDisabled(), true);
+  await consent.check();
+  await other.getByRole("button", { name: "Confirm linking" }).click();
+  await other.getByText("Guest history has been linked.").waitFor();
 });

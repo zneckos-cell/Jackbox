@@ -34,8 +34,9 @@ async function body(req: IncomingMessage, limit = MAX_COMMAND_BYTES) {
   return Buffer.concat(chunks);
 }
 export function createApi(identity: { issue(): string; verify(token: string): string | null }, handle?: CommandHandler, view?: ViewHandler, drawings?: DrawingHandlers,
-  entryLimits = new EntryRateLimiter(), accounts?: (req: import("node:http").IncomingMessage, res: ServerResponse) => Promise<boolean>) {
-  return createServer(async (req, res) => {
+  entryLimits = new EntryRateLimiter(), accounts?: (req: IncomingMessage, res: ServerResponse) => Promise<boolean>,
+  guard?: (req: IncomingMessage, res: ServerResponse, work: () => Promise<void>) => Promise<void>) {
+  const serve = async (req: IncomingMessage, res: ServerResponse) => {
     try {
       if (accounts && await accounts(req, res)) return;
       const limited = (kind: "guest" | "join") => {
@@ -133,5 +134,11 @@ export function createApi(identity: { issue(): string; verify(token: string): st
       if (error instanceof ZodError || error instanceof SyntaxError) return json(res, 400, { error: "invalid" });
       return json(res, 500, { error: "unavailable" });
     }
+  };
+  return createServer((req, res) => {
+    const work = async () => { await serve(req, res); };
+    void (guard ? guard(req, res, work) : work()).catch(() => {
+      if (!res.headersSent) json(res, 503, { error: "unavailable" });
+    });
   });
 }

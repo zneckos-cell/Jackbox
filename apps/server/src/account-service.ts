@@ -60,6 +60,7 @@ export function createAccountService(vault: Vault, provider: ProviderFactory, st
     });
   }
   return {
+    sessionOwner(ref: string) { return vault.owner(ref); },
     ownsSession(ref: string, accountId: AccountId) {
       try { return vault.owner(ref) === accountId; } catch { return false; }
     },

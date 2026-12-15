@@ -16,8 +16,8 @@ export class LocalSessionCookie {
     const body = Buffer.concat([cipher.update(JSON.stringify(session), "utf8"), cipher.final()]);
     return Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64url");
   }
-  decode(header: string | undefined, now = Date.now()): BrowserSession | null {
-    const value = /(?:^|; )jb_local=([A-Za-z0-9_-]{1,3800})(?:;|$)/.exec(header ?? "")?.[1];
+  decode(header: string | undefined, now = Date.now(), name: "jb_local" | "jb_guest" = "jb_local"): BrowserSession | null {
+    const value = new RegExp(`(?:^|; )${name}=([A-Za-z0-9_-]{1,3800})(?:;|$)`).exec(header ?? "")?.[1];
     if (!value) return null;
     try {
       const bytes = Buffer.from(value, "base64url");
@@ -38,6 +38,10 @@ export class LocalSessionCookie {
   header(session: BrowserSession) {
     return `jb_local=${this.encode(session)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400`;
   }
+  guestHeader(session: BrowserSession) {
+    return `jb_guest=${this.encode(session)}; HttpOnly; SameSite=Strict; Path=/account; Max-Age=86400`;
+  }
+  clearGuestHeader() { return "jb_guest=; HttpOnly; SameSite=Strict; Path=/account; Max-Age=0"; }
   clearHeader() { return "jb_local=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"; }
   clearLegacyHeader() { return "jb_local=; HttpOnly; SameSite=Strict; Path=/play; Max-Age=0"; }
 }

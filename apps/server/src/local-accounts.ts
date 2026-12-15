@@ -5,10 +5,11 @@ import { createAccountService } from "./account-service.ts";
 import { createAccountSessionVault } from "./account-session-vault.ts";
 import { createPostgresProfileStore } from "./profile-store.ts";
 import type { GameIdentity } from "./identity.ts";
+import type { createGuestLinks } from "./guest-links.ts";
 
 // Explicit opt-in. The account database must already contain the profile migration
 // and the local Supabase Auth schema. No migrations or external services are started.
-export function createLocalAccounts(env: NodeJS.ProcessEnv, identity: GameIdentity) {
+export function createLocalAccounts(env: NodeJS.ProcessEnv, identity: GameIdentity, links?: ReturnType<typeof createGuestLinks>) {
   const origin = env.JACKBOX_ACCOUNT_ORIGIN;
   const database = env.JACKBOX_ACCOUNT_DATABASE_URL;
   const url = env.JACKBOX_SUPABASE_URL;
@@ -31,6 +32,8 @@ export function createLocalAccounts(env: NodeJS.ProcessEnv, identity: GameIdenti
       setRemember() {},
       startGuest: async () => { throw Error("separateGuestRequired"); },
     }), createPostgresProfileStore(pool));
-  const handle = createAccountHttp(service, origin, { issueGameToken: (ref, id) => identity.issueAccount(ref, id) });
+  const accountHttp = createAccountHttp(service, origin, { issueGameToken: (ref, id) => identity.issueAccount(ref, id) });
+  const handle = async (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) =>
+    (links && await links.handle(req, res, service, origin)) || await accountHttp(req, res);
   return { handle, ownsSession: service.ownsSession, close: () => pool.end() };
 }

@@ -556,6 +556,12 @@ export const drawingMessages = {
 
 export const accountMessages = {
   sv: {
+    historyTitle: "Överförd spelhistorik och gästdata", historyDrawings: "Dina teckningar", historyDrawing: "Sparad teckning",
+    historySession: "Spelsession", historyRefresh: "Visa historik", historyEmpty: "Ingen sparad spelhistorik finns ännu.", historyPoints: "Poäng",
+    linkGuest: "Länka gästhistorik", linkPreview: "Visa vad som kan länkas", linkConfirm: "Jag vill länka dessa uppgifter till mitt konto",
+    linkAction: "Bekräfta länkning", linkDone: "Gästhistoriken har länkats.", linkMissing: "Ingen sparad gästsession hittades.",
+    linkFailed: "Länkningen kunde inte genomföras. Kontrollera gästsessionen och försök igen.",
+    linkRooms: "Rum", linkDrawings: "Teckningar", linkHint: "Kontot behöver vara inloggat. Länkning kräver att gästsessionens rum är avslutade.",
     play: "Till spelrummen", intro: "Logga in för att använda din privata profil. Du kan alltid spela som gäst.",
     sessionExpired: "Kontosessionen gäller inte längre. Logga in igen eller fortsätt som gäst.",
     gameSessionEnded: "Spelsessionen avslutades. Logga in igen eller fortsätt som gäst.",
@@ -580,6 +586,12 @@ export const accountMessages = {
     error: "Åtgärden misslyckades. Försök igen.",
   },
   en: {
+    historyTitle: "Transferred game history and guest data", historyDrawings: "Your drawings", historyDrawing: "Saved drawing",
+    historySession: "Game session", historyRefresh: "Show history", historyEmpty: "There is no saved game history yet.", historyPoints: "Points",
+    linkGuest: "Link guest history", linkPreview: "Preview eligible data", linkConfirm: "I want to link this data to my account",
+    linkAction: "Confirm linking", linkDone: "Guest history has been linked.", linkMissing: "No saved guest session was found.",
+    linkFailed: "Linking could not be completed. Check the guest session and try again.",
+    linkRooms: "Rooms", linkDrawings: "Drawings", linkHint: "Sign in first. Guest rooms must be finished before linking.",
     play: "Go to game rooms", intro: "Sign in to use your private profile. You can always play as a guest.",
     sessionExpired: "Your account session is no longer valid. Sign in again or continue as a guest.",
     gameSessionEnded: "Your game session ended. Sign in again or continue as a guest.",

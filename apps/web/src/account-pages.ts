@@ -19,7 +19,7 @@ export function configuredAccounts(cookies?: LocalSessionCookie) {
     res.writeHead(200, {
       "content-type": "text/html; charset=utf-8", "cache-control": "no-store",
       "referrer-policy": "no-referrer", "x-content-type-options": "nosniff",
-      "content-security-policy": `default-src 'none'; script-src 'self' 'nonce-${nonce}'; connect-src 'self'; style-src 'nonce-${nonce}'; form-action 'self'; frame-ancestors 'none'`,
+      "content-security-policy": `default-src 'none'; script-src 'self' 'nonce-${nonce}'; connect-src 'self'; img-src 'self'; style-src 'nonce-${nonce}'; form-action 'self'; frame-ancestors 'none'`,
     }).end(`<!doctype html><html lang="${locale}"><head><meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1"><title>${accountMessages[locale].title}</title>
       <style nonce="${nonce}">
