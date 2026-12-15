@@ -22,6 +22,8 @@ Kärnan beräknar skarpa pennpixlar i dokumentstorlek på CPU och skriver via Ca
 
 Anropa `bindPenCanvas(canvas, engine)` när ritytan har explicita CSS-mått utan kant eller utfyllnad. Kopplingen skalar visningen efter CSS-mått och pixeltäthet och håller dokumentet i dess ursprungliga upplösning. Anropa `refresh()` efter ändringar utifrån, exempelvis ångra. Anropa `dispose()` när ytan stängs.
 
+Escape avbryter ett pågående drag och släpper pekarinfångningen. Bild och historik återställs till läget före draget. När inget drag pågår lämnas Escape till värden.
+
 Efter `pnpm build` i roten körs `pnpm --filter @jackbox/drawing-engine test:browser`. Provet använder riktig Canvas i Edge på Windows eller Chrome på övriga system. Det täcker mus utanför ytan, avbrott och förlorad pekarinfångning, omskalning, emulerad touch och DPR. Vid DPR-byte i testet begärs omritning uttryckligen eftersom webbläsarens emulering kan utebli från att skicka en ändringshändelse.
 
 Windows, Edge 159.0.4402.55, 1920×1080 och DPR 2. Ett aktivt ritlager kompletterades med 0, 4 eller 19 statiska Canvas-ytor. 90 musrörelser, 60 emulerade touchrörelser och 40 storleksändringar per körning. Synkront ritarbete inklusive slutlig kopiering till visningsytan låg på p50 2,0–2,5 ms och p95 2,4–3,4 ms. Pekinmatning låg på p95 0,1 ms. Intervallet mellan bildrutorna låg på p95 16,7–16,8 ms. Detta är ett kort skrivbordsprov. Fysiska mobiler och flera redigerbara lager behöver egna mätningar.

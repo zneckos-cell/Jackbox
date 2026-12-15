@@ -124,6 +124,11 @@ export function bindPenCanvas(canvas: HTMLCanvasElement, engine: Pen) {
   watchDpr();
   host.addEventListener("resize", refresh, options);
   host.addEventListener("blur", cancel, options);
+  host.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || active === undefined) return;
+    event.preventDefault();
+    cancel();
+  }, options);
   paint();
   return {
     refresh,

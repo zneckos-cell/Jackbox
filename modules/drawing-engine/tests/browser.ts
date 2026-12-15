@@ -66,6 +66,14 @@ try {
   assert.equal((await info()).events.length, 0);
   assert.equal((await info()).alpha, 0);
   await page.mouse.down();
+  await page.mouse.move(510, 295);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await flush();
+  assert.equal((await info()).events.length, 0);
+  assert.equal((await info()).capture, false);
+  assert.equal((await info()).alpha, 0);
+  await page.mouse.down();
   await page.mouse.move(510, 290);
   await page.evaluate(() => window.probe.lose());
   await page.mouse.move(520, 300);
