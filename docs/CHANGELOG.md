@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Återanvändbar filterpanel
+
+* Webbeditorn använder `@jackbox/drawing-ui/filter-panel` för filterkontroller. Filteroperationer och revisionskontroll ligger kvar hos värden.
+
 ## 2026-12-15 | Fas 2 · Återanvändbar lagerpanel
 
 * Webbeditorns lagerpanel renderas av `@jackbox/drawing-ui/layer-panel`. Värden behåller validering och dokumentändringar. Modulprovet kontrollerar tillåtna lagerflyttar.

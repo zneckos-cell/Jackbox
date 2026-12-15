@@ -17,6 +17,7 @@
 * `@jackbox/drawing-ui/tool-settings` binder bredd, formfyllning, tolerans och textstorlek. Modulprovet kontrollerar normalisering och städning, och webbproven kontrollerar utdata och ritresultat.
 * `@jackbox/drawing-ui/tool-actions` fångar text och pipett före ritmotorns pekarhantering. Webbproven kontrollerar textvalidering, färgprov och koordinater vid zoom.
 * `@jackbox/drawing-ui/layer-panel` renderar lagerkontroller med återställd fokusposition. Motorn validerar handlingarna, och Edge provar lås, opacitet, ordning och namnbyte.
+* `@jackbox/drawing-ui/filter-panel` binder filterkontrollerna. Webbens lokala filterflöde hanterar fortsatt förhandsvisning, giltighet och tillämpning i motorn.
 * Ritmotorns tvåfärgade 1/2-ytprov ligger på 16,2–18,8 ms p95 och hel editor/mobil är inte mätt; 60-FPS-målet är inte stabilt visat. Ändringar över 1/2 yta, över 2 048 rader, fler färger och exponerade buffertar följer fortsatt exakt reservväg. Renderingsprestandaarbetet är inte klart.
 
 **2026-12-13 · Robert godkände fas 0.** [Beslut och avgränsningar](PHASE_0.md). Grupp 1 utgår från bascommitten på main. Prioritera drawing-engine och dess första lokala prov före integration av övriga grenar.

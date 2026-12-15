@@ -194,4 +194,3 @@ export function renderLayerPanel(options: LayerPanelOptions, statusMessage?: str
       );
   target?.focus();
 }
-

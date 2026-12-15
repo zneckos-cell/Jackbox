@@ -10,6 +10,7 @@ import { bindEditorColor } from "@jackbox/drawing-ui/color";
 import { bindEditorToolSettings } from "@jackbox/drawing-ui/tool-settings";
 import { bindEditorToolActions } from "@jackbox/drawing-ui/tool-actions";
 import { renderLayerPanel } from "@jackbox/drawing-ui/layer-panel";
+import { bindFilterPanel } from "@jackbox/drawing-ui/filter-panel";
 import {
   DrawingId,
   LayerId,
@@ -236,14 +237,6 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       resetFilterPreview("stale");
 
     const previewActive = filterPreviewTarget !== undefined;
-    const intensity = element<HTMLInputElement>("#filterIntensity");
-    const preview = element<HTMLButtonElement>("#filterPreview");
-    const original = element<HTMLButtonElement>("#filterOriginal");
-    const apply = element<HTMLButtonElement>("#filterApply");
-    intensity.disabled = !layerIsAvailable;
-    preview.disabled = !layerIsAvailable;
-    original.disabled = !previewActive;
-    apply.disabled = !previewActive;
 
     let message: FilterMessage;
     if (!activeLayer?.locked && activeLayer && !activeLayer.visible) message = "hidden";
@@ -272,7 +265,11 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     };
     const statusText = t[statusKeys[message]];
     const presetText = filterPreset.value === "grayscale" ? t.filterGrayscaleName : t.filterInvertName;
-    element("#filterStatus").textContent = statusText.replace("{name}", layerName).replace("{filter}", presetText);
+    filterControls.render({
+      available: layerIsAvailable,
+      previewActive,
+      statusText: statusText.replace("{name}", layerName).replace("{filter}", presetText),
+    });
   }
 
   function previewFilter() {
@@ -291,8 +288,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       resetFilterPreview("stale");
     const result = engine.previewFilter({
       target,
-      preset: filterPreset.value === "grayscale" ? "grayscale" : "invert",
-      intensity: element<HTMLInputElement>("#filterIntensity").valueAsNumber / 100,
+      preset: filterControls.getPreset(),
+      intensity: filterControls.getIntensity(),
     });
     if (!result.ok) {
       resetFilterPreview("failed");
@@ -326,27 +323,34 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     if (!result.ok) resetFilterPreview("failed");
     else view.refresh();
     renderFilterControls();
-    element<HTMLButtonElement>("#filterPreview").focus();
+    filterControls.focusPreview();
   }
 
   const filterIntensity = element<HTMLInputElement>("#filterIntensity");
   const filterIntensityOutput = element<HTMLOutputElement>("#filterIntensityOutput");
-  filterIntensity.oninput = () => {
-    filterIntensityOutput.value = `${filterIntensity.value}%`;
-    filterIntensityOutput.textContent = filterIntensityOutput.value;
-    if (filterPreviewTarget !== undefined) previewFilter();
-  };
-  filterPreset.onchange = () => {
-    if (filterPreviewTarget !== undefined) resetFilterPreview("cancelled");
-    renderFilterControls();
-  };
-  element<HTMLButtonElement>("#filterPreview").onclick = previewFilter;
-  element<HTMLButtonElement>("#filterOriginal").onclick = () => {
-    resetFilterPreview("cancelled");
-    renderFilterControls();
-    element<HTMLButtonElement>("#filterPreview").focus();
-  };
-  element<HTMLButtonElement>("#filterApply").onclick = commitFilterPreview;
+  const filterControls = bindFilterPanel({
+    preset: filterPreset,
+    intensity: filterIntensity,
+    intensityOutput: filterIntensityOutput,
+    preview: element("#filterPreview"),
+    original: element("#filterOriginal"),
+    apply: element("#filterApply"),
+    status: element("#filterStatus"),
+    onIntensityChange() {
+      if (filterPreviewTarget !== undefined) previewFilter();
+    },
+    onPresetChange() {
+      if (filterPreviewTarget !== undefined) resetFilterPreview("cancelled");
+      renderFilterControls();
+    },
+    onPreview: previewFilter,
+    onOriginal() {
+      resetFilterPreview("cancelled");
+      renderFilterControls();
+      filterControls.focusPreview();
+    },
+    onApply: commitFilterPreview,
+  });
   renderFilterControls();
 
   language.onclick = () => {
@@ -712,6 +716,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       colorControls.destroy();
       toolSettings.destroy();
       toolActions.destroy();
+      filterControls.destroy();
       view.dispose();
     }
   });

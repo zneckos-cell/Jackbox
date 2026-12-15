@@ -6,6 +6,7 @@
   "description": "Reusable drawing editor UI primitives",
   "exports": {
     "./color": "./dist/editor-color.js",
+    "./filter-panel": "./dist/filter-panel.js",
     "./history": "./dist/editor-history.js",
     "./layer-panel": "./dist/layer-panel.js",
     "./mode": "./dist/editor-mode.js",
