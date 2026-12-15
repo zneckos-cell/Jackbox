@@ -2,6 +2,12 @@
 
 ## Valbara lokala konton
 
+Starta Docker Desktop och kör `.\scripts\Start-LocalAccounts.ps1` från projektroten. Startaren öppnar en lokal Jackbox-miljö och visar adressen till kontosidan. Avsluta med Ctrl+C. Supabase startas och stoppas av startaren om den inte redan kördes. Lokala datavolymer bevaras. Första starten kan hämta containerbilder. Inget molnprojekt länkas.
+
+Lokala registreringsmeddelanden fångas i Mailpit på [http://127.0.0.1:55324](http://127.0.0.1:55324) medan Supabase körs. Använd en testadress och öppna länken i samma webbläsarprofil. CLI-nycklar hämtas till processminnet av startaren.
+
+För automatiska prov, kör `.\scripts\Test-LocalAccounts.ps1` när lokal Supabase körs. Lägg till `-Browser` när även Jackbox körs på port 4173. Provet skapar och raderar enbart slumpmässigt namngivna testkonton.
+
 Kontointegrationen är avstängd som standard. För en separat lokal Supabase Auth-miljö krävs samtliga miljövariabler nedan i både serverns och webbens processmiljö där de är relevanta. Webbprocessen behöver endast ursprunget och API-adressen.
 
 * `JACKBOX_ACCOUNT_ORIGIN` anger webbens exakta loopback-ursprung, exempelvis `http://127.0.0.1:4173`.

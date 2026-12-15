@@ -2,13 +2,17 @@
 
 ## Lokala konton och privata profiler · 2026-12-15
 
+* Lokal Supabase 3.6.0 är konfigurerad med PostgreSQL, Auth och Mailpit. En valbar startare kör Jackbox med lokala nycklar i processminnet. Docker Desktop behöver vara igång. Ingen molnanslutning krävs.
+* Riktiga lokala prov passerade för registrering, e-postverifiering, inloggning, profil, adressbyte, lösenordsbyte, återställning och utloggning. PostgREST nekade läsning och ändring av andra kontons profiler. Edge provade registrering, e-postlänk, inloggning och profil genom webbgränsen.
+* Nästa steg är att samordna verifierad kontoidentitet med spelserverns medlemskap. Gästspel fortsätter separat tills ett säkert beslut om eventuell gästlänkning finns. Extern drift och fysisk mobilprovning är fortsatt öppna.
+
 * Kontosidan har lösenordsbyte och adressbyte med återautentisering. Lösenordsbyte spärrar lokala sessioner. Adressbyte kräver en bekräftelse i samma inloggade session. Se [ADR 0035](decisions/0035-local-account-security.md).
-* SDK-prov med mockad Auth, serverns HTTP-prov och Edge-provet för båda ändringarna passerade. Riktig leverans och bekräftelse av e-post återstår.
+* SDK-prov med mockad Auth, serverns HTTP-prov och Edge-provet för båda ändringarna passerade. Lokal e-postbekräftelse är verifierad med Mailpit. Extern e-postleverans återstår.
 
 * En valbar loopback-integration binder Supabase SDK, privata PostgreSQL-profiler och en processlokal sessionslagring till webbens kontosida. Gästspel och mobilprovning är fortsatt fristående.
 * HTTP-gränsen använder separata HttpOnly-kakor för session, verifiering och återställning. PKCE-lager, engångsflöden, ursprungskontroll, begränsning av försök och återkallning har lokala prov. Webbens Edge-prov använder en simulerad kontoserver.
 * Konton aktiveras bara med uttrycklig lokal konfiguration. Sessioner försvinner vid serveromstart, även med ihågkomst. Gästdata länkas inte till konton. Ingen extern drift är aktiverad.
-* Nästa verifiering gäller riktig lokal Supabase Auth med e-postfångst, migration och två webbläsarkontexter för inloggning, återställning och global utloggning. Lokal Auth-miljö saknas här. Se [serverns instruktioner](../apps/server/README.md) och [ADR 0034](decisions/0034-local-account-adapter.md). Extern drift och fysisk mobilprovning är fortsatt öppna.
+* Se [serverns instruktioner](../apps/server/README.md) och [ADR 0034](decisions/0034-local-account-adapter.md) för start och lokala begränsningar.
 
 ## Lokal spelserver och webbläge · 2026-12-15
 

@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [switch]$SkipBuild,
+    [switch]$Accounts,
     [ValidateRange(1, 86400)][int]$RunSeconds
 )
 
@@ -20,7 +21,8 @@ $apiProcess = $null
 $webProcess = $null
 $pwFile = $null
 $savedEnv = @{}
-$envNames = @('DATABASE_URL','JACKBOX_GUEST_SECRET','JACKBOX_WEB_SECRET','PORT','JACKBOX_API_URL','JACKBOX_WEB_PORT')
+$envNames = @('DATABASE_URL','JACKBOX_GUEST_SECRET','JACKBOX_WEB_SECRET','PORT','JACKBOX_API_URL','JACKBOX_WEB_PORT',
+    'JACKBOX_ACCOUNT_ORIGIN','JACKBOX_ACCOUNT_DATABASE_URL','JACKBOX_SUPABASE_URL','JACKBOX_SUPABASE_PUBLISHABLE_KEY')
 foreach ($name in $envNames) { $savedEnv[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 
 function Assert-NoReparse([string]$Path) {
@@ -178,8 +180,30 @@ try {
     $pgPort = Get-LoopbackPort
     $apiPort = Get-LoopbackPort
     while ($apiPort -eq $pgPort) { $apiPort = Get-LoopbackPort }
-    $webPort = Get-LoopbackPort
-    while ($webPort -eq $pgPort -or $webPort -eq $apiPort) { $webPort = Get-LoopbackPort }
+    if ($Accounts) {
+        $webPort = 4173
+        $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $webPort)
+        try { $probe.Start() } finally { $probe.Stop() }
+        # Capture local credentials without printing them or writing them to disk.
+        $raw = & npx --yes supabase@3.6.0 status --output json 2>$null
+        if ($LASTEXITCODE -ne 0) { throw 'Starta lokal Supabase med npx supabase@3.6.0 start först.' }
+        $status = ($raw -join "`n") | ConvertFrom-Json
+        if (-not $status.API_URL -or -not $status.DB_URL -or -not $status.PUBLISHABLE_KEY) {
+            throw 'Lokala Supabase-uppgifter saknas.'
+        }
+        foreach ($url in @($status.API_URL, $status.DB_URL)) {
+            if (([uri]$url).Host -ne '127.0.0.1') { throw 'Endast lokal Supabase tillåts.' }
+        }
+        $env:JACKBOX_ACCOUNT_ORIGIN = 'http://127.0.0.1:4173'
+        $env:JACKBOX_ACCOUNT_DATABASE_URL = [string]$status.DB_URL
+        $env:JACKBOX_SUPABASE_URL = [string]$status.API_URL
+        $env:JACKBOX_SUPABASE_PUBLISHABLE_KEY = [string]$status.PUBLISHABLE_KEY
+        $raw = $null
+        $status = $null
+    } else {
+        $webPort = Get-LoopbackPort
+        while ($webPort -eq $pgPort -or $webPort -eq $apiPort) { $webPort = Get-LoopbackPort }
+    }
     # Even a timed-out start may have launched this previously stopped cluster.
     $pgStarted = $true
     & (Join-Path $bin 'pg_ctl.exe') -D $data -l (Join-Path $local 'postgres.log') -o "-h 127.0.0.1 -p $pgPort" -w start
@@ -198,9 +222,11 @@ try {
         $apiProcess = Start-LocalNode 'apps/server/dist/src/main.js' @('JACKBOX_WEB_SECRET')
         Wait-LocalEndpoint "$($env:JACKBOX_API_URL)/health" $apiProcess
         $webCode = "import('./apps/web/dist/apps/web/src/preview.js').then(m=>m.startPreview(Number(process.env.JACKBOX_WEB_PORT)))"
-        $webProcess = Start-LocalNode ('--input-type=module -e "' + $webCode + '"') @('DATABASE_URL','JACKBOX_GUEST_SECRET','PORT')
+        $webProcess = Start-LocalNode ('--input-type=module -e "' + $webCode + '"') @('DATABASE_URL','JACKBOX_GUEST_SECRET','PORT',
+            'JACKBOX_ACCOUNT_DATABASE_URL','JACKBOX_SUPABASE_PUBLISHABLE_KEY','JACKBOX_SUPABASE_URL')
         Wait-LocalEndpoint "http://127.0.0.1:$webPort/play/sv" $webProcess
         Write-Host "Jackbox lokalt: http://127.0.0.1:$webPort/play/sv"
+        if ($Accounts) { Write-Host "Konton lokalt: http://127.0.0.1:$webPort/accounts/sv" }
         Write-Host 'Låt fönstret vara öppet. Avsluta med Ctrl+C.'
         $watch = [Diagnostics.Stopwatch]::StartNew()
         while (-not $apiProcess.HasExited -and -not $webProcess.HasExited) {

@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Riktig lokal Supabase
+
+En isolerad Supabase-konfiguration och startare gör det möjligt att prova konton med Auth, PostgREST och Mailpit. Lokala HTTP- och Edge-prov passerade. Inga molnprojekt anslöts.
+
 ## 2026-12-15 | Lokala konton och privata profiler
 
 Kontosidan erbjuder återautentiserat lösenordsbyte och e-postbyte med PKCE-bekräftelse. Lösenordsbyte spärrar serverns övriga kontosessioner.

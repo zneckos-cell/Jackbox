@@ -2,6 +2,10 @@
 
 ## Lokala konton och privata profiler · 2026-12-15
 
+Riktig lokal Supabase 3.6.0 med Mailpit, Auth, PostgreSQL och PostgREST har verifierats. `.\scripts\Test-LocalAccounts.ps1` provar registrering, verifiering, inloggning, profil, RLS mellan två konton, adressbyte, lösenordsbyte, återställning och global utloggning. Testkonton har slumpmässiga adresser och raderas efter provet.
+
+Med `.\scripts\Start-LocalAccounts.ps1` igång passerade även `.\scripts\Test-LocalAccounts.ps1 -Browser` i Edge genom registrering, e-postlänk, inloggning och profiländring. Startaren provades från stoppat läge och stoppade sin egen Supabase-miljö med bevarade volymer. Docker måste vara igång.
+
 Lösenordsbyte och adressbyte provas med SDK och mockad Auth. Proven kontrollerar felaktigt nuvarande lösenord, återkallning av andra sessioner, PKCE och att adresskoden bara får slutföras i rätt session. Edge-provet täcker formulären och återgången med simulerad kontoserver.
 
 Supabase SDK körs med mockad HTTP. Proven kontrollerar verifierad identitet, PKCE-lagring, kodutbyte, återställning och återkallning. Sessionsvalvet provas med riktig SDK och isolerade flöden. Serverproven kontrollerar ursprung, kakor, återanvändning, hastighetsgränser och profilbehörighet. Profiladaptern provas mot migrationen i PGlite.

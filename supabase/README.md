@@ -20,4 +20,4 @@ RLS kräver att is_anonymous i auth.jwt() är det booleska värdet false. Rollen
 
 Testet skapar en ny [PGlite](https://pglite.dev/docs/) i minnet med simulerade Auth-funktioner, användare och roller. Före migrering får rollerna breda standardrättigheter till nya tabeller. Efter migrering körs behörighetsfallen utan ägarprivilegier. Testet stänger databasen efter varje körning. Vid fel kan den byggas från tomt tillstånd genom att upprepa kommandot. Ingen anslutning görs till en befintlig databas.
 
-Detta delprov av A04, SEC01 och SEC04 behöver upprepas på lokal Supabase med riktiga testidentiteter, signerade JWT, PostgREST och faktisk rollkonfiguration. Testa också utloggning och förfallna sessioner där. Före annan driftsättning krävs separat granskning av återställningsplan, övriga profiluppgifter och gallring. Inga driftändringar ingår.
+Riktiga lokala Auth-identiteter, signerade JWT, PostgREST och profilisolering har nu provats med `.\scripts\Test-LocalAccounts.ps1`. Se [startinstruktionerna](../apps/server/README.md). Före annan driftsättning krävs separat granskning av återställningsplan, övriga profiluppgifter och gallring. Inga driftändringar ingår.
