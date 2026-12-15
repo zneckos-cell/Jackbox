@@ -32,6 +32,12 @@ test("filter panel renders availability and forwards events until disposed", () 
     onApply: () => events.push("apply"),
   });
   assert.equal(binding.getPreset(), "grayscale");
+  for (const value of ["invert", "grayscale", "sepia", "contrast", "vivid"] as const) {
+    preset.value = value;
+    assert.equal(binding.getPreset(), value);
+  }
+  preset.value = "unknown";
+  assert.equal(binding.getPreset(), "invert");
   assert.equal(binding.getIntensity(), 0.25);
   assert.equal(intensityOutput.value, "25%");
   binding.render({ available: false, previewActive: false, statusText: "Locked" });
