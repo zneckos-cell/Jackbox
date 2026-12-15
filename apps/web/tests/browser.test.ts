@@ -2787,3 +2787,58 @@ test("D05 picker samples the composite or active layer without changing history"
   await page.locator('#notice[data-state="saved"]').waitFor();
   assert.equal(await page.locator('#layerList input[type="radio"]').count(), 1);
 });
+
+test("D04 layer transform rotates and preserves history on cancel undo and redo", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1800, height: 1200 } });
+  await page.goto(new URL("/studio/sv?width=640&height=480", url).href);
+  await page.locator("#modeSwitch").click();
+  await page.locator("#tool").selectOption("pen");
+  await page.locator("#color").fill("#ff0000");
+  const canvas = page.locator(".paper canvas");
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  await page.mouse.move(box.x + box.width * 0.60, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.70, box.y + box.height * 0.5, { steps: 5 });
+  await page.mouse.up();
+  async function pixel(x: number, y: number) {
+    return canvas.evaluate((node: HTMLCanvasElement, point) => {
+      const ctx = node.getContext("2d");
+      if (!ctx) throw Error("missingContext");
+      return Array.from(ctx.getImageData(Math.round(point.x * (node.width - 1)), Math.round(point.y * (node.height - 1)), 1, 1).data);
+    }, { x, y });
+  }
+  const original = await pixel(0.65, 0.5);
+  assert.deepEqual(original, [255, 0, 0, 255]);
+  const open = page.locator("#layerTransformOpen");
+  const dialog = page.locator("#layerTransformDialog");
+  await open.click();
+  await dialog.waitFor({ state: "visible" });
+  await page.locator("#transformDegrees").fill("90");
+  await page.locator("#transformScale").fill("1");
+  await page.locator("#transformCenterX").fill("0.5");
+  await page.locator("#transformCenterY").fill("0.5");
+  await page.locator("#layerTransformCancel").click();
+  await dialog.waitFor({ state: "hidden" });
+  assert.deepEqual(await pixel(0.65, 0.5), original);
+  await open.click();
+  await page.locator("#transformDegrees").fill("90");
+  await page.locator("#transformScale").fill("1");
+  await page.locator("#transformCenterX").fill("0.5");
+  await page.locator("#transformCenterY").fill("0.5");
+  await page.locator("#layerTransformConfirm").click();
+  await dialog.waitFor({ state: "hidden" });
+  assert.deepEqual(await pixel(0.65, 0.5), [255, 255, 255, 255]);
+  assert.deepEqual(await pixel(0.5, 0.7), original);
+  await page.locator("#undo").click();
+  assert.deepEqual(await pixel(0.65, 0.5), original);
+  await page.locator("#redo").click();
+  assert.deepEqual(await pixel(0.5, 0.7), original);
+});
