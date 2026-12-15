@@ -43,3 +43,14 @@ test("only valid confirmation commits and cancel and disposal do not commit", ()
   form.fire("submit");
   assert.equal(commits.length, 1);
 });
+
+test("layer translation validates paired offsets and preserves legacy input", () => {
+  const values = { x: "0.5", y: "0.5", degrees: "90", scale: "2" };
+  assert.deepEqual(parseLayerTransform(values), { center: { x: 0.5, y: 0.5 }, degrees: 90, scale: 2 });
+  assert.deepEqual(parseLayerTransform({ ...values, offsetX: "-1", offsetY: "1" }), {
+    center: { x: 0.5, y: 0.5 }, degrees: 90, scale: 2, offset: { x: -1, y: 1 },
+  });
+  for (const patch of [{ offsetX: "0" }, { offsetX: "", offsetY: "0" },
+    { offsetX: "1.01", offsetY: "0" }, { offsetX: "0", offsetY: "-1.01" }])
+    assert.equal(parseLayerTransform({ ...values, ...patch }), null);
+});
