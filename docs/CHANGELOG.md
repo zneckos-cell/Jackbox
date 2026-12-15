@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Lokal studiorutt
+
+Webbprovet har en separat studiorutt med gemensam editor, språkbyte och PNG-export. Studion lagrar ingen bild när sidan stängs. Studions publika typdeklaration använder nu dokumentkontraktets typ.
+
 ## 2026-12-15 | Fas 2 · Lokala editorvärdar
 
 * Ritstudion skapar validerade dokument i minnet och binder den gemensamma editorsessionen. Rita & rösta kan stänga en lokal ritomgång och exportera PNG. Ett Edge-prov använder båda värdarna med samma motor. Servern behöver fortfarande validera en inlämning.

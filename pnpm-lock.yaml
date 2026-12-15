@@ -31,6 +31,9 @@ importers:
       '@jackbox/drawing-engine':
         specifier: workspace:*
         version: link:../../modules/drawing-engine
+      '@jackbox/drawing-studio':
+        specifier: workspace:*
+        version: link:../../games/drawing-studio
       '@jackbox/drawing-ui':
         specifier: workspace:*
         version: link:../../modules/drawing-ui

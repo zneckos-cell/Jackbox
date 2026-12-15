@@ -1,3 +1,4 @@
+import { createStudioDocument, bindStudioEditor } from "@jackbox/drawing-studio";
 import { createPenDocument, bindPenCanvas } from "@jackbox/drawing-engine";
 import { loadPenJournal, savePenJournal } from "@jackbox/drawing-engine/journal";
 import { bindEditorShortcuts } from "@jackbox/drawing-ui/shortcuts";
@@ -17,7 +18,7 @@ import {
   type DrawingDocument,
 } from "@jackbox/types/drawing";
 import type { Locale } from "@jackbox/types";
-import { drawingMessages, drawingPalette, drawingTools } from "../../../modules/localization/index.ts";
+import { drawingMessages, drawingPalette, drawingTools, studioMessages } from "../../../modules/localization/index.ts";
 
 function element<T extends HTMLElement>(selector: string) {
   const node = document.querySelector<T>(selector);
@@ -44,7 +45,7 @@ const exportPngStatus = element("#exportPngStatus");
 const language = element<HTMLButtonElement>("#language");
 // One local scratchpad per browser origin. Never share keys with a game room.
 const scope = "web-playground";
-const drawingId = DrawingId.parse("e990b8a8-88e6-40a0-81d0-c11a4d214123");
+let drawingId = DrawingId.parse("e990b8a8-88e6-40a0-81d0-c11a4d214123");
 type Draft = {
   initial: DrawingDocument;
   engine: ReturnType<typeof createPenDocument>;
@@ -74,7 +75,7 @@ function newDocument(): Draft {
   return { initial, engine: createPenDocument(initial), operations: [] };
 }
 
-function mount({ initial, engine, operations }: Draft, canSave: boolean) {
+function mount({ initial, engine, operations }: Draft, canSave: boolean, studio?: ReturnType<typeof createStudioDocument>) {
   const tool = element<HTMLSelectElement>("#tool");
   const clear = element<HTMLButtonElement>("#clear");
   const clearDialog = element<HTMLDialogElement>("#clearDialog");
@@ -107,9 +108,9 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     currentStatus = value;
     notice.dataset.state = value;
     notice.dataset.revision = String(engine.getDocumentMeta().revision);
-    notice.textContent = drawingMessages[locale][value];
+    notice.textContent = studio ? "" : drawingMessages[locale][value];
   }
-  status(canSave ? (operations.length ? "restored" : "notice") : "loadError");
+  status(studio ? "notice" : canSave ? (operations.length ? "restored" : "notice") : "loadError");
   let running = false;
   let dirty = false;
   async function save() {
@@ -134,7 +135,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   }
   if (!engine.getDocumentMeta().orderedLayers[0]) throw Error("missingLayer");
   let lastTool = tool.value;
-  const session = bindEditorSession({
+  const sessionOptions: Parameters<typeof bindEditorSession<DrawingOperation, ReturnType<typeof bindPenCanvas>>>[0] = {
     document: {
       port: engine, journal: operations,
       onOperation: handleOperation, onHistoryChange: handleHistoryChange,
@@ -176,7 +177,8 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       onPick: handlePick,
       onText: handleText,
     }),
-  });
+  };
+  const session = studio ? bindStudioEditor(canvas, studio, sessionOptions) : bindEditorSession(sessionOptions);
   const { surface } = session;
   clear.disabled = !session.document.getHistory().canUndo;
   const view = surface.view;
@@ -344,8 +346,9 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     locale = locale === "sv" ? "en" : "sv";
     document.documentElement.lang = locale;
     const t = drawingMessages[locale];
-    document.title = t.title;
-    element("h1").textContent = t.title;
+    document.title = studio ? studioMessages[locale].title : t.title;
+    element("h1").textContent = document.title;
+    if (studio) element("#studioIntro").textContent = studioMessages[locale].intro;
     const back = element<HTMLAnchorElement>("#back");
     back.href = locale === "sv" ? "/" : "/?lang=en";
     back.textContent = t.back;
@@ -377,7 +380,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     element("#toleranceLabel").textContent = t.tolerance;
     updateHint();
     for (const key of drawingTools) element(`#${key}`).textContent = t[key];
-    notice.textContent = t[currentStatus];
+    notice.textContent = studio ? "" : t[currentStatus];
     canvas.setAttribute("aria-label", t.surface);
     const controls = element<HTMLElement>("#viewControls");
     controls.setAttribute("aria-label", t.viewControls);
@@ -637,7 +640,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     exportPng.disabled = true;
     exportPngStatus.textContent = "";
     try {
-      const result = await engine.exportPNG();
+      const result = await (studio ? studio.exportPNG() : engine.exportPNG());
       if (!result.ok) throw Error("pngExportFailed");
       const blob = new Blob([Uint8Array.from(result.value).buffer], { type: "image/png" });
       const url = URL.createObjectURL(blob);
@@ -672,12 +675,21 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     }
   });
 }
-let draft: Draft | null = null;
-let canSave = true;
-try {
-  draft = await loadPenJournal(scope, drawingId);
-} catch {
-  // Protect unreadable data. Let the user keep drawing in memory.
-  canSave = false;
+if (document.body.dataset.studio === "true") {
+  const studio = createStudioDocument({
+    width: 1920, height: 1080,
+    layerName: drawingMessages[locale].layerName.replace("{index}", "1"),
+  });
+  drawingId = studio.initial.drawingId;
+  mount({ initial: studio.initial, engine: studio.engine, operations: [] }, false, studio);
+} else {
+  let draft: Draft | null = null;
+  let canSave = true;
+  try {
+    draft = await loadPenJournal(scope, drawingId);
+  } catch {
+    // Protect unreadable data. Let the user keep drawing in memory.
+    canSave = false;
+  }
+  mount(draft ?? newDocument(), canSave);
 }
-mount(draft ?? newDocument(), canSave);

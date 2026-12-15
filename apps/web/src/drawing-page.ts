@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import type { Locale } from "@jackbox/types";
-import { drawingMessages, drawingPalette, drawingTools } from "../../../modules/localization/index.ts";
+import { drawingMessages, drawingPalette, drawingTools, studioMessages } from "../../../modules/localization/index.ts";
 
 const engine = import.meta.resolve("@jackbox/drawing-engine");
 const drawingUiMode = import.meta.resolve("@jackbox/drawing-ui/mode");
@@ -22,6 +22,7 @@ const drawingUiSession = import.meta.resolve("@jackbox/drawing-ui/session");
 const types = import.meta.resolve("@jackbox/types/drawing");
 const zod = pathToFileURL(createRequire(types).resolve("zod"));
 const modules = new Map([
+  ["/studio/index.js", new URL(import.meta.resolve("@jackbox/drawing-studio"))],
   ["/playground.js", new URL("./playground.js", import.meta.url)],
   ["/modules/localization/index.js", new URL("../../../modules/localization/index.js", import.meta.url)],
   ["/engine/index.js", new URL(engine)],
@@ -68,18 +69,19 @@ export function previewModule(path: string) {
   return modules.get(path);
 }
 
-export function drawingPage(locale: Locale, styles: string, nonce: string) {
+export function drawingPage(locale: Locale, styles: string, nonce: string, studio = false) {
   const t = drawingMessages[locale];
   return `<!doctype html><html lang="${locale}"><head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
- <title>${t.title}</title><style nonce="${nonce}">${styles}</style>
- <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/drawing-ui/history":"/drawing-ui/history.js","@jackbox/drawing-ui/tools":"/drawing-ui/tools.js","@jackbox/drawing-ui/viewport":"/drawing-ui/viewport.js","@jackbox/drawing-ui/readonly":"/drawing-ui/readonly.js","@jackbox/drawing-ui/color":"/drawing-ui/color.js","@jackbox/drawing-ui/tool-settings":"/drawing-ui/tool-settings.js","@jackbox/drawing-ui/tool-actions":"/drawing-ui/tool-actions.js","@jackbox/drawing-ui/layer-panel":"/drawing-ui/layer-panel.js","@jackbox/drawing-ui/filter-panel":"/drawing-ui/filter-panel.js","@jackbox/drawing-ui/controls":"/drawing-ui/controls.js","@jackbox/drawing-ui/surface":"/drawing-ui/surface.js","@jackbox/drawing-ui/document":"/drawing-ui/document.js","@jackbox/drawing-ui/session":"/drawing-ui/session.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
+ <title>${studio ? studioMessages[locale].title : t.title}</title><style nonce="${nonce}">${styles}</style>
+ <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-studio":"/studio/index.js","@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/drawing-ui/history":"/drawing-ui/history.js","@jackbox/drawing-ui/tools":"/drawing-ui/tools.js","@jackbox/drawing-ui/viewport":"/drawing-ui/viewport.js","@jackbox/drawing-ui/readonly":"/drawing-ui/readonly.js","@jackbox/drawing-ui/color":"/drawing-ui/color.js","@jackbox/drawing-ui/tool-settings":"/drawing-ui/tool-settings.js","@jackbox/drawing-ui/tool-actions":"/drawing-ui/tool-actions.js","@jackbox/drawing-ui/layer-panel":"/drawing-ui/layer-panel.js","@jackbox/drawing-ui/filter-panel":"/drawing-ui/filter-panel.js","@jackbox/drawing-ui/controls":"/drawing-ui/controls.js","@jackbox/drawing-ui/surface":"/drawing-ui/surface.js","@jackbox/drawing-ui/document":"/drawing-ui/document.js","@jackbox/drawing-ui/session":"/drawing-ui/session.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
  <script type="module" src="/playground.js"></script>
- </head><body>
+ </head><body data-studio="${studio}">
  <main class="studio">
  <header><a id="back" href="/${locale === "en" ? "?lang=en" : ""}">${t.back}</a>
- <h1>${t.title}</h1>
+ <h1>${studio ? studioMessages[locale].title : t.title}</h1>
  <button class="locale" id="language" lang="${locale === "sv" ? "en" : "sv"}" disabled>${t.language}</button></header>
+ ${studio ? `<p id="studioIntro">${studioMessages[locale].intro}</p>` : ""}
  <p id="unavailable" role="status">${t.unavailable}</p>
  <section id="workspace" hidden>
  <div class="editor-mode">

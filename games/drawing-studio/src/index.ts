@@ -10,9 +10,14 @@ import {
 
 export type StudioSize = { width: number; height: number };
 export type StudioOptions = StudioSize & { layerName: string };
+export type StudioDocument = {
+  initial: DrawingDocument;
+  engine: ReturnType<typeof createPenDocument>;
+  exportPNG: ReturnType<typeof createPenDocument>["exportPNG"];
+};
 
 // The existing drawing schema validates dimensions before allocating raster buffers.
-export function createStudioDocument({ width, height, layerName }: StudioOptions) {
+export function createStudioDocument({ width, height, layerName }: StudioOptions): StudioDocument {
   const initial = DrawingDocument.parse({
     drawingId: DrawingId.parse(crypto.randomUUID()),
     width,

@@ -5,13 +5,14 @@
   "type": "module",
   "description": "Local guest and drawing preview",
   "scripts": {
-    "preview": "pnpm build && node dist/apps/web/src/preview.js",
+    "preview": "pnpm --filter @jackbox/drawing-studio run build && pnpm build && node dist/apps/web/src/preview.js",
     "build": "tsc -p tsconfig.json && node -e \"require('node:fs').copyFileSync('src/preview.css', 'dist/apps/web/src/preview.css')\"",
     "check:module": "biome lint --error-on-warnings src tests ../../modules/localization/index.ts && tsc --noEmit -p tsconfig.json && node --test tests/guest.test.ts && pnpm build",
     "test:browser": "pnpm --filter @jackbox/drawing-studio --filter @jackbox/draw-and-vote run build && pnpm build && node --test dist/apps/web/tests/browser.test.js"
   },
   "dependencies": {
     "@jackbox/drawing-engine": "workspace:*",
+    "@jackbox/drawing-studio": "workspace:*",
     "@jackbox/drawing-ui": "workspace:*",
     "@jackbox/types": "workspace:*"
   }

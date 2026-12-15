@@ -1610,3 +1610,70 @@ test("D04 layer creation disables at 20 with a localized accessible reason", asy
   assert.ok((await page.locator("#layerStatus").innerText()).includes("20"));
   assert.deepEqual(await page.locator("#layerLimitHint").getAttribute("hidden"), null);
 });
+
+test("D07 local studio draws, changes language and exports without browser storage", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome", headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ acceptDownloads: true });
+  await page.addInitScript(() => {
+    const original = indexedDB.open.bind(indexedDB);
+    let opens = 0;
+    indexedDB.open = (...args) => { opens++; return original(...args); };
+    Object.defineProperty(window, "studioStorageOpens", { get: () => opens });
+  });
+  await page.goto(new URL("/studio/sv", url).href);
+  await page.locator("#workspace").waitFor({ state: "visible" });
+  const canvas = page.locator("canvas");
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  await page.locator("#color").fill("#ff0000");
+  await page.locator("#tool").selectOption("fill");
+  await canvas.click({ position: { x: box.width * 0.1, y: box.height * 0.1 } });
+  await page.locator("#color").fill("#0000ff");
+  await page.locator("#tool").selectOption("pen");
+  await canvas.scrollIntoViewIfNeeded();
+  const strokeBox = await canvas.boundingBox();
+  assert.ok(strokeBox);
+  await page.mouse.move(strokeBox.x + strokeBox.width * 0.3, strokeBox.y + strokeBox.height * 0.4);
+  await page.mouse.down();
+  await page.mouse.move(strokeBox.x + strokeBox.width * 0.6, strokeBox.y + strokeBox.height * 0.6, { steps: 5 });
+  await page.mouse.up();
+  assert.equal(await page.locator("#undo").isEnabled(), true);
+  await page.locator("#language").click();
+  assert.equal(await page.locator("h1").textContent(), "Drawing studio");
+  assert.match(await page.locator("#studioIntro").textContent() ?? "", /only on this page/);
+  await page.locator("#modeSwitch").click();
+  await page.locator("#undo").click();
+  assert.equal(await page.locator("#redo").isEnabled(), true);
+  await page.locator("#redo").click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#exportPng").click();
+  const download = await downloadPromise;
+  const stream = await download.createReadStream();
+  assert.ok(stream);
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  const png = Buffer.concat(chunks);
+  assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(png.readUInt32BE(16), 1920);
+  assert.equal(png.readUInt32BE(20), 1080);
+  const pixel = await page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const surface = document.createElement("canvas");
+    surface.width = image.width;
+    surface.height = image.height;
+    const context = surface.getContext("2d");
+    if (!context) throw Error("context");
+    context.drawImage(image, 0, 0);
+    const result = [...context.getImageData(20, 20, 1, 1).data];
+    image.close();
+    return result;
+  }, png.toString("base64"));
+  assert.deepEqual(pixel, [255, 0, 0, 255]);
+  assert.equal(await page.evaluate(() => (window as unknown as { studioStorageOpens: number }).studioStorageOpens), 0);
+});

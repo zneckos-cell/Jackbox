@@ -1,5 +1,11 @@
 # Gästingång, provrum och ritprov
 
+## Lokal ritstudio
+
+Öppna **Ritstudio** på provets startsida eller gå till `/studio/sv` eller `/studio/en`. Studion använder samma editor och ritmotor som ritprovet. Ritning, historik och läge bevaras vid språkbyte. PNG kan laddas ned utan nätverkstjänster.
+
+Studions bild finns endast i minnet och försvinner när sidan lämnas eller laddas om. Projektlista, redigerbart projektformat och automatisk återställning återstår. Ritprovets separata IndexedDB-journal påverkas inte.
+
 Fas 1, första lokala provet. Kör från projektroten efter installation enligt rotens README.
 
 ```powershell

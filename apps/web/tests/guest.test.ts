@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { roomFixture } from "@jackbox/types/testing";
-import { drawingMessages, drawingTools, guestMessages } from "../../../modules/localization/index.ts";
+import { drawingMessages, drawingTools, guestMessages, studioMessages } from "../../../modules/localization/index.ts";
 import { joinPreview } from "../src/guest.ts";
 import { startPreview } from "../src/preview.ts";
 
 test("L01 guest dictionaries match and contain no empty messages", () => {
   assert.deepEqual(Object.keys(guestMessages.en).sort(), Object.keys(guestMessages.sv).sort());
   for (const entries of Object.values(guestMessages))
+    assert.ok(Object.values(entries).every((message) => message.trim().length));
+});
+
+test("L01 studio dictionaries match and contain no empty messages", () => {
+  assert.deepEqual(Object.keys(studioMessages.en).sort(), Object.keys(studioMessages.sv).sort());
+  for (const entries of Object.values(studioMessages))
     assert.ok(Object.values(entries).every((message) => message.trim().length));
 });
 test("L01 D01 both drawing pages provide a localized label for every tool", async (t) => {

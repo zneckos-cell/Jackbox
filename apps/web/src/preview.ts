@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { once } from "node:events";
 import type { Dictionary, Locale, PlayerSummary } from "@jackbox/types";
 import { roomFixture } from "@jackbox/types/testing";
-import { guestMessages, type GuestKey } from "../../../modules/localization/index.ts";
+import { studioMessages, guestMessages, type GuestKey } from "../../../modules/localization/index.ts";
 import { joinPreview } from "./guest.ts";
 
 const messages: Dictionary<GuestKey> = guestMessages;
@@ -58,7 +58,8 @@ function render(fields: URLSearchParams) {
  <form method="post" autocomplete="off">
  ${result?.room ? "" : '<button type="submit" hidden name="action" value="join"></button>'}<header><span>${t.preview}</span><button class="locale" lang="${other}" name="switchTo" value="${other}">${t.language}</button></header>
  <input type="hidden" name="lang" value="${locale}">${body}
- <a class="drawing-link" href="/draw/${locale}">${t.draw} →</a></form>
+ <a class="drawing-link" href="/draw/${locale}">${t.draw} →</a>
+ <a class="drawing-link" href="/studio/${locale}">${studioMessages[locale].title} →</a></form>
 
  </main></body></html>`;
 }
@@ -71,7 +72,7 @@ export async function startPreview(port = 0) {
     );
     res.setHeader("Cache-Control", "no-store");
     if (req.method === "GET" && req.url) {
-      if (req.url === "/draw/sv" || req.url === "/draw/en") {
+      if (["/draw/sv", "/draw/en", "/studio/sv", "/studio/en"].includes(req.url)) {
         const nonce = randomBytes(18).toString("base64");
         res.setHeader(
           "Content-Security-Policy",
@@ -79,7 +80,7 @@ export async function startPreview(port = 0) {
         );
         return res
           .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
-          .end(drawingPage(req.url === "/draw/en" ? "en" : "sv", styles, nonce));
+          .end(drawingPage(req.url.endsWith("/en") ? "en" : "sv", styles, nonce, req.url.startsWith("/studio/")));
       }
       const asset = previewModule(req.url);
       if (asset) {

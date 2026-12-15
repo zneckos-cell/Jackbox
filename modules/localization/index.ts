@@ -21,6 +21,20 @@ const sv = {
   leave: "Lämna provrummet",
 };
 export type GuestKey = keyof typeof sv;
+
+const studioSv = {
+  title: "Ritstudio",
+  intro: "Ritningen finns bara på den här sidan och sparas inte när du lämnar den.",
+};
+export type StudioKey = keyof typeof studioSv;
+export const studioMessages = {
+  sv: studioSv,
+  en: {
+    title: "Drawing studio",
+    intro: "Your drawing exists only on this page and will be lost when you leave.",
+  } satisfies Record<StudioKey, string>,
+};
+
 export const guestMessages = {
   sv,
   en: {
