@@ -547,3 +547,22 @@ canvas {
 #clear:disabled {
   background: #39364d;
 }
+#readonlyDialog {
+  width: min(60rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  background: #222238;
+  border: 1px solid #666582;
+  border-radius: 1rem;
+  color: inherit;
+  padding: 1.4rem;
+}
+#readonlyDialog::backdrop {
+  background: #09091ccc;
+}
+#readonlyCanvas {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: default;
+}

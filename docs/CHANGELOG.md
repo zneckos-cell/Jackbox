@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Fas 2 · Skrivskyddad bildvisning
+
+* Lokal förhandsvisning använder `@jackbox/drawing-ui/readonly` och samma ritmotor. Visningen samlar rendering per bildruta och stöder källbyte. Edge-provet kontrollerar bildpixlar och att inmatning inte ändrar historiken. Åskådarbehörighet och nätverk är fortsatt öppna.
+
 ## 2026-12-15 | Fas 2 · Verktygsval och viewport
 
 * Webbeditorn använder återanvändbara bindningar för verktyg, zoom och panorering. De anropar befintliga verktygs- och canvasfunktioner. Modulprov och Edge kontrollerar val, återställning, zoom och koordinater.

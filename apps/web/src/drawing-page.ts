@@ -9,6 +9,7 @@ const drawingUiShortcuts = import.meta.resolve("@jackbox/drawing-ui/shortcuts");
 const drawingUiHistory = import.meta.resolve("@jackbox/drawing-ui/history");
 const drawingUiTools = import.meta.resolve("@jackbox/drawing-ui/tools");
 const drawingUiViewport = import.meta.resolve("@jackbox/drawing-ui/viewport");
+const drawingUiReadonly = import.meta.resolve("@jackbox/drawing-ui/readonly");
 const types = import.meta.resolve("@jackbox/types/drawing");
 const zod = pathToFileURL(createRequire(types).resolve("zod"));
 const modules = new Map([
@@ -20,6 +21,7 @@ const modules = new Map([
   ["/drawing-ui/history.js", new URL(drawingUiHistory)],
   ["/drawing-ui/tools.js", new URL(drawingUiTools)],
   ["/drawing-ui/viewport.js", new URL(drawingUiViewport)],
+  ["/drawing-ui/readonly.js", new URL(drawingUiReadonly)],
   ["/engine/storage/journal.js", new URL(import.meta.resolve("@jackbox/drawing-engine/journal"))],
   ["/engine/input/canvas.js", new URL("input/canvas.js", engine)],
   ["/engine/tools/shapes/render.js", new URL("tools/shapes/render.js", engine)],
@@ -45,7 +47,7 @@ export function drawingPage(locale: Locale, styles: string, nonce: string) {
   return `<!doctype html><html lang="${locale}"><head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>${t.title}</title><style nonce="${nonce}">${styles}</style>
- <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/drawing-ui/history":"/drawing-ui/history.js","@jackbox/drawing-ui/tools":"/drawing-ui/tools.js","@jackbox/drawing-ui/viewport":"/drawing-ui/viewport.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
+ <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/drawing-ui/history":"/drawing-ui/history.js","@jackbox/drawing-ui/tools":"/drawing-ui/tools.js","@jackbox/drawing-ui/viewport":"/drawing-ui/viewport.js","@jackbox/drawing-ui/readonly":"/drawing-ui/readonly.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
  <script type="module" src="/playground.js"></script>
  </head><body>
  <main class="studio">
@@ -106,7 +108,13 @@ ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</optio
  <button id="redo" disabled>${t.redo}</button>
  <button id="clear" disabled>${t.clear}</button>
  <button id="exportPng" type="button">${t.exportPng}</button>
+ <button id="openReadonly" type="button">${t.readonlyOpen}</button>
  </div>
+ <dialog id="readonlyDialog" aria-labelledby="readonlyTitle">
+ <h2 id="readonlyTitle">${t.readonlyTitle}</h2>
+ <div id="readonlyContent"></div>
+ <button id="closeReadonly" type="button">${t.readonlyClose}</button>
+ </dialog>
  <p id="exportPngStatus" role="status" aria-live="polite"></p>
  <dialog id="clearDialog" aria-labelledby="clearQuestion" aria-describedby="clearHint">
  <h2 id="clearQuestion">${t.clearQuestion}</h2>

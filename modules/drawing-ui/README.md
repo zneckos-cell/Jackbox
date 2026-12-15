@@ -1,5 +1,7 @@
 # drawing-ui
 
+`@jackbox/drawing-ui/readonly` exporterar `bindReadonlyCanvas` för en bild utan inmatningslyssnare. Anroparen ger en renderkälla, anropar `refresh()` vid ändring och kan byta källa med `setSource()`. Uppdateringar samlas per bildruta. `destroy()` avbryter väntande rendering. Behörighet och synk tillhör anroparen.
+
 `@jackbox/drawing-ui/tools` exporterar `bindEditorTools` för verktygsväljaren. Den validerar tillgängliga alternativ och skickar samma ändringssignal för användarval och programstyrda val. `destroy()` tar bort lyssnaren.
 
 `@jackbox/drawing-ui/viewport` exporterar `bindEditorViewport` för zoom, panorering och återställning. Anroparen ger en viewport med normaliserade koordinater och gränser enligt ritmotorns canvasadapter. Kontrollerna använder zoom 1–4 och behåller mitten vid zoom. Anropa `refresh()` efter externa ändringar och `destroy()` vid stängning.
@@ -10,7 +12,7 @@
 
 `@jackbox/drawing-ui/shortcuts` exporterar `bindEditorShortcuts` för den lokala genvägsprototypen enligt [ADR 0010](../../docs/decisions/0010-editor-shortcuts.md). Den översätter verktygsbokstäver och Ctrl/Cmd+Z/Y till callbacks, ignorerar redigerbara fält och har `destroy()` för att ta bort tangentlyssnaren. Den tar inte emot engine, canvas eller användartext.
 
-Webbens lokala rityta använder bindningarna för läge, historik, genvägar, verktyg och viewport. Edge-proven kontrollerar verktygsväxling, pipettens återgång, zoomade koordinater, textinmatning och bevarad canvas och historik vid lägesbyte. En full editor med färgpalett, touchlayout, fullständiga paneler och skrivskyddad canvas är fortsatt planerad.
+Webbens lokala rityta använder bindningarna för läge, historik, genvägar, verktyg, viewport och skrivskyddad förhandsvisning. Edge-proven kontrollerar verktygsväxling, pipettens återgång, zoomade koordinater, textinmatning och bevarad canvas och historik vid lägesbyte. En full editor med färgpalett, touchlayout och fullständiga paneler är fortsatt planerad. Åskådarsynk och behörigheter återstår.
 
 Kör `pnpm --filter @jackbox/drawing-ui run check:module` för lint, typkontroll, bygge och controllerprov.
 

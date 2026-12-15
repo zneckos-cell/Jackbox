@@ -5,6 +5,7 @@ import { bindEditorShortcuts, type ShortcutTool } from "@jackbox/drawing-ui/shor
 import { bindEditorHistory } from "@jackbox/drawing-ui/history";
 import { bindEditorTools } from "@jackbox/drawing-ui/tools";
 import { bindEditorViewport } from "@jackbox/drawing-ui/viewport";
+import { bindReadonlyCanvas } from "@jackbox/drawing-ui/readonly";
 import {
   DrawingId,
   LayerId,
@@ -75,6 +76,12 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   const tool = element<HTMLSelectElement>("#tool");
   const clear = element<HTMLButtonElement>("#clear");
   const clearDialog = element<HTMLDialogElement>("#clearDialog");
+  const readonlyDialog = element<HTMLDialogElement>("#readonlyDialog");
+  const readonlyCanvas = document.createElement("canvas");
+  readonlyCanvas.id = "readonlyCanvas";
+  readonlyCanvas.setAttribute("role", "img");
+  readonlyCanvas.setAttribute("aria-label", drawingMessages[locale].readonlySurface);
+  let readonlyView: ReturnType<typeof bindReadonlyCanvas> | undefined;
   const modeSwitch = element<HTMLButtonElement>("#modeSwitch");
   const modeStatus = element("#modeStatus");
   const layerPanel = element<HTMLFieldSetElement>("#layerPanel");
@@ -335,6 +342,10 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     redo.textContent = t.redo;
     exportPng.textContent = t.exportPng;
     exportPngStatus.textContent = "";
+    element("#openReadonly").textContent = t.readonlyOpen;
+    element("#readonlyTitle").textContent = t.readonlyTitle;
+    readonlyCanvas.setAttribute("aria-label", t.readonlySurface);
+    element("#closeReadonly").textContent = t.readonlyClose;
     for (const key of ["clear", "clearQuestion", "clearHint", "cancel", "confirmClear"] as const)
       element(`#${key}`).textContent = t[key];
     element("#textLabel").textContent = t.textLabel;
@@ -766,6 +777,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     canvas.addEventListener(event, updateTool);
 
   engine.onCommittedOperation((op) => {
+    readonlyView?.refresh();
     operations.push(op);
     notice.dataset.revision = String(engine.getDocumentMeta().revision);
     if (op.kind === "filterApply") resetFilterPreview("applied", false, false);
@@ -792,6 +804,17 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
     renderFilterControls();
   });
   clear.onclick = () => clearDialog.showModal();
+  element<HTMLButtonElement>("#openReadonly").onclick = () => {
+    element("#readonlyContent").append(readonlyCanvas);
+    readonlyView = bindReadonlyCanvas(readonlyCanvas, engine);
+    readonlyDialog.showModal();
+  };
+  element<HTMLButtonElement>("#closeReadonly").onclick = () => readonlyDialog.close();
+  readonlyDialog.addEventListener("close", () => {
+    readonlyView?.destroy();
+    readonlyView = undefined;
+    readonlyCanvas.remove();
+  });
   element("#cancel").onclick = () => clearDialog.close();
   element("#confirmClear").onclick = () => {
     clearDialog.close();
@@ -822,7 +845,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
   };
   const shortcuts = bindEditorShortcuts({
     target: window,
-    shouldIgnore: () => clearDialog.open,
+    shouldIgnore: () => clearDialog.open || readonlyDialog.open,
     selectTool: (selected) => { toolControls.selectTool(selected); },
     undo: () => undo.click(),
     redo: () => redo.click(),
@@ -834,6 +857,7 @@ function mount({ initial, engine, operations }: Draft, canSave: boolean) {
       editorMode.destroy();
       toolControls.destroy();
       viewportControls.destroy();
+      readonlyView?.destroy();
       view.dispose();
     }
   });

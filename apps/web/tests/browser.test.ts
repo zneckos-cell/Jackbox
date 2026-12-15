@@ -4,6 +4,48 @@ import { chromium } from "playwright-core";
 import { roomFixture } from "@jackbox/types/testing";
 import { startPreview } from "../src/preview.ts";
 
+test("D02 readonly preview displays the drawing and cannot edit its history", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    channel: process.platform === "win32" ? "msedge" : "chrome",
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 840 } });
+  page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const module = page.waitForResponse((response) => new URL(response.url()).pathname === "/drawing-ui/readonly.js");
+  await page.goto(new URL("/draw/sv", url).href);
+  assert.equal((await module).status(), 200);
+  await page.locator('#notice[data-state="notice"]').waitFor();
+  await page.locator("#color").fill("#ff0000");
+  await page.locator("#tool").selectOption("fill");
+  await page.locator(".paper canvas").click();
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  const revision = await page.locator("#notice").getAttribute("data-revision");
+  await page.getByRole("button", { name: "Visa skrivskyddad förhandsvisning" }).click();
+  const preview = page.getByRole("img", { name: "Skrivskyddad bild" });
+  await preview.waitFor();
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>("#readonlyCanvas");
+    const pixel = canvas?.getContext("2d")?.getImageData(960, 540, 1, 1).data;
+    return pixel?.[0] === 255 && pixel[1] === 0 && pixel[2] === 0 && pixel[3] === 255;
+  });
+  await preview.click();
+  await page.keyboard.press("Control+z");
+  assert.equal(await page.locator("#notice").getAttribute("data-revision"), revision);
+  await page.getByRole("button", { name: "Stäng förhandsvisning" }).click();
+  await page.locator("#readonlyCanvas").waitFor({ state: "detached" });
+  assert.equal(await page.locator("#readonlyCanvas").count(), 0);
+  await page.locator("#undo").click();
+  await page.waitForFunction((previous) => document.querySelector<HTMLElement>("#notice")?.dataset.revision !== previous, revision);
+  await page.locator("#language").click();
+  assert.equal(await page.getByRole("button", { name: "Open read-only preview" }).count(), 1);
+  assert.deepEqual(errors, []);
+});
+
 test("D07 exports the visible drawing as a localized PNG download", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());
