@@ -52,6 +52,13 @@ test("layer merge validates adjacency and locks and restores history", async () 
   apply("layerLock", { layerId: bottom, locked: true });
   assert.deepEqual(engine.applyOperation(operation("layerMerge", { layerId: top, into: bottom })), { ok: false, code: "locked" });
   apply("layerLock", { layerId: bottom, locked: false });
+  apply("layerOpacity", { layerId: top, opacity: 0.5 });
+  assert.deepEqual(engine.applyOperation(operation("layerMerge", { layerId: top, into: bottom })), { ok: false, code: "invalidOperation" });
+  assert.ok(engine.undo().ok);
+  apply("filterApply", { target: bottom, preset: "invert", intensity: 1 });
+  assert.deepEqual(engine.applyOperation(operation("layerMerge", { layerId: top, into: bottom })), { ok: false, code: "invalidOperation" });
+  assert.ok(engine.undo().ok);
+  assert.equal(engine.sampleColor(point), before);
   apply("layerMerge", { layerId: top, into: bottom });
   assert.equal(engine.getDocumentMeta().orderedLayers.length, 1);
   assert.equal(engine.getActiveLayer(), bottom);
