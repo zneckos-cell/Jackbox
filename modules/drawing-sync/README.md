@@ -8,4 +8,6 @@ Anropa reset när behörighetskontexten ändras. Värden måste också stänga v
 
 Modulproven använder en uttrycklig testdubbel för DrawingViewer. Ett integrationsprov använder även motorns journalviewer och jämför pixlar och metadata efter återspelning och luckåterhämtning. Serverbehörighet, transport, outbox och livepreview återstår. Inga nätverksanrop ingår.
 
+Transportprovet simulerar 1, 3 och 5 procents förlust, omordning och korta avbrott. Mottagaren kräver en tillräckligt ny snapshot och återställer slutrevision och pixlar. Provet simulerar leveransordning i minnet och mäter ingen verklig nätverkslatens.
+
 Kör `pnpm --filter @jackbox/drawing-sync run check:module`.

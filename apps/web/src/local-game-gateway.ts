@@ -19,7 +19,7 @@ export class LocalGameGateway {
     this.base = url.origin;
     this.fetcher = fetcher;
   }
-  private async request(path: string, token?: string, value?: unknown) {
+  private async request(path: string, token?: string, value?: unknown, missingIsDenied = false) {
     const response = await this.fetcher(`${this.base}${path}`, {
       method: value === undefined ? "GET" : "POST",
       headers: { ...(token ? { authorization: `Bearer ${token}` } : {}),
@@ -27,7 +27,8 @@ export class LocalGameGateway {
       ...(value === undefined ? {} : { body: JSON.stringify(value) }),
       redirect: "error", signal: AbortSignal.timeout(10_000),
     });
-    if (!response.ok) throw new Error(response.status === 403 || response.status === 401 ? "denied" : "conflict");
+    if (!response.ok) throw new Error(response.status === 403 || response.status === 401 ||
+      (missingIsDenied && response.status === 404) ? "denied" : "conflict");
     return response.json() as Promise<unknown>;
   }
   async guest() {
@@ -76,7 +77,7 @@ export class LocalGameGateway {
   }
   async liveRead(token: string, sessionId: string, drawingId: string) {
     if (![sessionId, drawingId].every((id) => /^[0-9a-f-]{36}$/i.test(id))) throw new Error("invalid");
-    return this.request(`/live/${sessionId}/${drawingId}`, token);
+    return this.request(`/live/${sessionId}/${drawingId}`, token, undefined, true);
   }
   async livePublish(token: string, sessionId: string, drawingId: string, value: unknown) {
     if (![sessionId, drawingId].every((id) => /^[0-9a-f-]{36}$/i.test(id))) throw new Error("invalid");

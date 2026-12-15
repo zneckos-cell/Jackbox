@@ -1,5 +1,7 @@
 # Beslutslogg
 
+2026-12-15 · [ADR 0039](decisions/0039-local-game-sounds.md) föreslår lokal Web Audio för frivilliga spelljud och beskriver webbläsarens begränsningar.
+
 2026-12-15 · Robert godkände uttrycklig gästuppgradering med historik och teckningar enligt [ADR 0038](decisions/0038-explicit-guest-upgrade.md).
 
 2026-12-15 · [ADR 0037](decisions/0037-guest-account-linking.md) lämnar valet om gästuppgradering öppet och beskriver säkerhetsvillkor för eventuell länkning.

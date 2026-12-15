@@ -1,5 +1,9 @@
 # Ändringshistorik
 
+## 2026-12-15 | Spelljud och tillgänglighetsprov
+
+Webbklienten har frivilliga spelljud med lokal volym. Språkpar provas automatiskt och Edge-prov täcker tangentbordsfokus, anslutningsstatus och återhämtning. Livevisningen återhämtar sig efter tillfälliga serverfel. Lokala belastnings-, prestanda- och minnesprov har dokumenterats.
+
 ## 2026-12-15 | Uttrycklig gästuppgradering
 
 Kontosidan kan efter förhandsvisning och bekräftelse överföra avslutad spelhistorik och egna teckningar från den lokala gästen. Servern verifierar båda identiteterna, bevarar spelaridentifierare och spärrar gästreferensen.

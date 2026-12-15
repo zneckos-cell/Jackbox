@@ -3,5 +3,8 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "description": "Scaffold placeholder, no runtime implementation yet."
+  "description": "Swedish and English interface messages.",
+  "scripts": {
+    "check:module": "biome lint --error-on-warnings index.ts tests && node --test tests/*.test.ts"
+  }
 }

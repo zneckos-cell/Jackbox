@@ -6,7 +6,7 @@ import { gameDrawingPage } from "./drawing-page.ts";
 import { defaultSettings, LocalGameGateway } from "./local-game-gateway.ts";
 import { LocalSessionCookie } from "./local-session-cookie.ts";
 import { lobbyControlCommand, lobbyControls } from "./local-lobby-settings.ts";
-import { accountMessages } from "../../../modules/localization/index.ts";
+import { accountMessages, heartbeatMessages, profileMessages } from "../../../modules/localization/index.ts";
 
 export const localPlayLabels = {
   sv: { title: "Lokalt spelrum", name: "Smeknamn", code: "Rumskod", create: "Skapa rum", join: "Gå med",
@@ -95,9 +95,12 @@ export function localPlayHandler(gateway: LocalGameGateway, cookies = new LocalS
         const view = room.activeSessionSummary ? await gateway.session(session.token, room.activeSessionSummary.sessionId) : undefined;
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
           signature: viewSignature(room, view), phaseRevision: view?.phaseRevision ?? null, sessionId: view?.sessionId ?? null,
+          viewKey: view ? `${view.sessionId}:${view.phaseRevision}:${view.phase.phaseKey}` : "lobby",
           clock: view?.clock ?? null, serverTimeMs: view?.serverTimeMs ?? room.serverTimeMs,
         }));
-      } catch { res.writeHead(403).end(); }
+      } catch (error) {
+        res.writeHead(error instanceof Error && error.message === "denied" ? 403 : 503).end();
+      }
       return true;
     }
     const liveApi = /^\/play\/api\/live\/([a-f0-9-]{36})$/i.exec(req.url ?? "");
@@ -156,8 +159,10 @@ export function localPlayHandler(gateway: LocalGameGateway, cookies = new LocalS
             <body><main><h1>${g.live}</h1>${content}<a href="/play/live/${locale}">${localPlayLabels[locale].refresh}</a>
             · <a href="/play/${locale}">${localPlayLabels[locale].title}</a></main></body></html>`);
         } else throw new Error("denied");
-      } catch {
-        if (!res.headersSent) res.writeHead(403, { "content-type": "application/json" }).end('{"error":"denied"}');
+      } catch (error) {
+        const denied = error instanceof Error && error.message === "denied";
+        if (!res.headersSent) res.writeHead(denied ? 403 : 503, { "content-type": "application/json" })
+          .end(JSON.stringify({ error: denied ? "denied" : "unavailable" }));
       }
       return true;
     }
@@ -192,6 +197,7 @@ export function localPlayHandler(gateway: LocalGameGateway, cookies = new LocalS
             drawingId, csrf: session.csrf, phaseRevision: view.phaseRevision, sessionId,
             prompt: view.phase.prompt, submitLabel: g.submit, backLabel: localPlayLabels[locale].back,
             saved: g.saved, saving: g.saving, failed: g.failed, clock: view.clock, serverTimeMs: view.serverTimeMs,
+            ...(session.accountId ? { accountId: session.accountId } : {}),
           }));
         } else if (drawingRoute && req.method === "GET") {
           const result = await gateway.drawing(session.token, drawingRoute[1] ?? "", sessionId);
@@ -347,7 +353,7 @@ export function localPlayHandler(gateway: LocalGameGateway, cookies = new LocalS
       const image = (ref: string | null) => ref ? `<img class="result-image" src="/play/api/images/${ref}" alt="">` : `<p>${l.missing}</p>`;
       const points = (value: number | null) => value === null ? "" : ` · ${l.points}: ${new Intl.NumberFormat(locale).format(value)}`;
       const title = p.phaseKey === "draw" ? g.draw : p.phaseKey === "describe" ? g.describe : g[p.phaseKey];
-      let html = `<h2>${t.phase}: ${title}</h2>`;
+      let html = `<h2 id="game-phase" tabindex="-1">${t.phase}: ${title}</h2>`;
       if (current.clock.paused || current.clock.deadlineMs !== null) {
         const clock = current.clock;
         html += `<p id="game-clock" data-server-time="${current.serverTimeMs}"
@@ -472,7 +478,7 @@ export function localPlayHandler(gateway: LocalGameGateway, cookies = new LocalS
         `<li>${escapeHtml(p.nickname)}${p.isHost ? ` · ${t.host}` : ""}${p.playerId === me?.playerId ? ` · ${t.you}` : ""} · ${p.connected ? t.connected : t.disconnected} · ${p.startConfirmed ? t.confirmed : p.ready ? t.ready : t.waiting}</li>`).join("")}</ul></section>`;
     };
     const content = room ? `
-      <h2>${t.code} <strong>${escapeHtml(room.code)}</strong></h2>
+      <h2${view ? "" : ' id="game-phase" tabindex="-1"'}>${t.code} <strong>${escapeHtml(room.code)}</strong></h2>
       <label>${t.invite}<input id="invite-link" readonly value="/play/${locale}?code=${room.code}"></label>
       <button type="button" id="copy-invite" data-copied="${t.copied}" data-select="${t.selectLink}">${t.copy}</button>
       <span id="invite-status" role="status"></span>
@@ -493,9 +499,17 @@ export function localPlayHandler(gateway: LocalGameGateway, cookies = new LocalS
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><html lang="${locale}"><head>
       <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.title}</title>
       <script type="module" src="/local-invites.js"></script>
-      ${room ? '<script type="module" src="/local-heartbeat.js"></script>' : ""}
+      <script type="module" src="/local-heartbeat.js"></script>
       <style>body{background:#121722;color:#f5f7fc;font:1rem system-ui;margin:2rem auto;max-width:38rem;padding:1rem}a{color:#bdb2ff}button,input{font:inherit;padding:.7rem;margin:.3rem;border-radius:.4rem}label{display:block}button{cursor:pointer}form{margin:.5rem 0}.result-image,article img{max-width:100%;height:auto}</style></head>
-      <body data-heartbeat="${room ? "view" : ""}" data-signature="${room ? viewSignature(room, view) : ""}"><main><nav><a href="/play/${locale === "sv" ? "en" : "sv"}${!room && inviteCode.success ? `?code=${inviteCode.data}` : ""}">${t.switch}</a> · <a href="/">${t.back}</a>${process.env.JACKBOX_ACCOUNT_ORIGIN ? ` · <a href="/accounts/${locale}">${accountMessages[locale].title}</a>` : ""}</nav>
+      <body data-heartbeat="${room ? "view" : ""}" data-signature="${room ? viewSignature(room, view) : ""}"
+        data-view-key="${view ? `${view.sessionId}:${view.phaseRevision}:${view.phase.phaseKey}` : "lobby"}"
+        data-sound-account="${session?.accountId ?? ""}" data-sound-key="${view ? `${view.sessionId}:${view.phaseRevision}` : ""}"
+        data-sound-phase="${view?.phase.phaseKey ?? ""}"><main><nav><a href="/play/${locale === "sv" ? "en" : "sv"}${!room && inviteCode.success ? `?code=${inviteCode.data}` : ""}">${t.switch}</a> · <a href="/">${t.back}</a>${process.env.JACKBOX_ACCOUNT_ORIGIN ? ` · <a href="/accounts/${locale}">${accountMessages[locale].title}</a>` : ""}</nav>
+      ${room ? `<p id="connection-status" role="status" aria-live="polite" data-lost="${escapeHtml(heartbeatMessages[locale].connectionLost)}"
+        data-restored="${escapeHtml(heartbeatMessages[locale].connectionRestored)}" data-phase="${escapeHtml(heartbeatMessages[locale].phaseChanged)}"
+        data-confirm="${escapeHtml(heartbeatMessages[locale].reloadUnsaved)}"></p><button id="phase-reload" type="button" hidden>${heartbeatMessages[locale].reloadPhase}</button>` : ""}
+      <section>${session?.accountId ? "" : `<label><input id="sound-enabled" type="checkbox">${profileMessages[locale].soundEnabled}</label>`}
+        <label>${profileMessages[locale].soundVolume}<input id="sound-volume" type="range" min="0" max="100" value="30"></label></section>
       <h1>${t.title}</h1>${error || ended ? `<p role="alert">${error || accountMessages[locale].gameSessionEnded}</p>` : ""}${content}
       ${session?.accountId ? `<section><a href="/accounts/${locale}">${accountMessages[locale].title}</a>
         ${form("guest", accountMessages[locale].playAsGuest)}</section>` : ""}</main></body></html>`);

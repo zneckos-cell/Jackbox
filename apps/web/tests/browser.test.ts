@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { test } from "node:test";
 import { chromium, type Page } from "playwright-core";
 import { roomFixture } from "@jackbox/types/testing";
@@ -151,8 +152,14 @@ test("D07 studio and local game hosts reuse the editor and export PNG", async (t
   });
   t.after(() => browser.close());
   const page = await browser.newPage();
+  let root = process.cwd();
+  while (!existsSync(resolve(root, "games/draw-and-vote/package.json"))) {
+    const parent = dirname(root);
+    if (parent === root) throw Error("workspaceRootNotFound");
+    root = parent;
+  }
   for (const [name, packageName] of [["draw-and-vote", "@jackbox/draw-and-vote"]] as const) {
-    const require = createRequire(resolve(process.cwd(), "../../games", name, "package.json"));
+    const require = createRequire(resolve(root, "games", name, "package.json"));
     const path = require.resolve(packageName);
     await page.route(`**/__test/${name}.js`, (route) => route.fulfill({ path, contentType: "text/javascript" }));
   }

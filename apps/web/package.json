@@ -7,7 +7,11 @@
   "scripts": {
     "preview": "pnpm --filter @jackbox/drawing-studio run build && pnpm build && node dist/apps/web/src/preview.js",
     "build": "tsc -p tsconfig.json && node -e \"require('node:fs').copyFileSync('src/preview.css', 'dist/apps/web/src/preview.css')\"",
-    "check:module": "biome lint --error-on-warnings src tests ../../modules/localization/index.ts && tsc --noEmit -p tsconfig.json && node --test tests/account-proxy.test.ts tests/account-http-client.test.ts tests/local-play.test.ts tests/local-lobby-settings.test.ts tests/game-history.test.ts tests/guest.test.ts tests/studio-size.test.ts tests/studio-navigation.test.ts tests/fullscreen.test.ts tests/account-flow.test.ts tests/account-panel.test.ts tests/profile-flow.test.ts tests/profile-panel.test.ts && pnpm build",
+    "check:module": "biome lint --error-on-warnings src tests ../../modules/localization/index.ts && tsc --noEmit -p tsconfig.json && node --test tests/account-proxy.test.ts tests/account-http-client.test.ts tests/local-play.test.ts tests/local-lobby-settings.test.ts tests/game-history.test.ts tests/guest.test.ts tests/studio-size.test.ts tests/studio-navigation.test.ts tests/fullscreen.test.ts tests/account-flow.test.ts tests/account-panel.test.ts tests/profile-flow.test.ts tests/profile-panel.test.ts tests/game-sound.test.ts tests/game-sound-account.test.ts tests/live-gateway.test.ts && pnpm build",
+    "test:polish-browser": "pnpm build && node --test dist/apps/web/tests/game-sound-browser.test.js dist/apps/web/tests/studio-dialog-keyboard-browser.test.js dist/apps/web/tests/reconnect-keyboard-browser.test.js dist/apps/web/tests/heartbeat-focus-browser.test.js",
+    "test:studio-performance": "pnpm build && node --test dist/apps/web/tests/studio-performance-browser.test.js",
+    "test:studio-memory": "pnpm build && node --test dist/apps/web/tests/studio-memory-browser.test.js",
+    "test:live-recovery-browser": "pnpm build && node --test dist/apps/web/tests/live-recovery-browser.test.js",
     "test:account-browser": "pnpm build && node --test dist/apps/web/tests/account-browser.test.js",
     "test:browser": "pnpm --filter @jackbox/drawing-studio --filter @jackbox/draw-and-vote run build && pnpm build && node --test dist/apps/web/tests/browser.test.js",
     "test:local-play-browser": "pnpm build && node --test dist/apps/web/tests/local-play-browser.test.js"

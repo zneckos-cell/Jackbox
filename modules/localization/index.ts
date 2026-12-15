@@ -22,6 +22,23 @@ const sv = {
 };
 export type GuestKey = keyof typeof sv;
 
+export const heartbeatMessages = {
+  sv: {
+    connectionLost: "Anslutningen till spelservern har brutits.",
+    connectionRestored: "Anslutningen till spelservern är återställd.",
+    phaseChanged: "Spelfasen har ändrats. Ladda om för att visa den nya fasen.",
+    reloadUnsaved: "Ladda om sidan? Osparad text kan gå förlorad.",
+    reloadPhase: "Ladda om sidan",
+  },
+  en: {
+    connectionLost: "The connection to the game server was lost.",
+    connectionRestored: "The connection to the game server has been restored.",
+    phaseChanged: "The game phase has changed. Reload to view the new phase.",
+    reloadUnsaved: "Reload the page? Unsaved text may be lost.",
+    reloadPhase: "Reload page",
+  },
+} satisfies Record<"sv" | "en", Record<"connectionLost" | "connectionRestored" | "phaseChanged" | "reloadUnsaved" | "reloadPhase", string>>;
+
 const studioSv = {
   title: "Ritstudio",
   intro: "Ändringar sparas lokalt i webbläsaren. Ladda även ner en projektfil om du vill ha en säkerhetskopia.",
@@ -557,11 +574,11 @@ export const drawingMessages = {
 export const accountMessages = {
   sv: {
     historyTitle: "Överförd spelhistorik och gästdata", historyDrawings: "Dina teckningar", historyDrawing: "Sparad teckning",
-    historySession: "Spelsession", historyRefresh: "Visa historik", historyEmpty: "Ingen sparad spelhistorik finns ännu.", historyPoints: "Poäng",
+    historySession: "Spelsession", historyRefresh: "Visa historik", historyEmpty: "Ingen överförd spelhistorik finns ännu.", historyPoints: "Poäng",
     linkGuest: "Länka gästhistorik", linkPreview: "Visa vad som kan länkas", linkConfirm: "Jag vill länka dessa uppgifter till mitt konto",
     linkAction: "Bekräfta länkning", linkDone: "Gästhistoriken har länkats.", linkMissing: "Ingen sparad gästsession hittades.",
     linkFailed: "Länkningen kunde inte genomföras. Kontrollera gästsessionen och försök igen.",
-    linkRooms: "Rum", linkDrawings: "Teckningar", linkHint: "Kontot behöver vara inloggat. Länkning kräver att gästsessionens rum är avslutade.",
+    linkRooms: "Rum", linkDrawings: "Teckningar", linkHint: "Logga in först. Avsluta pågående spel innan du länkar gästhistoriken.",
     play: "Till spelrummen", intro: "Logga in för att använda din privata profil. Du kan alltid spela som gäst.",
     sessionExpired: "Kontosessionen gäller inte längre. Logga in igen eller fortsätt som gäst.",
     gameSessionEnded: "Spelsessionen avslutades. Logga in igen eller fortsätt som gäst.",
@@ -587,11 +604,11 @@ export const accountMessages = {
   },
   en: {
     historyTitle: "Transferred game history and guest data", historyDrawings: "Your drawings", historyDrawing: "Saved drawing",
-    historySession: "Game session", historyRefresh: "Show history", historyEmpty: "There is no saved game history yet.", historyPoints: "Points",
+    historySession: "Game session", historyRefresh: "Show history", historyEmpty: "There is no transferred game history yet.", historyPoints: "Points",
     linkGuest: "Link guest history", linkPreview: "Preview eligible data", linkConfirm: "I want to link this data to my account",
     linkAction: "Confirm linking", linkDone: "Guest history has been linked.", linkMissing: "No saved guest session was found.",
     linkFailed: "Linking could not be completed. Check the guest session and try again.",
-    linkRooms: "Rooms", linkDrawings: "Drawings", linkHint: "Sign in first. Guest rooms must be finished before linking.",
+    linkRooms: "Rooms", linkDrawings: "Drawings", linkHint: "Sign in first. Finish any ongoing games before linking guest history.",
     play: "Go to game rooms", intro: "Sign in to use your private profile. You can always play as a guest.",
     sessionExpired: "Your account session is no longer valid. Sign in again or continue as a guest.",
     gameSessionEnded: "Your game session ended. Sign in again or continue as a guest.",
@@ -621,7 +638,7 @@ export const profileMessages = {
   sv: {
     title: "Privata profilinställningar", nickname: "Smeknamn (valfritt)",
     language: "Språk", swedish: "Svenska", english: "Engelska",
-    mode: "Ritläge", simple: "Enkelt", advanced: "Avancerat", sound: "Ljud",
+    mode: "Ritläge", simple: "Enkelt", advanced: "Avancerat", sound: "Ljud", soundEnabled: "Aktivera spelljud", soundVolume: "Ljudvolym",
     save: "Spara inställningar", retry: "Försök läsa igen", pending: "Vänta…",
     saved: "Inställningarna är sparade.", invalid: "Kontrollera smeknamnet. En profilbild kräver ett smeknamn.",
     error: "Inställningarna kunde inte hämtas eller sparas.",
@@ -629,7 +646,7 @@ export const profileMessages = {
   en: {
     title: "Private profile settings", nickname: "Nickname (optional)",
     language: "Language", swedish: "Swedish", english: "English",
-    mode: "Drawing mode", simple: "Simple", advanced: "Advanced", sound: "Sound",
+    mode: "Drawing mode", simple: "Simple", advanced: "Advanced", sound: "Sound", soundEnabled: "Enable game sounds", soundVolume: "Sound volume",
     save: "Save settings", retry: "Retry loading", pending: "Please wait…",
     saved: "Settings saved.", invalid: "Check the nickname. A profile image requires a nickname.",
     error: "Settings could not be loaded or saved.",

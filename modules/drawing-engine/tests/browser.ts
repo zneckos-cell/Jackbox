@@ -344,6 +344,45 @@ try {
     console.log("profile", browser.version(), JSON.stringify(await page.evaluate(() => window.probe.profileFullRender(true))));
   if (process.env.D05_PROFILE === "1")
     console.log("profile", browser.version(), JSON.stringify(await page.evaluate(() => window.probe.profileFullRender())));
+  if (process.env.D05_DESKTOP === "1") {
+    // Pace real pointer events against a monotonic clock. Missed intervals are counted.
+    for (const count of [1, 5, 10] as const) {
+      await page.evaluate((n) => window.probe.prepareDesktop(n), count);
+      await flush();
+      await page.mouse.move(100, 270);
+      await page.mouse.down();
+      await page.evaluate(() => window.probe.start());
+      const start = performance.now();
+      const duration = 10500;
+      const interval = 1000 / 60;
+      let next = 0;
+      let dispatched = 0;
+      while (performance.now() - start < duration) {
+        const delay = start + next * interval - performance.now();
+        if (delay > 0) await new Promise<void>((resolve) => setTimeout(resolve, delay));
+        const elapsed = performance.now() - start;
+        if (elapsed >= duration) break;
+        const t = elapsed / 1000;
+        await page.mouse.move(500 + 380 * Math.sin(t * 2.1), 280 + 220 * Math.sin(t * 3.2));
+        dispatched++;
+        next = Math.max(next + 1, Math.floor((performance.now() - start) / interval) + 1);
+      }
+      await page.mouse.move(800, 280);
+      await page.mouse.up();
+      await flush();
+      const elapsedMs = performance.now() - start;
+      const timing = await page.evaluate(() => window.probe.stop());
+      const frame = await page.evaluate((n) => window.probe.verifyDesktop(n), count);
+      assert.deepEqual([frame.width, frame.height], [1920, 1080]);
+      assert.ok(frame.commits > 0 && dispatched > 50);
+      assert.ok(timing.input.n > 50 && timing.render.n > 10 && timing.frame.n > 10);
+      console.log("desktop", JSON.stringify({ browser: browser.version(), platform: process.platform,
+        document: [1920, 1080], layers: count, deviceScaleFactor: 2, cssSize: [960, 540],
+        targetHz: 60, durationMs: duration, elapsedMs, dispatched, missedIntervals: Math.max(0, next - dispatched),
+        timing, frame }));
+    }
+    await page.evaluate(() => window.probe.disposeDesktop());
+  }
   await page.evaluate(() => window.probe.dispose());
   assert.deepEqual(errors, []);
 } finally {

@@ -591,3 +591,7 @@ Lokal lagersammanfogning kräver intilliggande synliga och olåsta lager med nor
 ### Filter on the complete image
 
 Composite filters run after visible layer filters, opacity and blending. Applying or removing one is rejected while any visible layer is locked. Applying requires a visible layer. Active-layer sampling excludes composite filters. Preview is transient and PNG uses committed filters only. Full-image filtering allocates temporary rasters and may be expensive during strokes; device performance remains unverified.
+
+## Desktopmätning
+
+Det frivilliga browserprovet aktiveras med `D05_DESKTOP=1` och `pnpm --config.verify-deps-before-run=false --filter @jackbox/drawing-engine run test:browser`. Återställ variabeln efter körning. Provet mäter motorinput, rendering och rAF vid 1, 5 och 10 lager. Se [testloggen](../../docs/TESTING.md) för resultat och begränsningar.

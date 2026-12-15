@@ -70,6 +70,8 @@ const stats = (times: number[]) => {
     p95: sorted[Math.ceil(sorted.length * 0.95) - 1],
   };
 };
+let desktop: { canvas: HTMLCanvasElement; adapter: ReturnType<typeof bindPenCanvas>;
+  engine: ReturnType<typeof createPenDocument>; commits: number } | undefined;
 // The probe runs synchronously. Restore both methods before returning to the page.
 function measurePreview(engine: typeof pen, target: LayerId, ctx: CanvasRenderingContext2D, samples: number) {
   const render = Raster.prototype.render;
@@ -108,6 +110,70 @@ function measurePreview(engine: typeof pen, target: LayerId, ctx: CanvasRenderin
   }
 }
 export const probe = {
+  prepareDesktop(count: 1 | 5 | 10) {
+    desktop?.adapter.dispose();
+    desktop?.canvas.remove();
+    const ids = Array.from({ length: count }, () => LayerId.parse(crypto.randomUUID()));
+    const meta = DrawingDocument.parse({
+      drawingId: crypto.randomUUID(), formatVersion: 1, engineVersion: "0.1.0", revision: 0,
+      width: 1920, height: 1080, background: "#ffffffff", committedFilters: [],
+      orderedLayers: ids.map((id, i) => ({ id, name: String(i + 1), locked: false, visible: true,
+        opacity: 1, blendMode: "normal" })),
+    });
+    const engine = createPenDocument(meta);
+    for (let layer = 0; layer < count - 1; layer++) {
+      const id = ids[layer];
+      if (!id || !engine.setTool({ tool: "pen", layerId: id, color: "#396ac0ff", sizePx: 8 }).ok) throw Error("tool");
+      for (let i = 0; i <= 32; i++) {
+        const point = { x: 0.05 + i / 36, y: 0.5 + 0.38 * Math.sin(i / 5 + layer), pressure: 1 };
+        if (!engine.input({ kind: i === 0 ? "down" : i === 32 ? "up" : "move", pointerId: 1, point }).ok)
+          throw Error("seedStroke");
+      }
+    }
+    const top = ids.at(-1);
+    if (!top || !engine.setTool({ tool: "pen", layerId: top, color: "#e04a32ff", sizePx: 9 }).ok) throw Error("tool");
+    const surface = document.createElement("canvas");
+    surface.style.cssText = "width:960px;height:540px;margin:20px;position:absolute;top:0;left:0";
+    document.body.append(surface);
+    const adapter = bindPenCanvas(surface, {
+      getDocumentMeta: engine.getDocumentMeta,
+      input(event) {
+        const start = performance.now();
+        const result = engine.input(event);
+        inputs.push(performance.now() - start);
+        return result;
+      },
+      render(ctx) {
+        const start = performance.now();
+        engine.render(ctx);
+        renders.push(performance.now() - start);
+      },
+    });
+    const state = { canvas: surface, adapter, engine, commits: 0 };
+    engine.onCommittedOperation(() => { state.commits++; });
+    desktop = state;
+  },
+  async verifyDesktop(count: number) {
+    if (!desktop) throw Error("missingDesktop");
+    const { canvas, adapter, engine, commits } = desktop;
+    const ctx = canvas.getContext("2d");
+    if (!ctx || engine.getDocumentMeta().orderedLayers.length !== count || !commits) throw Error("missingStroke");
+    const before = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    adapter.refresh();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    const after = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    for (let i = 0; i < before.length; i++) if (before[i] !== after[i]) throw Error("unstableFrame");
+    // The final pointer position is (800, 280), inside the red stroke.
+    const control = ctx.getImageData(1560, 520, 1, 1).data;
+    if (control[0] !== 224 || control[1] !== 74 || control[2] !== 50 || control[3] !== 255)
+      throw Error(`controlPixel:${Array.from(control).join(",")}`);
+    return { width: canvas.width, height: canvas.height, layers: count, commits, control: Array.from(control) };
+  },
+  disposeDesktop() {
+    desktop?.adapter.dispose();
+    desktop?.canvas.remove();
+    desktop = undefined;
+  },
   async exportPngPixels() {
     const meta = DrawingDocument.parse({
       drawingId: crypto.randomUUID(),

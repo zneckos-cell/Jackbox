@@ -24,6 +24,7 @@ test("local network drawing restores saves and submits through the web gateway",
   const operations: import("@jackbox/types/drawing").DrawingOperation[] = [];
   let submitted = false;
   let previews = 0;
+  let offline = false;
   const api = createServer(async (req, res) => {
     let raw = "";
     for await (const chunk of req) raw += String(chunk);
@@ -31,6 +32,7 @@ test("local network drawing restores saves and submits through the web gateway",
     const json = (value: unknown) => { res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(value)); };
     if (req.url === "/guest") return json({ token: "test-token" });
     if (req.headers.authorization !== "Bearer test-token") { res.writeHead(401).end(); return; }
+    if (offline) { res.writeHead(503).end(); return; }
     if (req.url === "/commands") {
       if (input.kind === "createRoom") return json({ room, playerId: room.hostPlayerId });
       if (input.kind === "submitDrawing") submitted = true;
@@ -89,6 +91,13 @@ test("local network drawing restores saves and submits through the web gateway",
   await page.getByRole("link", { name: "Draw", exact: true }).click();
   await page.locator("#submit").waitFor();
   await page.waitForFunction(() => !document.querySelector<HTMLButtonElement>("#submit")?.disabled);
+  const drawingUrl = page.url();
+  offline = true;
+  await page.getByText("The connection to the game server was lost.").waitFor({ timeout: 10000 });
+  assert.equal(page.url(), drawingUrl);
+  offline = false;
+  await page.getByText("The connection to the game server has been restored.").waitFor({ timeout: 10000 });
+  assert.equal(page.url(), drawingUrl);
   const canvas = page.locator("canvas");
   const box = await canvas.boundingBox();
   assert.ok(box);

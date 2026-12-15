@@ -1,5 +1,31 @@
 # Testning och acceptanskriterier
 
+## Ljud och tillgänglighet · 2026-12-15
+
+`pnpm --config.verify-deps-before-run=false --filter @jackbox/web run test:polish-browser` bygger webben och provar spelljud samt studions tangentbordsdialog i Edge eller Chrome. Ljudprovet använder simulerad Web Audio och kontrollerar aktivering, nedräkningssignal, omladdning och sparad volym. Dialogprovet kontrollerar fokus, Tab och Escape med reducerad rörelse. Faktiskt ljud och skärmläsare är oprövade.
+
+Lokaliseringens modulprov kontrollerar att svenska och engelska har samma nycklar och att värdena är ifyllda i sex meddelandegrupper.
+
+Poleringssviten omfattar även återanslutning av gäst efter simulerat serveravbrott och Ready via tangentbord. `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\apps\server\tests\real-supabase\Run-RoomLoad.ps1` passerade med tolv identiteter och en separat lokal PostgreSQL-databas. Provet omfattade samtidiga anslutningar, närvaro, återanslutning, redo och start. I ett lokalt prov tog 331 anrop p95 75,5 ms och högst 106,7 ms. Resultatet ger ingen kapacitetsgaranti för extern drift. Databasen rensades. Utan startaren hoppas detta prov över.
+
+`pnpm --config.verify-deps-before-run=false --filter @jackbox/web run test:browser` passerade 65/65 i Edge. En tidigare körning från projektroten hittade ett arbetskatalogberoende i ett test och en tillfällig timeout vid studioladdning. Sökvägen rättades och det berörda provet passerade tre riktade omkörningar samt hela sviten.
+
+Ett riktat Edge-prov av heartbeat kontrollerade fokus vid omladdning och fasbyte, status vid 503 och återkomst samt att osparad text finns kvar tills omladdning bekräftas.
+
+## Ritmotorns desktopmätning · 2026-12-15
+
+Det frivilliga provet körs med `D05_DESKTOP=1` och `pnpm --config.verify-deps-before-run=false --filter @jackbox/drawing-engine run test:browser`. Återställ miljövariabeln efter körning. Provet använder 1920 × 1080 pixlar, DPR 2 och 10,5 sekunders taktad musinmatning per lagerantal.
+
+I Edge 159 på Windows var rAF p95 16,8 ms vid 1, 5 och 10 lager. Max var 16,9, 66,8 respektive 133,6 ms. Motorrenderingens p95 var 1,4, 2,3 respektive 3,1 ms. Antalet rAF-prover var 633, 629 respektive 626. Kontrollpixel och bytejämförelse efter omrendering passerade. Provet använde headless Playwright och syntetisk musinmatning. Stabil 60 FPS, fysisk penna, mobil och fullständigt processminne är fortsatt overifierade.
+
+Hela studion kan mätas med `JACKBOX_STUDIO_PERF=1` och `pnpm --config.verify-deps-before-run=false --filter @jackbox/web run test:studio-performance`. Återställ miljövariabeln efter körning. Edge 159 på Windows gav rAF p95 16,8 ms vid 1, 5 och 10 målade lager. I slutprovet var max 17,2, 33,3 respektive 37,5 ms. Provet verifierade ändrade canvaspixlar vid 1920 × 1080 och DPR 2. Playwright levererade omkring 30 musrörelser per sekund, vilket begränsar slutsatserna om 60 Hz. Input till nästa rAF-callback mäter inte fysisk skärmpresentation.
+
+Drawing-sync har även deterministiska prov för 1, 3 och 5 procents förlust, omordning, kort avbrott och kombinerade fel. Slutrevision och pixlar jämförs efter snapshotåterhämtning.
+
+Treminutersprovet aktiveras med `JACKBOX_STUDIO_MEMORY=1` och `pnpm --config.verify-deps-before-run=false --filter @jackbox/web run test:studio-memory`. Återställ variabeln efter körning. Edge 159 på Windows tog 9 519 musrörelser. JS-heap efter GC gick från 3 669 116 till 4 743 700 byte. Slutstreck och ångra återställde kontrollsumman. Provet mäter inte canvas-, GPU- eller övrigt processminne och en körning visar ingen långsiktig läckfrihet.
+
+`pnpm --config.verify-deps-before-run=false --filter @jackbox/web run test:live-recovery-browser` passerade i Edge. Lokal HTTP-polling provades med två korta 503-avbrott, ett enstaka fel under 25 anrop, 250 ms fördröjning och slutlig nekad åtkomst. Den gamla bilden tömdes, senaste PNG återkom och 403 stoppade hämtningen. Det separata spelprovet kontrollerade även ritvyns återhämtning utan navigering vid 503. Verklig nätverkslatens över flera enheter återstår.
+
 ## Gästuppgradering · 2026-12-15
 
 `pnpm --config.verify-deps-before-run=false check` passerade för arbetsytan med lint, typkontroll, tester, bygge och prestandakontroll.

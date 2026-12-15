@@ -1,5 +1,19 @@
 # Roadmap och leveransgrindar
 
+## Fas 6 · Ljud och lokal tillgänglighet · 2026-12-15
+
+* Diskreta spelljud finns för start, nedräkning, tidsslut, avslöjande och priser. Gäster kan aktivera ljud lokalt. Konton använder profilens ljudval och volymen sparas i webbläsaren. Se [ADR 0039](decisions/0039-local-game-sounds.md).
+* Språkprov kontrollerar nyckelpar för sex svenska och engelska meddelandegrupper. Kontohistorikens tomläge och länkningshjälp har förtydligats.
+* Riktade Edge-prov verifierade ljudsignal med simulerad Web Audio, sparad volym och tangentbordsfokus i studions dialog med reducerad rörelse. Fysisk ljuduppspelning och skärmläsare återstår att verifiera.
+* Edge-provet för lobbyn kontrollerade bevarad gästidentitet vid omladdning, simulerat serveravbrott, återhämtning och Ready med tangentbord. Ett separat lokalt PostgreSQL-prov kontrollerade tolv samtidiga spelare genom anslutning, återanslutning och start.
+* Vid automatiska fasbyten återställs fokus i den aktiva fliken. Skärmläsare får anslutningsstatus och spelaren kan behålla pågående formulärtext tills omladdning bekräftas. Riktat Edge-prov passerade.
+* Ett frivilligt desktopprov mätte ritmotorn vid 1, 5 och 10 lager. Kontrollpixlarna passerade. rAF p95 var 16,8 ms, med utstickare upp till 133,6 ms. Stabil 60 FPS är ännu inte visad. Se [testloggen](TESTING.md).
+* Studioeditorn har mätts separat vid 1, 5 och 10 lager. rAF p95 var 16,8 ms, med maximalt 37,5 ms vid 10 lager i slutprovet. Syntetisk musinmatning nådde omkring 30 Hz. Fysisk inmatning och fullständig minnesmätning återstår.
+* Transportmottagaren har provats med simulerad förlust, omordning och avbrott. Snapshot återställde slutrevision och pixlar.
+* Ett treminutersprov verifierade slutstreck och ångra. JS-heap efter GC ökade cirka 1,03 MiB. Canvas- och GPU-minne är ännu inte mätt.
+* Livevisning och ritvy har verifierats i Edge vid simulerade HTTP-avbrott. Livebilden töms vid fel och återhämtas med senaste PNG. Nekad åtkomst stoppar hämtningen.
+* Kvar för full prestandaverifiering är fysisk inmatning, process- och GPU-minne samt realistiska nätverk mellan enheter. Fysisk mobilprovning är uppskjuten och extern drift kräver Roberts beslut.
+
 ## Gästuppgradering · 2026-12-15
 
 * Robert har godkänt uttrycklig överföring av spelhistorik och teckningar till konto. [ADR 0038](decisions/0038-explicit-guest-upgrade.md) anger lokal omfattning och säkerhetsvillkor.
