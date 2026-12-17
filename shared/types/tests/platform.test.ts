@@ -134,6 +134,24 @@ test("presentation views validate results and reject incomplete image references
   assert.equal(GameView.safeParse({ ...relay, gameKey: "draw-and-vote" }).success, false);
 });
 
+test("blind relay settings and private phase progress coexist with existing modes", () => {
+  const relaySettings = { mode: "blind", describeMs: 30000, lockPrevious: true, finalVote: true };
+  assert.ok(Settings.safeParse({ ...settings, gameKey: "drawing-relay", relaySettings }).success);
+  assert.equal(Settings.safeParse({ ...settings, gameKey: "drawing-relay", relaySettings: { ...relaySettings, mode: "shared" } }).success, false);
+  const blindRelay = { round: 2, total: 4, submittedCount: 3, playerCount: 4, ownSubmitted: true };
+  const relayView = { ...view, gameKey: "drawing-relay", phase: { phaseKey: "draw", drawingId: null, prompt: "Continue drawing", blindRelay } };
+  assert.ok(GameView.safeParse(relayView).success);
+  assert.equal(GameView.safeParse({ ...relayView, gameKey: "draw-and-vote" }).success, false);
+  for (const patch of [{ round: 5 }, { submittedCount: 5 }, { playerCount: 13 }, { originalPrompt: "Secret" }])
+    assert.equal(GameView.safeParse({ ...relayView, phase: { ...relayView.phase, blindRelay: { ...blindRelay, ...patch } } }).success, false);
+  const selection = { kind: "waiting", chooserId: playerId };
+  const promptView = { ...relayView, phase: { phaseKey: "promptSelect", selection, blindRelay: { ...blindRelay, round: 1 } } };
+  assert.ok(GameView.safeParse(promptView).success);
+  assert.equal(GameView.safeParse({ ...promptView, gameKey: "draw-and-vote" }).success, false);
+  assert.ok(CommandEnvelope.safeParse({ ...command, kind: "setRelayPlayback", payload: { index: 0, playing: true } }).success);
+  assert.equal(CommandEnvelope.safeParse({ ...command, kind: "setRelayPlayback", payload: { index: -1, playing: true } }).success, false);
+});
+
 test("A04 public profiles and room summaries exclude private identity and credentials", () => {
   assert.ok(Subject.safeParse({ kind: "guest", guestId: randomUUID() }).success);
   assert.ok(Subject.safeParse({ kind: "account", accountId: randomUUID() }).success);

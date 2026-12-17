@@ -203,6 +203,7 @@ export type RoomAuthorize = (room: RoomState | null, actor: string) => boolean;
 export type RoomDecide = (room: RoomState | null, nowMs: number) => {
   room: RoomState; session?: StoredState;
   membershipUpdate?: { sessionId: string; update: (state: StoredState) => StoredState };
+  resetActivitySubject?: string;
   result: unknown;
 } | null;
 
@@ -255,6 +256,9 @@ export class RoomRepository {
       if (transition.session) await this.sessions.insert(client, transition.session);
       if (transition.membershipUpdate)
         await this.sessions.updateMembership(client, transition.membershipUpdate.sessionId, transition.membershipUpdate.update);
+      if (transition.resetActivitySubject)
+        await client.query("UPDATE jb_presence SET last_input_ms=$3 WHERE room_id=$1 AND subject=$2",
+          [room.roomId, transition.resetActivitySubject, Number(time.rows[0]?.ms)]);
       await client.query("INSERT INTO jb_room_receipts(actor_id,command_id,room_id,payload_hash,result) VALUES($1,$2,$3,$4,$5)",
         [actor, commandId, room.roomId, hash, JSON.stringify(transition.result)]);
       await client.query("COMMIT");

@@ -5,6 +5,7 @@ import {
 } from "@jackbox/types";
 import { validateRelayHandoff } from "./handoff.ts";
 import { planRelay, type RelayAssignment } from "./relay-plan.ts";
+export { createBlindRelayPlugin, type BlindRelayDependencies, type BlindRelayState } from "./blind-plugin.ts";
 
 type PresentationRef = NonNullable<Extract<GameView["phase"], { phaseKey: "describe" }>["assignment"]>["previousImageRef"];
 type Dependencies = {
@@ -40,6 +41,7 @@ export type RelayState = {
   reactions: Reaction[];
   galleryPage: number;
   galleryQuery?: GalleryQuery;
+  galleryViews?: Record<string, GalleryQuery>;
   creatorNames?: Record<string, string>;
 };
 type HandoffAccepted = {
@@ -47,9 +49,9 @@ type HandoffAccepted = {
   assignment: RelayAssignment;
 } & ({ kind: "describe"; instruction: string } | { kind: "submitDrawing"; frozen: FrozenDrawingRef });
 type Accepted = HandoffAccepted | { phaseRevision: number; kind: "transition"; phase: PhaseState }
-  | { phaseRevision: number; kind: "relayVote"; playerId: PlayerId; chainId: ChainId }
   | { phaseRevision: number; kind: "reaction"; reaction: Reaction }
-  | { phaseRevision: number; kind: "galleryQuery"; query: GalleryQuery };
+  | { phaseRevision: number; kind: "vote"; playerId: PlayerId; chainId: ChainId }
+  | { phaseRevision: number; kind: "galleryQuery"; playerId: PlayerId; query: GalleryQuery };
 
 function relayFinals(state: Readonly<RelayState>, presentationFor: Dependencies["presentationFor"]) {
   const seen = new Set<ChainId>();
@@ -87,11 +89,12 @@ export function createRelayPlugin(deps: Dependencies): GamePlugin<RelayState, Ac
   function prizes(state: Readonly<RelayState>) {
     const images = finals(state);
     const awards: Award[] = [];
-    const counts = images.map((image) => ({ id: image.drawingId,
-      count: state.votes.filter((v) => v.chainId === image.chainId).length }));
-    const best = Math.max(0, ...counts.map((c) => c.count));
-    if (best) awards.push(Award.parse({ scope: "image", awardType: "relay-favorite",
-      subjectIds: counts.filter((c) => c.count === best).map((c) => c.id), value: best, voteCount: best }));
+    const voteCounts = images.map((image) => ({ id: image.drawingId,
+      count: state.votes.filter((vote) => vote.chainId === image.chainId).length }));
+    const favorite = Math.max(0, ...voteCounts.map((item) => item.count));
+    if (favorite) awards.push(Award.parse({ scope: "image", awardType: "relay-favorite",
+      subjectIds: voteCounts.filter((item) => item.count === favorite).map((item) => item.id),
+      value: favorite, voteCount: favorite }));
     for (const type of state.reactionTypes) {
       const counts = images.map((image) => ({ id: image.drawingId,
         count: state.reactions.filter((r) => r.drawingId === image.drawingId && r.type === type && r.active).length }));
@@ -123,7 +126,7 @@ export function createRelayPlugin(deps: Dependencies): GamePlugin<RelayState, Ac
         !("expectedPhaseRevision" in command) || command.expectedPhaseRevision !== state.phase.phaseRevision ||
         actor.phaseRevision !== state.phase.phaseRevision) return { ok: false, code: "denied" };
       const eligible = actor.role === "active" ? state.roster.includes(actor.playerId)
-        : state.spectatorsEnabled && actor.permissions.includes("watch");
+        : (state.spectatorsEnabled || state.roster.includes(actor.playerId)) && actor.permissions.includes("watch");
       if (!eligible) return { ok: false, code: "denied" };
       if (command.kind === "pause" || command.kind === "resume") {
         if (!actor.permissions.includes("admin")) return { ok: false, code: "denied" };
@@ -136,27 +139,27 @@ export function createRelayPlugin(deps: Dependencies): GamePlugin<RelayState, Ac
       if (state.phase.clock.deadlineMs !== null && clock.nowMs() >= state.phase.clock.deadlineMs)
         return { ok: false, code: "expired" };
       const key = state.phase.phaseKey;
-      if ((command.kind === "setGalleryPage" || command.kind === "setGalleryQuery") && key === "gallery" && actor.permissions.includes("admin")) {
+      if ((command.kind === "setGalleryPage" || command.kind === "setGalleryQuery") && key === "gallery") {
         const query = command.kind === "setGalleryQuery" ? command.payload.query
-          : { ...(state.galleryQuery ?? defaultGalleryQuery), page: command.payload.page };
+          : { ...(state.galleryViews?.[actor.playerId] ?? state.galleryQuery ?? defaultGalleryQuery), page: command.payload.page };
         const pages = relayGalleryPresentation(state, 0, deps.presentationFor, deps.publicDrawLabel, query).pageCount;
         if (query.page >= pages) return { ok: false, code: "invalid" };
-        return { ok: true, command: { kind: "galleryQuery", phaseRevision: state.phase.phaseRevision, query } };
+        return { ok: true, command: { kind: "galleryQuery", phaseRevision: state.phase.phaseRevision, playerId: actor.playerId, query } };
       }
       if (command.kind === "advance" && actor.permissions.includes("admin")) {
         const target = key === "relayReveal" ? state.finalVote && finals(state).length > 1 ? "finalVote" : "awards"
           : key === "finalVote" ? "awards" : key === "awards" ? "gallery" : null;
         if (!target) return { ok: false, code: "denied" };
         const change = advancePhase(state.phase, state.phase.phaseRevision,
-          { phaseKey: target, durationMs: target === "finalVote" ? 30000 : null }, clock);
+          { phaseKey: target, durationMs: target === "finalVote" ? 30000 : target === "awards" ? 15000 : null }, clock);
         return change.changed ? { ok: true, command: { kind: "transition", phaseRevision: state.phase.phaseRevision, phase: change.state } }
           : { ok: false, code: "conflict" };
       }
-      if (command.kind === "relayVote" && key === "finalVote" && actor.permissions.includes("vote")) {
-        if (actor.role === "spectator" && !state.spectatorsCanVote) return { ok: false, code: "denied" };
-        if (!finals(state).some((f) => f.chainId === command.payload.chainId)) return { ok: false, code: "invalid" };
-        if (state.votes.some((v) => v.playerId === actor.playerId)) return { ok: false, code: "duplicateVote" };
-        return { ok: true, command: { kind: "relayVote", phaseRevision: state.phase.phaseRevision,
+      if (command.kind === "relayVote" && key === "finalVote") {
+        if (!actor.permissions.includes("vote") || (actor.role !== "active" && !state.spectatorsCanVote) ||
+          !finals(state).some((image) => image.chainId === command.payload.chainId)) return { ok: false, code: "denied" };
+        if (state.votes.some((vote) => vote.playerId === actor.playerId)) return { ok: false, code: "conflict" };
+        return { ok: true, command: { kind: "vote", phaseRevision: state.phase.phaseRevision,
           playerId: actor.playerId, chainId: command.payload.chainId } };
       }
       if (command.kind === "toggleReaction" && key === "relayReveal" && actor.permissions.includes("react")) {
@@ -191,13 +194,14 @@ export function createRelayPlugin(deps: Dependencies): GamePlugin<RelayState, Ac
     reduce(state, command) {
       if (state.phase.phaseRevision !== command.phaseRevision) throw Error("staleCommand");
       if (command.kind === "transition") return { ...state, phase: command.phase };
+      if (command.kind === "vote") {
+        if (state.phase.phaseKey !== "finalVote" || state.votes.some((vote) => vote.playerId === command.playerId))
+          throw Error("duplicateCommand");
+        return { ...state, votes: [...state.votes, { playerId: command.playerId, chainId: command.chainId }] };
+      }
       if (command.kind === "galleryQuery") {
         if (state.phase.phaseKey !== "gallery") throw Error("staleCommand");
-        return { ...state, galleryQuery: command.query, galleryPage: command.query.page };
-      }
-      if (command.kind === "relayVote") {
-        if (state.phase.phaseKey !== "finalVote" || state.votes.some((v) => v.playerId === command.playerId)) throw Error("staleCommand");
-        return { ...state, votes: [...state.votes, { playerId: command.playerId, chainId: command.chainId }] };
+        return { ...state, galleryViews: { ...state.galleryViews, [command.playerId]: command.query } };
       }
       if (command.kind === "reaction") {
         if (state.phase.phaseKey !== "relayReveal") throw Error("staleCommand");
@@ -218,14 +222,17 @@ export function createRelayPlugin(deps: Dependencies): GamePlugin<RelayState, Ac
     },
     handleDeadline(state, expected, clock) {
       const key = state.phase.phaseKey;
-      if (key === "finalVote") {
-        const change = advanceDuePhase(state.phase, expected, { phaseKey: "awards", durationMs: null }, clock);
+      if (key === "relayReveal" || key === "finalVote" || key === "awards") {
+        const phaseKey = key === "relayReveal" ? "awards"
+          : key === "finalVote" ? "awards" : "gallery";
+        const change = advanceDuePhase(state.phase, expected, { phaseKey,
+          durationMs: phaseKey === "awards" ? 15000 : null }, clock);
         return change.changed ? { ...state, phase: change.state } : state;
       }
       if (key !== "describe" && key !== "draw") return state;
       const nextStep = key === "draw" ? state.step + 1 : state.step;
       const phaseKey = key === "describe" ? "draw" : nextStep < state.plan.length ? "describe" : "relayReveal";
-      const durationMs = phaseKey === "draw" ? state.drawMs : phaseKey === "describe" ? state.describeMs : null;
+      const durationMs = phaseKey === "draw" ? state.drawMs : phaseKey === "describe" ? state.describeMs : 15000;
       const change = advanceDuePhase(state.phase, expected, { phaseKey, durationMs }, clock);
       return change.changed ? { ...state, phase: change.state, step: nextStep } : state;
     },
@@ -233,7 +240,7 @@ export function createRelayPlugin(deps: Dependencies): GamePlugin<RelayState, Ac
       if (viewer.roomId !== deps.roomId || viewer.sessionId !== deps.sessionId ||
         viewer.phaseRevision !== state.phase.phaseRevision) throw Error("denied");
       if (viewer.role === "active" ? !state.roster.includes(viewer.playerId) :
-        !state.spectatorsEnabled || !viewer.permissions.includes("watch")) throw Error("denied");
+        (!state.spectatorsEnabled && !state.roster.includes(viewer.playerId)) || !viewer.permissions.includes("watch")) throw Error("denied");
       const key = state.phase.phaseKey;
       const assignments = state.plan[state.step] ?? [];
       const describe = viewer.role === "active" && viewer.permissions.includes("describe")
@@ -244,13 +251,15 @@ export function createRelayPlugin(deps: Dependencies): GamePlugin<RelayState, Ac
       if (key === "describe") {
         const previous = describe && [...state.entries].reverse().find((e) =>
           e.chainId === describe.chainId && e.step < state.step && e.frozen);
-        phase = { phaseKey: key, assignment: describe ? {
+        const submitted = describe && state.entries.some((e) => e.chainId === describe.chainId && e.step === state.step && e.instruction !== undefined);
+        phase = { phaseKey: key, assignment: describe && !submitted ? {
           chainId: describe.chainId, previousImageRef: previous?.frozen ? deps.presentationFor(previous.frozen) : null,
         } : null };
       } else if (key === "draw") {
-        const instruction = draw && state.entries.find((e) => e.step === state.step && e.chainId === draw.chainId)?.instruction;
+        const entry = draw && state.entries.find((e) => e.step === state.step && e.chainId === draw.chainId);
+        const instruction = entry?.instruction;
         const id = draw && instruction ? deps.drawingFor(draw.chainId, state.step) : null;
-        phase = { phaseKey: key, drawingId: id && viewer.assignedDrawingIds.includes(id) ? id : null,
+        phase = { phaseKey: key, drawingId: id && !entry?.frozen && viewer.assignedDrawingIds.includes(id) ? id : null,
           prompt: instruction && id && viewer.assignedDrawingIds.includes(id) ? instruction : deps.publicDrawLabel };
       } else if (key === "relayReveal") {
         const steps = state.plan.flatMap((assignmentsAtStep) => assignmentsAtStep.map((assignment) => {
@@ -278,7 +287,8 @@ export function createRelayPlugin(deps: Dependencies): GamePlugin<RelayState, Ac
           ({ chainId, drawingId, imageRef })), selectedChainId: state.votes.find((v) => v.playerId === viewer.playerId)?.chainId ?? null } };
       } else if (key === "awards") phase = { phaseKey: key, presentation: prizes(state) };
       else if (key === "gallery") {
-        phase = { phaseKey: key, presentation: relayGalleryPresentation(state, state.galleryPage ?? 0, deps.presentationFor, deps.publicDrawLabel) };
+        const query = state.galleryViews?.[viewer.playerId] ?? state.galleryQuery ?? defaultGalleryQuery;
+        phase = { phaseKey: key, presentation: relayGalleryPresentation(state, query.page, deps.presentationFor, deps.publicDrawLabel, query) };
       } else throw Error("invalidRelayPhase");
       return GameView.parse({
         schemaVersion: 1, roomId: deps.roomId, sessionId: deps.sessionId, gameKey: "drawing-relay",

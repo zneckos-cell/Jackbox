@@ -23,7 +23,7 @@ function check(context: BallotContext, permission: "vote" | "react"): Rejection 
     (actor.role === "spectator" && (!settings.spectatorsEnabled || (permission === "vote" && !settings.spectatorsCanVote))))
     return "forbidden";
   if (context.paused || actor.phaseRevision !== context.phaseRevision ||
-    context.phase !== (permission === "vote" ? "voting" : "reveal")) return "wrongPhase";
+    (permission === "vote" ? context.phase !== "voting" : context.phase !== "voting" && context.phase !== "reveal")) return "wrongPhase";
   if (drawing.authorId === actor.playerId) return "self";
   return null;
 }

@@ -2,6 +2,7 @@
 param(
     [switch]$SkipBuild,
     [switch]$Accounts,
+    [switch]$OpenBrowser,
     [ValidateRange(1, 86400)][int]$RunSeconds
 )
 
@@ -227,6 +228,10 @@ try {
             'JACKBOX_ACCOUNT_DATABASE_URL','JACKBOX_SUPABASE_PUBLISHABLE_KEY','JACKBOX_SUPABASE_URL')
         Wait-LocalEndpoint "http://127.0.0.1:$webPort/play/sv" $webProcess
         Write-Host "Jackbox lokalt: http://127.0.0.1:$webPort/play/sv"
+        if ($OpenBrowser) {
+            try { Start-Process "http://127.0.0.1:$webPort/play/sv" }
+            catch { Write-Warning 'Webbläsaren kunde inte öppnas. Använd adressen ovan.' }
+        }
         if ($Accounts) { Write-Host "Konton lokalt: http://127.0.0.1:$webPort/accounts/sv" }
         Write-Host 'Låt fönstret vara öppet. Avsluta med Ctrl+C.'
         $watch = [Diagnostics.Stopwatch]::StartNew()

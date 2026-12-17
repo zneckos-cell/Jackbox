@@ -43,7 +43,7 @@ test("spectator voting is optional and requires permission", () => {
   assert.deepEqual(confirmVote(context, 1, [], 0), { ok: false, code: "forbidden" });
 });
 
-test("reactions toggle independently during reveal and reject self or disabled types", () => {
+test("reactions toggle during voting or legacy reveal and reject self or disabled types", () => {
   const context = { ...fixture(), phase: "reveal" as const };
   const existing: Reaction[] = [];
   const heart = toggleReaction(context, "heart", existing);
@@ -58,7 +58,8 @@ test("reactions toggle independently during reveal and reject self or disabled t
   const on = toggleReaction(context, "heart", existing);
   assert.ok(on.ok && on.value.active);
   assert.deepEqual(toggleReaction(context, "laugh", existing), { ok: false, code: "invalid" });
-  assert.deepEqual(toggleReaction({ ...context, phase: "voting" }, "heart", existing), { ok: false, code: "wrongPhase" });
+  assert.ok(toggleReaction({ ...context, phase: "voting" }, "heart", existing).ok);
+  assert.deepEqual(toggleReaction({ ...context, phase: "other" }, "heart", existing), { ok: false, code: "wrongPhase" });
   assert.deepEqual(toggleReaction({ ...context, drawing: { ...context.drawing, authorId: context.actor.playerId } }, "heart", existing),
     { ok: false, code: "self" });
 });

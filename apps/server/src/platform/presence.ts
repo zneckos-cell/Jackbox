@@ -5,7 +5,9 @@ import { disconnectLobby, joinLobby, type LobbyState } from "./lobby.ts";
 
 const OFFLINE_MS = 10_000;
 const HOST_GRACE_MS = 30_000;
-type PresenceRow = { subject: string; last_seen_ms: string | number; next_check_ms: string | number | null };
+const AFK_MS = 120_000;
+type PresenceRow = { subject: string; last_seen_ms: string | number; next_check_ms: string | number | null;
+  last_input_ms: string | number | null };
 
 // All paths acquire the room lock before touching presence or the active session.
 export class PresenceService {
@@ -35,7 +37,7 @@ export class PresenceService {
     return (await client.query<{ state: RoomState }>("SELECT state FROM jb_rooms WHERE id=$1 FOR UPDATE", [id])).rows[0]?.state;
   }
   private async clean(client: PoolClient, id: string, lobby: LobbyState) {
-    const rows = (await client.query<PresenceRow>("SELECT subject,last_seen_ms,next_check_ms FROM jb_presence WHERE room_id=$1", [id])).rows;
+    const rows = (await client.query<PresenceRow>("SELECT subject,last_seen_ms,next_check_ms,last_input_ms FROM jb_presence WHERE room_id=$1", [id])).rows;
     const members = new Set(lobby.members.map((m) => m.subject));
     for (const row of rows) if (!members.has(row.subject))
       await client.query("DELETE FROM jb_presence WHERE room_id=$1 AND subject=$2", [id, row.subject]);
@@ -77,7 +79,7 @@ export class PresenceService {
     if (member) await client.query("UPDATE jb_presence SET next_check_ms=NULL WHERE room_id=$1 AND subject=$2", [id, member.subject]);
     return updated;
   }
-  async touch(roomId: string, subject: string) {
+  async touch(roomId: string, subject: string, input = false) {
     return this.transaction(async (client) => {
       await authorizeGuestWrite(client, subject);
       const room = await this.lockRoom(client, roomId);
@@ -87,9 +89,10 @@ export class PresenceService {
       const player = lobby.room.players.find((p) => p.playerId === member?.playerId);
       if (!member || !player) throw new ServerDenied("denied");
       const now = await this.now(client);
-      await client.query(`INSERT INTO jb_presence(room_id,subject,last_seen_ms,next_check_ms) VALUES($1,$2,$3,$4)
-        ON CONFLICT(room_id,subject) DO UPDATE SET last_seen_ms=excluded.last_seen_ms,next_check_ms=excluded.next_check_ms`,
-      [roomId, subject, now, now + OFFLINE_MS]);
+      await client.query(`INSERT INTO jb_presence(room_id,subject,last_seen_ms,next_check_ms,last_input_ms) VALUES($1,$2,$3,$4,$3)
+        ON CONFLICT(room_id,subject) DO UPDATE SET last_seen_ms=excluded.last_seen_ms,next_check_ms=excluded.next_check_ms,
+        last_input_ms=CASE WHEN $5 THEN excluded.last_input_ms ELSE jb_presence.last_input_ms END`,
+      [roomId, subject, now, now + OFFLINE_MS, input]);
       const rows = await this.clean(client, roomId, lobby);
       const original = lobby;
       if (!player.connected) {
@@ -106,6 +109,13 @@ export class PresenceService {
     const candidates = await this.pool.query<{ room_id: string }>(
       `SELECT DISTINCT p.room_id FROM jb_presence p JOIN jb_rooms r ON r.id=p.room_id
        WHERE p.next_check_ms <= floor(extract(epoch FROM clock_timestamp())*1000)::bigint
+       OR (p.last_input_ms <= floor(extract(epoch FROM clock_timestamp())*1000)::bigint - 120000
+         AND (SELECT count(*) FROM jsonb_array_elements(r.state->'data'->'room'->'players') player
+           WHERE player->>'role'='active') > 2
+         AND EXISTS (SELECT 1 FROM jsonb_array_elements(r.state->'data'->'members') member
+           JOIN jsonb_array_elements(r.state->'data'->'room'->'players') player
+             ON player->>'playerId'=member->>'playerId'
+           WHERE member->>'subject'=p.subject AND player->>'role'='active'))
        OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r.state->'data'->'members') m WHERE m->>'subject'=p.subject)`,
     );
     let changes = 0;
@@ -128,6 +138,26 @@ export class PresenceService {
         const next = player.isHost && now < Number(row.last_seen_ms) + OFFLINE_MS + HOST_GRACE_MS
           ? Number(row.last_seen_ms) + OFFLINE_MS + HOST_GRACE_MS : null;
         await client.query("UPDATE jb_presence SET next_check_ms=$3 WHERE room_id=$1 AND subject=$2", [id, row.subject, next]);
+      }
+      // Preserve two active seats, even when several players become idle together.
+      const idle = rows.filter((row) => row.last_input_ms !== null && now - Number(row.last_input_ms) >= AFK_MS)
+        .sort((a, b) => Number(a.last_input_ms) - Number(b.last_input_ms) || a.subject.localeCompare(b.subject));
+      for (const row of idle) {
+        if (lobby.room.players.filter((p) => p.role === "active").length <= 2) break;
+        const member = lobby.members.find((m) => m.subject === row.subject);
+        const player = lobby.room.players.find((p) => p.playerId === member?.playerId && p.role === "active");
+        if (!player) continue;
+        if (lobby === original) lobby = structuredClone(lobby);
+        const target = lobby.room.players.find((p) => p.playerId === player.playerId);
+        if (!target) continue;
+        target.role = "spectator"; target.afk = true; target.ready = false; target.startConfirmed = false;
+        if (target.isHost) {
+          const successor = lobby.room.players.find((p) => p.role === "active" && p.connected)
+            ?? lobby.room.players.find((p) => p.role === "active");
+          if (successor) { target.isHost = false; successor.isHost = true; lobby.room.hostPlayerId = successor.playerId; }
+        }
+        for (const p of lobby.room.players) p.startConfirmed = false;
+        lobby.room.lobbyRevision++; lobby.room.serverTimeMs = now;
       }
       lobby = await this.elect(client, id, lobby, rows, now);
       if (lobby !== original) { await this.save(client, room, lobby); changes++; }

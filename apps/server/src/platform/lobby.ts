@@ -120,6 +120,10 @@ export function commandLobby(state: LobbyState, subject: string, input: unknown,
   }
   const result = applyMockLobbyCommand({ room: state.room, locked: state.locked }, member.playerId, command);
   if (typeof result === "string") return result;
+  if (command.kind === "setRole" && command.payload.role === "active") {
+    const target = result.room.players.find((p) => p.playerId === command.payload.targetPlayerId);
+    if (target) delete target.afk;
+  }
   const members = state.members.filter((m) => result.room.players.some((p) => p.playerId === m.playerId));
   return { ...result, room: { ...result.room, serverTimeMs: now }, members };
 }

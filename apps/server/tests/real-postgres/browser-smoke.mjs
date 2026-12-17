@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { chromium } from "playwright-core";
 import { startPreview } from "../../../web/dist/apps/web/src/preview.js";
+import { testBlindRelay } from "./blind-relay-browser.mjs";
 
 const database = new URL(process.env.JACKBOX_TEST_PG_URL ?? "");
 if (database.hostname !== "127.0.0.1" || database.protocol !== "postgresql:" || database.pathname !== "/postgres")
@@ -41,13 +42,17 @@ try {
   process.env.JACKBOX_WEB_SECRET = randomBytes(32).toString("hex");
   preview = await startPreview();
   browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome", headless: true });
+  if (process.env.JACKBOX_BLIND_ONLY) {
+    await testBlindRelay(browser, new URL("/play/en", preview.url).href);
+  } else {
   const contexts = await Promise.all([browser.newContext(), browser.newContext()]);
   const pages = await Promise.all(contexts.map((context) => context.newPage()));
   const [host, guest] = pages;
   for (const page of pages) await page.goto(new URL("/play/en", preview.url).href);
   await host.locator('[name="name"]').fill("Host");
   await host.getByRole("button", { name: "Create room" }).click();
-  const code = await host.locator("h2 strong").innerText();
+  const code = new URL(await host.locator("#invite-link").inputValue(), preview.url).searchParams.get("code");
+  assert.ok(code);
   const drawSettings = host.locator('form:has(select[name="gameKey"])');
   await drawSettings.locator('[name="roundsPolicy"]').selectOption("open");
   await drawSettings.locator('[name="earlyFinish"]').check();
@@ -69,8 +74,33 @@ try {
   for (const page of pages) await page.goto(new URL("/play/en", preview.url).href);
   const chooser = (await host.locator('[value="game-prompt"]').count()) ? host : guest;
   await chooser.locator('[value="game-prompt"]').first().click();
-  await host.goto(new URL("/play/en", preview.url).href);
-  await host.getByRole("link", { name: "Draw", exact: true }).click();
+  const play = new URL("/play/en", preview.url).href;
+  async function visit(page) {
+    for (let attempt = 0; ; attempt++) {
+      try { await page.goto(play, { waitUntil: "domcontentloaded" }); return; }
+      catch (error) {
+        if (attempt >= 5 || !String(error).includes("ERR_ABORTED")) throw error;
+        await delay(250);
+      }
+    }
+  }
+  async function openDrawing(page) {
+    await visit(page);
+    await page.waitForURL("**/play/draw/en", { timeout: 35000 });
+    await page.waitForFunction(() => !document.querySelector("#submit")?.disabled);
+  }
+  async function waitForPhase(page, phase, previousKey = "") {
+    const deadline = Date.now() + 45000;
+    while (Date.now() < deadline) {
+      await visit(page);
+      const key = await page.locator("body").getAttribute("data-view-key");
+      if (key !== previousKey && await page.getByRole("heading", { name: new RegExp(`Game phase: ${phase}`), exact: true }).count())
+        return key;
+      await delay(500);
+    }
+    throw Error(`phaseTimeout:${phase}`);
+  }
+  await openDrawing(host);
   await host.waitForFunction(() => !document.querySelector("#submit")?.disabled);
   await host.locator("canvas").click();
   await host.locator("#modeSwitch").click();
@@ -90,36 +120,27 @@ try {
   await host.waitForURL("**/play/en");
   console.log("Real PostgreSQL browser lobby, drawing save, reload and submission verified");
 
-  const play = new URL("/play/en", preview.url).href;
-  await guest.goto(play);
-  await guest.getByRole("link", { name: "Draw", exact: true }).click();
+  await openDrawing(guest);
   await guest.waitForFunction(() => !document.querySelector("#submit")?.disabled);
   await guest.locator("canvas").click();
   await guest.getByText("Saved", { exact: true }).waitFor();
   await guest.locator("#submit").click();
   await guest.waitForURL("**/play/en");
+  let previousVoting = "";
   for (let index = 0; index < 2; index++) {
-    for (const page of pages) await page.goto(play);
-    await host.getByRole("heading", { name: /Game phase: Voting/ }).waitFor();
+    previousVoting = await waitForPhase(host, "Voting", previousVoting);
+    await guest.goto(play);
     const voter = (await host.locator('[value="game-vote"]').count()) ? host : guest;
     await voter.getByRole("button", { name: "Rate 8", exact: true }).click();
-    for (const page of pages) await page.goto(play);
-    await host.getByRole("heading", { name: /Game phase: Reveal/ }).waitFor();
-    const reactor = (await host.locator('[value="game-reaction"]').count()) ? host : guest;
-    const reaction = reactor.locator('[value="game-reaction"]').first();
+    const reaction = voter.locator('[value="game-reaction"]').first();
     await reaction.click();
-    await reactor.locator('[value="game-reaction"]').first().waitFor();
-    assert.match(await reactor.locator('[value="game-reaction"]').first().innerText(), /\(1\)/);
-    await host.goto(play);
-    await host.locator('[value="game-advance"]').click();
   }
-  await host.getByRole("heading", { name: /Game phase: Round results/ }).waitFor();
+  await waitForPhase(host, "Round results");
   await host.locator('[value="game-finish"]').click();
   await host.getByRole("heading", { name: /Game phase: Final results/ }).waitFor();
   await host.locator('[value="game-advance"]').click();
-  await host.getByRole("heading", { name: /Game phase: Awards/ }).waitFor();
-  await host.locator('[value="game-advance"]').click();
-  await host.getByRole("heading", { name: /Game phase: Gallery/ }).waitFor();
+  await waitForPhase(host, "Awards");
+  await waitForPhase(host, "Gallery");
   assert.equal(await host.locator("article").count(), 2);
   const galleryForm = host.locator('form:has([value="game-query"])');
   await galleryForm.locator('[name="sort"]').selectOption("creator");
@@ -149,14 +170,15 @@ try {
   await relayHost.goto(play);
   await relayHost.locator('[name="name"]').fill("Relay host");
   await relayHost.getByRole("button", { name: "Create room" }).click();
-  const relayCode = await relayHost.locator("h2 strong").innerText();
+  const relayCode = new URL(await relayHost.locator("#invite-link").inputValue(), play).searchParams.get("code");
+  assert.ok(relayCode);
   const settings = relayHost.locator('form:has(select[name="gameKey"])');
   await settings.locator('[name="gameKey"]').selectOption("drawing-relay");
   await settings.locator('[name="mode"]').selectOption("parallel");
   await settings.locator('[name="durationMs"]').selectOption("60000");
   await settings.locator('[name="describeMs"]').selectOption("15000");
   await settings.locator('[name="lockPrevious"]').check();
-  await settings.locator('[name="finalVote"]').check();
+  await settings.locator('[name="relayFinalVote"]').check();
   await settings.getByRole("button", { name: "Save" }).click();
   await relayHost.goto(play);
   assert.equal(await settings.locator('[name="gameKey"]').inputValue(), "drawing-relay");
@@ -164,7 +186,7 @@ try {
   assert.equal(await settings.locator('[name="durationMs"]').inputValue(), "60000");
   assert.equal(await settings.locator('[name="describeMs"]').inputValue(), "15000");
   assert.equal(await settings.locator('[name="lockPrevious"]').isChecked(), true);
-  assert.equal(await settings.locator('[name="finalVote"]').isChecked(), true);
+  assert.equal(await settings.locator('[name="relayFinalVote"]').isChecked(), true);
   await relayGuest.goto(play);
   await relayGuest.locator('[name="name"]').fill("Relay guest");
   await relayGuest.locator('[name="code"]').fill(relayCode);
@@ -186,9 +208,8 @@ try {
   async function waitForDraw(page, timeoutMs) {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
-      await page.goto(play);
-      const link = page.getByRole("link", { name: "Draw", exact: true });
-      if (await link.count()) { await link.click(); return; }
+      await visit(page);
+      if (new URL(page.url()).pathname === "/play/draw/en") return;
       await delay(1000);
     }
     throw Error("relayDrawTimeout");
@@ -204,7 +225,7 @@ try {
   for (const [index, page] of [relayHost, relayGuest].entries()) {
     const deadline = Date.now() + 75000;
     while (true) {
-      await page.goto(play);
+      await visit(page);
       if (await page.locator('[value="game-describe"]').count()) break;
       if (Date.now() >= deadline) throw Error("relayDescribeTimeout");
       await delay(1000);
@@ -226,6 +247,8 @@ try {
     await page.waitForURL("**/play/en");
   }
   console.log("Real PostgreSQL browser relay drawing, protected composite and submission verified");
+  await testBlindRelay(browser, play);
+  }
 } finally {
   await browser?.close();
   preview?.server.close();

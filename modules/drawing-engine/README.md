@@ -595,3 +595,22 @@ Composite filters run after visible layer filters, opacity and blending. Applyin
 ## Desktopmätning
 
 Det frivilliga browserprovet aktiveras med `D05_DESKTOP=1` och `pnpm --config.verify-deps-before-run=false --filter @jackbox/drawing-engine run test:browser`. Återställ variabeln efter körning. Provet mäter motorinput, rendering och rAF vid 1, 5 och 10 lager. Se [testloggen](../../docs/TESTING.md) för resultat och begränsningar.
+
+## Betrodd sammanfogning vid dokumentöverlämning
+
+Motorversion 0.15.0 stöder journaloperationen layerFlatten med id och name.
+Den skapar ett nytt olåst normalt lager från den färdiga synliga kompositen med
+bekräftade filter, lagerblandning och bakgrund. Bakgrunden blir transparent och
+tidigare filter tas bort. Tillfälliga förhandsvisningar ingår inte. Operationen
+kan återskapas från journalen och omfattas av ångra och gör om.
+
+Vanlig applyOperation avvisar operationen. Endast en betrodd värd får anropa
+applyTrustedOperation när en ny överlämningskopia skapas. Värden måste neka
+klientskapade layerFlatten och skydda överlämningsgränsen mot ångra. Äldre
+dokumentversioner avvisar operationen även vid betrodd återläsning.
+
+`previewSelection` visar en tillfällig flytt eller rotation av ett lager utan att ändra dokumentet eller historiken. `cancelSelectionPreview` återställer visningen. En bekräftad flytt använder `selectionTransform` och rensar förhandsvisningen.
+
+## Historik i minnet
+
+Ångra och gör om använder tillfälliga kontrollpunkter var fjärde avslutad handling. De begränsas till åtta punkter och uppskattningsvis 96 MiB. Vid behov spelas återstående journalposter om. Kontrollpunkterna sparas inte i projektfilen.

@@ -1,11 +1,36 @@
 # Roadmap och leveransgrindar
 
+## Blind ritstafett · beslutat spelläge
+
+Leveransen omfattar individuellt motivval, samtidiga ritomgångar i en fryst ring, skyddade bidrag, återanslutning och värdstyrd presentation med galleri. Verifieringsgrindarna är automatiska flöden för 2, 3, 4, 5 och 12 spelare samt ett lokalt webbläsarprov med fyra separata klienter. Se [spelregler](GAME_RULES.md) och [ADR 0041](decisions/0041-blind-relay.md).
+
+## Utträde under ritning · 2026-12-16
+
+* Ritvyn har ”Lämna lobbyn” till höger om inlämningen. Utträdet använder rummets befintliga kommando och återgår till sidan där man kan skapa eller gå med i ett annat rum.
+* Arbetsytans kontroll och ett lokalt Edge-prov passerade. Edge-provet kontrollerade placering och utträde direkt från ritvyn. Nästa fysiska flerspelarprov återstår.
+
+## Individuell återgång från galleriet · 2026-12-16
+
+* Alla roller kan lämna galleriet själva. Värden öppnar lobbyn för nästa spel utan att flytta övriga från bildvisningen.
+* Galleriet förblir tillgängligt för deltagare som är kvar i rummet. Sidval och filter sparas per deltagare. Utträde ur rummet återkallar åtkomsten.
+
+## Automatisk AFK-hantering · 2026-12-16
+
+* Efter två minuter utan spelarinput flyttar servern övertaliga aktiva spelare till åskådare och visar AFK. Två aktiva platser bevaras. En värd som flyttas överlåter värdskapet till en aktiv spelare.
+* Webbens mus-, tangentbords- och pekhändelser rapporteras separat från närvarons automatiska livstecken. Återgång till aktiv roll görs av värden i lobbyn. Flerklientsprov på riktiga enheter återstår.
+
+## Automatiska spelövergångar · 2026-12-16
+
+* Bekräftat motivval öppnar ritverktyget automatiskt för tilldelade ritare. Röstning och reaktioner delar en nedräkning på 10 sekunder och går vidare tidigare när alla röstberättigade aktiva är klara.
+* Omgångsresultat visas i 15 sekunder eller tills alla aktiva klickat Redo. Slutvisningar har också tidsstyrda övergångar. Åskådare blockerar inte.
+* Spel-, server- och webbkod samt regler och tester är uppdaterade. Arbetsytans ordinarie kontroll och ett lokalt Edge-prov av automatisk navigering passerade. Flerklientsprov med verkliga spelare återstår.
+
 ## Fas 6 · Studio-uthållighet och fysiskt provunderlag · 2026-12-16
 
 * Ett frivilligt lokalt Edge-prov klarade åtta cykler med ritning, ångra och stäng/öppna studio. Samma pixelresultat, journaloperationer och projektversion verifierades efter återöppning.
 * Ett kontrollprov med samma cykler utan ritning planade ut i sidans heap. Ritprovets heap ökade mellan cyklerna, även i en upprepad körning. BFCache användes inte i den testade navigeringen. Sparad ångra/gör om-historik växte tillsammans med ritaktiviteten och är begränsad av befintlig journalbudget. Provet fastställer inte läckage eller läckfrihet.
-* [Testloggen](TESTING.md) redovisar mätpunkterna. [Checklistan för fysiskt spelprov](PHYSICAL_PLAY_CHECKLIST.md) förbereder nästa skrivbordsprov, men har inte genomförts.
-* Nästa lokala steg är att följa heapökningen mot återställd journalstorlek och antal historikoperationer. Fysisk inmatning, mobilprov och extern drift inväntar senare tillfälle.
+* Ett separat åttacykelprov jämförde efter GC och återöppning växande sparad historik med en exakt återställd fast snapshot. Webbläsarprovet och hela `pnpm ... check` passerade. Provet hade samma faktiska ångraantal och återställda pixlar i båda lägen. Från cykel 1 till 8 ökade växande journalen 29 757 byte och 56 operationer, medan heapen ökade 42 208 byte. Den fasta journalen hölls vid 1 464 byte och 2 operationer, och dess heap varierade 32 byte. Resultatet kopplar heapökningen till växande återläst historik i detta prov, men fastställer inte läckage eller läckfrihet. Se [testloggen](TESTING.md).
+* [Checklistan för fysiskt spelprov](PHYSICAL_PLAY_CHECKLIST.md) finns som förberedelse men har inte genomförts. Inga andra självständiga lokala steg i denna del av roadmapen återstår. Nästa steg kräver Roberts medverkan för fysisk inmatning, verkliga enheter/nätverk eller beslut om extern drift och datalagring. Mobilprov är uppskjutet.
 
 ## Fas 6 · Motivgranskning och språkprov · 2026-12-15
 

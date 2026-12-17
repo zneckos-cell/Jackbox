@@ -4,9 +4,36 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { test } from "node:test";
-import { chromium, type Page } from "playwright-core";
+import { chromium, type Locator, type Page } from "playwright-core";
 import { roomFixture } from "@jackbox/types/testing";
 import { startPreview } from "../src/preview.ts";
+
+// Legacy controls remain the editor binding inputs behind the workspace toolbar.
+function editorControl(locator: Locator): Locator {
+  return new Proxy(locator, {
+    get(target, property) {
+      if (property === "selectOption") return async (value: string | { label: string }) => {
+        await target.evaluate((node: HTMLSelectElement, value) => {
+          const option = Array.from(node.options).find((option) =>
+            typeof value === "string" ? option.value === value : option.label === value.label);
+          if (!option) throw Error("missingOption");
+          node.value = option.value;
+          node.dispatchEvent(new Event("input", { bubbles: true }));
+          node.dispatchEvent(new Event("change", { bubbles: true }));
+        }, value);
+      };
+      if (property === "fill") return async (value: string) => {
+        await target.evaluate((node: HTMLInputElement, value) => {
+          node.value = value;
+          node.dispatchEvent(new Event("input", { bubbles: true }));
+          node.dispatchEvent(new Event("change", { bubbles: true }));
+        }, value);
+      };
+      const member = Reflect.get(target, property);
+      return typeof member === "function" ? member.bind(target) : member;
+    },
+  });
+}
 
 async function openAdvanced(page: Page, locale: "sv" | "en" = "sv") {
   const button = page.locator("#modeSwitch");
@@ -75,7 +102,7 @@ test("D01 brush cursor follows size zoom and tool selection", async (t) => {
   await page.mouse.wheel(0, -100);
   await page.keyboard.up("Control");
   await page.waitForFunction((width) => (document.querySelector(".brush-cursor")?.getBoundingClientRect().width ?? 0) > width, larger.width);
-  await page.locator("#tool").selectOption("fill");
+  await editorControl(page.locator("#tool")).selectOption("fill");
   await cursor.waitFor({ state: "hidden" });
   assert.equal(await page.locator("#notice").getAttribute("data-revision"), "0");
 });
@@ -123,23 +150,21 @@ test("D02 touch layout keeps controls usable in portrait and landscape", async (
   for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(viewport);
     await page.goto(new URL("/studio/sv", url).href);
-    if (await page.locator("#modeSwitch").innerText() === "Avancerat läge") {
-      await page.locator("#modeSwitch").click();
-    }
+    await page.locator("#quickFilters").waitFor();
     const layout = await page.evaluate(() => {
       const height = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().height ?? 0;
       return {
         coarse: matchMedia("(pointer: coarse)").matches,
         width: document.documentElement.scrollWidth,
         viewport: window.innerWidth,
-        mode: height("#modeSwitch"),
+        filters: height("#quickFilters summary"),
         add: height("#addLayer"),
         layerListOverflow: getComputedStyle(document.querySelector("#layerList") as Element).overflowY,
       };
     });
     assert.equal(layout.coarse, true);
     assert.equal(layout.width, layout.viewport);
-    assert.ok(layout.mode >= 44 && layout.add >= 44);
+    assert.ok(layout.filters >= 44 && layout.add >= 44);
     assert.equal(layout.layerListOverflow, "visible");
   }
 });
@@ -333,8 +358,8 @@ test("D01 color palette, HEX opacity and eyedropper share the drawing color", as
   await page.goto(new URL("/draw/sv", url).href);
   assert.equal((await module).status(), 200);
   await page.locator('#notice[data-state="notice"]').waitFor();
-  await page.locator("#palette").selectOption("#e53935ff");
-  await page.locator("#colorDetails summary").click();
+  await editorControl(page.locator("#palette")).selectOption("#e53935ff");
+  await page.locator("#colorDetailsLabel").click();
   const hex = page.locator("#colorHex");
   assert.equal(await hex.inputValue(), "#e53935ff");
   await hex.fill("invalid");
@@ -343,8 +368,9 @@ test("D01 color palette, HEX opacity and eyedropper share the drawing color", as
   await hex.fill("#ff000080");
   await hex.press("Tab");
   assert.equal(await page.locator('output[for="colorAlpha"]').innerText(), "50%");
-  assert.equal(await page.locator("#color").inputValue(), "#ff0000");
-  await page.locator("#tool").selectOption("fill");
+  assert.equal(await editorControl(page.locator("#color")).inputValue(), "#ff0000");
+  await page.locator("#colorDone").click();
+  await editorControl(page.locator("#tool")).selectOption("fill");
   await page.locator(".paper canvas").click();
   await page.locator('#notice[data-state="saved"]').waitFor();
   const pixel = await page.locator(".paper canvas").evaluate((canvas: HTMLCanvasElement) => {
@@ -353,9 +379,9 @@ test("D01 color palette, HEX opacity and eyedropper share the drawing color", as
   });
   assert.equal(pixel[0], 255);
   assert.ok((pixel[1] ?? 0) > 0 && (pixel[1] ?? 255) < 255);
-  await page.locator("#tool").selectOption("picker");
+  await editorControl(page.locator("#tool")).selectOption("picker");
   await page.locator(".paper canvas").click();
-  assert.equal(await page.locator("#tool").inputValue(), "fill");
+  assert.equal(await editorControl(page.locator("#tool")).inputValue(), "fill");
   const picked = `#${pixel.slice(0, 3).map((value) => value.toString(16).padStart(2, "0")).join("")}ff`;
   assert.equal(await hex.inputValue(), picked);
   await page.locator("#language").click();
@@ -374,7 +400,7 @@ test("D01 RGB controls preserve opacity and synchronize with HEX and palette", a
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
-  await page.locator("#colorDetails summary").click();
+  await page.locator("#colorDetailsLabel").click();
   const hex = page.locator("#colorHex");
   const red = page.locator("#colorRed");
   await hex.fill("#12345680");
@@ -390,7 +416,7 @@ test("D01 RGB controls preserve opacity and synchronize with HEX and palette", a
   await red.press("Tab");
   assert.equal(await red.getAttribute("aria-invalid"), "true");
   assert.equal(await hex.inputValue(), "#c8345680");
-  await page.locator("#palette").selectOption("#e53935ff");
+  await editorControl(page.locator("#palette")).selectOption("#e53935ff");
   assert.equal(await red.inputValue(), "229");
   assert.equal(await red.getAttribute("aria-invalid"), null);
   assert.equal(await hex.inputValue(), "#e53935ff");
@@ -413,8 +439,8 @@ test("D02 readonly preview displays the drawing and cannot edit its history", as
   await page.goto(new URL("/draw/sv", url).href);
   assert.equal((await module).status(), 200);
   await page.locator('#notice[data-state="notice"]').waitFor();
-  await page.locator("#color").fill("#ff0000");
-  await page.locator("#tool").selectOption("fill");
+  await editorControl(page.locator("#color")).fill("#ff0000");
+  await editorControl(page.locator("#tool")).selectOption("fill");
   await page.locator(".paper canvas").click();
   await page.locator('#notice[data-state="saved"]').waitFor();
   const revision = await page.locator("#notice").getAttribute("data-revision");
@@ -550,7 +576,7 @@ test("D02 Space drag pans without activating the selected text tool", async (t) 
   await page.locator(".paper canvas").waitFor({ state: "visible" });
   await page.locator("#zoomIn").click();
   assert.equal(await page.locator("#panLeft").isEnabled(), true);
-  await page.locator("#tool").selectOption("text");
+  await editorControl(page.locator("#tool")).selectOption("text");
   await page.locator("#caption").fill("Hello");
   const canvas = page.locator(".paper canvas");
   await canvas.focus();
@@ -568,7 +594,7 @@ test("D02 Space drag pans without activating the selected text tool", async (t) 
   }
   await page.waitForFunction(() => document.querySelector<HTMLButtonElement>("#panLeft")?.disabled);
   assert.equal(await page.locator("#undo").isEnabled(), false);
-  await page.locator("#tool").selectOption("pen");
+  await editorControl(page.locator("#tool")).selectOption("pen");
   await canvas.click();
   assert.equal(await page.locator("#undo").isEnabled(), true);
 });
@@ -596,8 +622,8 @@ test("D07 exports the visible drawing as a localized PNG download", async (t) =>
   await page.goto(new URL("/draw/sv", url).href);
   await page.locator('#notice[data-state="notice"]').waitFor();
   const canvas = page.locator("canvas");
-  await page.locator("#color").fill("#ff0000");
-  await page.locator("#tool").selectOption("fill");
+  await editorControl(page.locator("#color")).fill("#ff0000");
+  await editorControl(page.locator("#tool")).selectOption("fill");
   const box = await canvas.boundingBox();
   assert.ok(box);
   await canvas.click({ position: { x: box.width / 2, y: box.height / 2 } });
@@ -662,7 +688,7 @@ test("D02 simple and advanced modes preserve the same drawing and undo history",
   await page.locator('#notice[data-state="notice"]').waitFor();
   assert.ok(await page.locator("#undo").isDisabled());
   assert.ok(await page.locator("#redo").isDisabled());
-  assert.ok(await page.locator("#layerPanel").isHidden());
+  assert.ok(await page.locator("#paintLayerDock #layerPanel").isVisible());
   assert.ok(await page.locator("#filterPanel").isHidden());
   assert.equal(await page.locator("#modeStatus").innerText(), "Enkelt läge är aktivt.");
   await openAdvanced(page);
@@ -720,8 +746,8 @@ test("D02 simple and advanced modes preserve the same drawing and undo history",
       throw new Error(`expected ${expected.join(",")}, got ${actual.join(",")}`, { cause: error });
     }
   }
-  await page.locator("#color").fill("#ff0000");
-  await page.locator("#tool").selectOption("pen");
+  await editorControl(page.locator("#color")).fill("#ff0000");
+  await editorControl(page.locator("#tool")).selectOption("pen");
   const box = await canvas.boundingBox();
   assert.ok(box);
   await commit(() => canvas.click({ position: { x: box.width / 2, y: box.height / 2 } }));
@@ -732,7 +758,7 @@ test("D02 simple and advanced modes preserve the same drawing and undo history",
   const afterFilter = await revision();
 
   await page.getByRole("button", { name: "Enkelt läge" }).click();
-  assert.ok(await page.locator("#layerPanel").isHidden());
+  assert.ok(await page.locator("#paintLayerDock #layerPanel").isVisible());
   assert.ok(await page.locator("#filterPanel").isHidden());
   assert.equal(await page.locator("#modeStatus").innerText(), "Enkelt läge är aktivt.");
   assert.equal(await canvasHandle.evaluate((original) => original === document.querySelector("canvas")), true);
@@ -742,7 +768,7 @@ test("D02 simple and advanced modes preserve the same drawing and undo history",
   await page.locator("#language").click();
   assert.equal(await page.getByRole("button", { name: "Advanced mode" }).count(), 1);
   assert.equal(await page.locator("#modeStatus").innerText(), "Simple mode is active.");
-  assert.ok(await page.locator("#layerPanel").isHidden());
+  assert.ok(await page.locator("#paintLayerDock #layerPanel").isVisible());
   await page.locator("#language").click();
   await openAdvanced(page);
   assert.ok(await page.locator("#layerPanel").isVisible());
@@ -810,13 +836,13 @@ test("D01 drawing shortcuts select tools and leave text entry alone", async (t) 
   ];
   for (const [key, tool] of shortcuts) {
     await page.keyboard.press(key);
-    assert.equal(await page.locator("#tool").inputValue(), tool);
+    assert.equal(await editorControl(page.locator("#tool")).inputValue(), tool);
   }
   const caption = page.locator("#caption");
   await caption.fill("text");
   await caption.press("p");
   assert.equal(await caption.inputValue(), "textp");
-  assert.equal(await page.locator("#tool").inputValue(), "text");
+  assert.equal(await editorControl(page.locator("#tool")).inputValue(), "text");
 });
 
 test("D05 invert preview, original, commit and history survive journal reload", async (t) => {
@@ -866,8 +892,8 @@ test("D05 invert preview, original, commit and history survive journal reload", 
     await canvas.click({ position: { x: box.width * x, y: box.height * y } });
   }
   const original = [255, 0, 0, 255];
-  await page.locator("#color").fill("#ff0000");
-  await page.locator("#tool").selectOption("pen");
+  await editorControl(page.locator("#color")).fill("#ff0000");
+  await editorControl(page.locator("#tool")).selectOption("pen");
   await commit(() => tapAt(0.5, 0.5));
   await pixel(0.5, 0.5, original);
   const afterStroke = await revision();
@@ -887,13 +913,13 @@ test("D05 invert preview, original, commit and history survive journal reload", 
   assert.ok(await apply.isEnabled());
 
   // The picker samples what the user sees, including an active temporary preview.
-  await page.locator("#tool").selectOption("picker");
+  await editorControl(page.locator("#tool")).selectOption("picker");
   await tapAt(0.5, 0.5);
-  assert.equal(await page.locator("#color").inputValue(), "#00ffff");
+  assert.equal(await editorControl(page.locator("#color")).inputValue(), "#00ffff");
   assert.ok((await page.locator("#filterStatus").innerText()).includes("Förhandsvisar"));
   assert.ok(await cancel.isEnabled());
   await pixel(0.5, 0.5, [0, 255, 255, 255]);
-  await page.locator("#tool").selectOption("pen");
+  await editorControl(page.locator("#tool")).selectOption("pen");
   await cancel.click();
   await pixel(0.5, 0.5, original);
   assert.ok(await preview.evaluate((node) => node === document.activeElement));
@@ -949,7 +975,7 @@ test("D05 contrast preview and history preserve exact pixels", async (t) => {
   await page.locator('#notice[data-state="notice"]').waitFor();
   await openAdvanced(page);
   const canvas = page.locator(".paper canvas");
-  await page.locator("#color").fill("#a06040");
+  await editorControl(page.locator("#color")).fill("#a06040");
   await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
   assert.ok(box);
@@ -996,7 +1022,7 @@ test("D05 sepia preview, cancel, history and reload preserve exact pixels", asyn
   await page.locator('#notice[data-state="notice"]').waitFor();
   await openAdvanced(page);
   const canvas = page.locator(".paper canvas");
-  await page.locator("#color").fill("#ff0000");
+  await editorControl(page.locator("#color")).fill("#ff0000");
   await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
   assert.ok(box);
@@ -1043,7 +1069,7 @@ test("D05 remove an individual filter preserves remaining effects and history", 
   await page.locator('#notice[data-state="notice"]').waitFor();
   await openAdvanced(page);
   const canvas = page.locator(".paper canvas");
-  await page.locator("#color").fill("#ff0000");
+  await editorControl(page.locator("#color")).fill("#ff0000");
   await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
   assert.ok(box);
@@ -1122,7 +1148,7 @@ test("D05 grayscale preview, cancel, commit and history are pixel exact", async 
       expected,
     );
   }
-  await page.locator("#color").fill("#ff0000");
+  await editorControl(page.locator("#color")).fill("#ff0000");
   await commit(() => canvas.click({ position: { x: box.width / 2, y: box.height / 2 } }));
   assert.equal(await page.locator("#filterPreset option[value=grayscale]").textContent(), "Gråskala");
   await page.locator("#filterPreset").selectOption("grayscale");
@@ -1194,8 +1220,8 @@ test("D05 preview follows the selected layer and cancels on edits, locks and hid
     assert.ok(box);
     await canvas.click({ position: { x: box.width * x, y: box.height * y } });
   }
-  await page.locator("#color").fill("#0000ff");
-  await page.locator("#tool").selectOption("pen");
+  await editorControl(page.locator("#color")).fill("#0000ff");
+  await editorControl(page.locator("#tool")).selectOption("pen");
   await commit(() => tapAt(0.25, 0.25));
   await commit(() => page.getByRole("button", { name: "Nytt lager" }).click());
   await commit(() => tapAt(0.25, 0.25));
@@ -1214,7 +1240,7 @@ test("D05 preview follows the selected layer and cancels on edits, locks and hid
   await radios.nth(0).check();
   await page.getByRole("button", { name: "Förhandsvisa" }).click();
   await pixel(0.25, 0.25, [255, 255, 0, 255]);
-  await page.locator("#color").fill("#ff0000");
+  await editorControl(page.locator("#color")).fill("#ff0000");
   await commit(() => tapAt(0.75, 0.75));
   assert.ok(await page.getByRole("button", { name: "Original" }).isDisabled());
   await pixel(0.25, 0.25, layerTwoBlue);
@@ -1280,6 +1306,36 @@ test("D05 drawing page loads the allowlisted uniform blend module", async (t) =>
   assert.deepEqual(errors, []);
 });
 
+test("NeonNest home synchronizes reflections, pauses and respects reduced motion", async (t) => {
+  const { server, url } = await startPreview();
+  t.after(() => { server.close(); });
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : "chrome" });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ reducedMotion: "no-preference" });
+  await page.goto(url);
+  assert.ok(await page.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth > 0));
+  const transforms = () => page.locator(".strip").evaluateAll(nodes =>
+    nodes.map(node => new DOMMatrix(getComputedStyle(node).transform).m43));
+  const initial = await transforms();
+  await page.waitForTimeout(150);
+  await page.getByRole("checkbox").check();
+  await page.waitForTimeout(100);
+  const paused = await transforms();
+  assert.equal(paused.length, 4);
+  assert.equal(new Set(paused).size, 1);
+  assert.notDeepEqual(initial, paused);
+  await page.waitForTimeout(100);
+  assert.deepEqual(await transforms(), paused);
+  await page.getByRole("link", { name: "English" }).click();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  assert.equal(await page.locator(".strip").first().evaluate(node => getComputedStyle(node).animationName), "none");
+  for (const route of ["play", "studio", "draw"]) {
+    assert.equal(await page.locator(`a[href="/${route}/en"]`).count(), 1);
+  }
+  await page.getByRole("button", { name: "Join as a guest" }).click();
+  assert.ok(await page.getByLabel("Room code").isVisible());
+});
+
 test("L01 L02 R01 guest preview keyboard flow, language change, narrow layout", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => {
@@ -1295,6 +1351,7 @@ test("L01 L02 R01 guest preview keyboard flow, language change, narrow layout", 
     await page.goto(url);
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
     assert.ok(await fits());
+    await page.getByRole("button", { name: "Gå med som gäst" }).click();
     await page.getByLabel("Ditt namn").fill("Robin");
     await page.getByRole("button", { name: "English" }).click();
     assert.equal(await page.getByLabel("Your name").inputValue(), "Robin");
@@ -1352,8 +1409,8 @@ test("D01 D03 L01 drawing, undo/redo and language switch preserve pen and canvas
   const white = [255, 255, 255, 255],
     red = [255, 0, 0, 255];
   await pixel(white);
-  await page.locator("#color").fill("#ff0000");
-  await page.getByRole("slider", { name: /Bredd/ }).press("End");
+  await editorControl(page.locator("#color")).fill("#ff0000");
+  await page.locator("#paintSize").press("End");
   assert.equal(await page.locator('output[for="size"]').innerText(), "100");
   await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
@@ -1420,13 +1477,13 @@ test("D08 D03 restore multiple tools and history, preserve canvas when storage f
   assert.equal(await warnsOnLeave(), false);
   const pen = await image();
   assert.ok(pen !== blank);
-  await page.locator("#tool").selectOption("brush");
+  await editorControl(page.locator("#tool")).selectOption("brush");
   await canvas.click({ position: { x: 50, y: 50 } });
   await state("saved");
   const both = await image();
   assert.ok(pen !== both);
-  await page.locator("#tool").selectOption("eraser");
-  await page.getByRole("slider", { name: /Bredd/ }).press("End");
+  await editorControl(page.locator("#tool")).selectOption("eraser");
+  await page.locator("#paintSize").press("End");
   await canvas.click();
   await state("saved");
   const erased = await image();
@@ -1492,8 +1549,8 @@ test("D01 D03 D08 line, closed shapes and contiguous fill survive history and re
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(new URL("/draw/sv", url).href);
   const canvas = page.locator("canvas");
-  const tool = page.locator("#tool");
-  const color = page.locator("#color");
+  const tool = editorControl(page.locator("#tool"));
+  const color = editorControl(page.locator("#color"));
   const filled = page.getByRole("checkbox", { name: /Fylld form/ });
   const saved = () => page.locator('#notice[data-state="saved"]').waitFor();
   const white = [255, 255, 255],
@@ -1588,7 +1645,7 @@ test("D01 D03 D08 text placement and language switching survive history and relo
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(new URL("/draw/sv", url).href);
   const canvas = page.locator("canvas");
-  const tool = page.locator("#tool");
+  const tool = editorControl(page.locator("#tool"));
   await tool.selectOption("text");
   const field = page.getByRole("textbox", { name: "Din text" });
   await field.fill("<hej>");
@@ -1603,7 +1660,7 @@ test("D01 D03 D08 text placement and language switching survive history and relo
   assert.equal(await page.getByRole("textbox", { name: "Your text" }).inputValue(), "Hej");
   await page.getByRole("slider", { name: /Text size/ }).press("ArrowRight");
   assert.equal(await page.locator('output[for="textSize"]').innerText(), "73");
-  await page.locator("#color").fill("#ff0000");
+  await editorControl(page.locator("#color")).fill("#ff0000");
   const ink = (visible: boolean) =>
     page.waitForFunction((visible) => {
       const c = document.querySelector("canvas");
@@ -1651,8 +1708,8 @@ test("D01 D03 D08 eyedropper and confirmed clearing survive history and reload",
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(new URL("/draw/sv", url).href);
   const canvas = page.locator("canvas");
-  const tool = page.locator("#tool");
-  const color = page.locator("#color");
+  const tool = editorControl(page.locator("#tool"));
+  const color = editorControl(page.locator("#color"));
   const saved = () => page.locator('#notice[data-state="saved"]').waitFor();
   const white = [255, 255, 255],
     red = [255, 0, 0];
@@ -1746,8 +1803,8 @@ test("D02 zoom, pan, eyedropper and text use the same document coordinates", asy
     assert.ok(box);
     await canvas.click({ position: { x: box.width * x, y: box.height * y } });
   }
-  await page.locator("#color").fill("#ff0000");
-  await page.locator("#tool").selectOption("pen");
+  await editorControl(page.locator("#color")).fill("#ff0000");
+  await editorControl(page.locator("#tool")).selectOption("pen");
   await clickAt(0.55, 0.5);
   await saved();
   await page.locator("#zoomIn").click();
@@ -1756,14 +1813,14 @@ test("D02 zoom, pan, eyedropper and text use the same document coordinates", asy
   await page.locator("#zoomIn").click();
   assert.equal(await page.locator('output[for="zoom"]').innerText(), "200%");
   await page.getByRole("button", { name: "Pan view right" }).click();
-  await page.locator("#color").fill("#0000ff");
-  await page.locator("#tool").selectOption("picker");
+  await editorControl(page.locator("#color")).fill("#0000ff");
+  await editorControl(page.locator("#tool")).selectOption("picker");
   await clickAt(0.5, 0.5);
-  assert.equal(await page.locator("#color").inputValue(), "#ff0000");
-  assert.equal(await page.locator("#tool").inputValue(), "pen");
+  assert.equal(await editorControl(page.locator("#color")).inputValue(), "#ff0000");
+  assert.equal(await editorControl(page.locator("#tool")).inputValue(), "pen");
 
-  await page.locator("#color").fill("#00ff00");
-  await page.locator("#tool").selectOption("text");
+  await editorControl(page.locator("#color")).fill("#00ff00");
+  await editorControl(page.locator("#tool")).selectOption("text");
   await page.getByRole("textbox", { name: "Your text" }).fill("A");
   await clickAt(0.5, 0.5);
   await page.locator("#textDraftConfirm").click();
@@ -1863,8 +1920,8 @@ test("D03 D04 D08 layers create, select, hide, undo and recover through the jour
   const layers = page.locator('#layerList input[type="radio"]');
   assert.equal(await layers.count(), 1);
   assert.ok(await layers.first().isChecked());
-  await page.locator("#color").fill("#ff0000");
-  await page.locator("#tool").selectOption("pen");
+  await editorControl(page.locator("#color")).fill("#ff0000");
+  await editorControl(page.locator("#tool")).selectOption("pen");
   await commit(() => clickAt(0.5, 0.5));
   await pixel(0.5, 0.5, red);
 
@@ -1881,31 +1938,31 @@ test("D03 D04 D08 layers create, select, hide, undo and recover through the jour
   assert.ok((await page.locator("#layerStatus").innerText()).includes("Layer 2"));
   await layers.nth(1).check();
   assert.ok((await page.locator("#layerStatus").innerText()).includes("Layer 1"));
-  await page.locator("#color").fill("#ff00ff");
-  await page.locator("#tool").selectOption("pen");
+  await editorControl(page.locator("#color")).fill("#ff00ff");
+  await editorControl(page.locator("#tool")).selectOption("pen");
   await commit(() => clickAt(0.75, 0.75));
   await pixel(0.75, 0.75, [255, 0, 255]);
   await layers.nth(0).check();
   assert.ok((await page.locator("#layerStatus").innerText()).includes("Layer 2"));
 
-  await page.locator("#color").fill("#0000ff");
-  await page.locator("#tool").selectOption("pen");
+  await editorControl(page.locator("#color")).fill("#0000ff");
+  await editorControl(page.locator("#tool")).selectOption("pen");
   await commit(() => clickAt(0.5, 0.5));
   await pixel(0.5, 0.5, blue);
-  await page.locator("#color").fill("#00ff00");
-  await page.locator("#tool").selectOption("rectangle");
+  await editorControl(page.locator("#color")).fill("#00ff00");
+  await editorControl(page.locator("#tool")).selectOption("rectangle");
   await page.getByRole("checkbox", { name: "Filled shape" }).check();
   await dragAt(0.2, 0.2, 0.3, 0.3);
   await pixel(0.25, 0.25, green);
-  await page.locator("#color").fill("#ffff00");
-  await page.locator("#tool").selectOption("text");
+  await editorControl(page.locator("#color")).fill("#ffff00");
+  await editorControl(page.locator("#tool")).selectOption("text");
   await page.getByRole("textbox", { name: "Your text" }).fill("A");
   await clickAt(0.65, 0.35);
   await commit(() => page.locator("#textDraftConfirm").click());
-  await page.locator("#color").fill("#ffffff");
-  await page.locator("#tool").selectOption("picker");
+  await editorControl(page.locator("#color")).fill("#ffffff");
+  await editorControl(page.locator("#tool")).selectOption("picker");
   await clickAt(0.5, 0.5);
-  assert.equal(await page.locator("#color").inputValue(), "#0000ff");
+  assert.equal(await editorControl(page.locator("#color")).inputValue(), "#0000ff");
   assert.ok(await layers.nth(0).isChecked());
 
   await page.locator("#clear").click();
@@ -1981,8 +2038,8 @@ test("D04 layer lock, opacity, reorder and rename are accessible and journaled",
   const red = [255, 0, 0],
     blue = [0, 0, 255];
 
-  await page.locator("#color").fill("#ff0000");
-  await page.locator("#tool").selectOption("pen");
+  await editorControl(page.locator("#color")).fill("#ff0000");
+  await editorControl(page.locator("#tool")).selectOption("pen");
   await commit(() => tapAt(0.3, 0.3));
   await pixel(0.3, 0.3, red);
   await commit(() => page.getByRole("button", { name: "Nytt lager" }).click());
@@ -1999,7 +2056,7 @@ test("D04 layer lock, opacity, reorder and rename are accessible and journaled",
   assert.ok(await page.getByRole("textbox", { name: "Byt namn på Lager 1" }).isDisabled());
   assert.ok((await page.locator("#layerStatus").innerText()).includes("Lager 2"));
 
-  await page.locator("#color").fill("#0000ff");
+  await editorControl(page.locator("#color")).fill("#0000ff");
   await commit(() => tapAt(0.3, 0.3));
   await pixel(0.3, 0.3, blue);
   await commit(() => page.locator("#undo").click());
@@ -2024,7 +2081,7 @@ test("D04 layer lock, opacity, reorder and rename are accessible and journaled",
   await commit(() => page.getByRole("button", { name: "Flytta Lager 1 uppåt" }).click());
   assert.ok(await layerRadios().nth(1).isChecked(), "reordering does not change the active layer");
   assert.ok(await layerRadios().nth(0).evaluate((node) => node === document.activeElement), "focus follows the moved layer when its move button becomes disabled");
-  assert.equal(await page.locator("#tool").inputValue(), "pen");
+  assert.equal(await editorControl(page.locator("#tool")).inputValue(), "pen");
   await pixel(0.3, 0.3, red);
   await commit(() => page.locator("#undo").click());
   await pixel(0.3, 0.3, [128, 0, 128]);
@@ -2138,11 +2195,11 @@ test("D07 local studio draws, changes language and exports with local storage", 
   const canvas = page.locator("canvas");
   const box = await canvas.boundingBox();
   assert.ok(box);
-  await page.locator("#color").fill("#ff0000");
-  await page.locator("#tool").selectOption("fill");
+  await editorControl(page.locator("#color")).fill("#ff0000");
+  await editorControl(page.locator("#tool")).selectOption("fill");
   await canvas.click({ position: { x: box.width * 0.1, y: box.height * 0.1 } });
-  await page.locator("#color").fill("#0000ff");
-  await page.locator("#tool").selectOption("pen");
+  await editorControl(page.locator("#color")).fill("#0000ff");
+  await editorControl(page.locator("#tool")).selectOption("pen");
   await canvas.scrollIntoViewIfNeeded();
   const strokeBox = await canvas.boundingBox();
   assert.ok(strokeBox);
@@ -2154,7 +2211,7 @@ test("D07 local studio draws, changes language and exports with local storage", 
   await page.locator("#language").click();
   assert.equal(await page.locator("h1").textContent(), "Drawing studio");
   assert.match(await page.locator("#studioIntro").textContent() ?? "", /saved in this browser/);
-  await page.locator("#modeSwitch").click();
+  assert.equal(await page.locator("#modeSwitch").isVisible(), false);
   await page.locator("#undo").click();
   assert.equal(await page.locator("#redo").isEnabled(), true);
   await page.locator("#redo").click();
@@ -2326,7 +2383,7 @@ test("D01 size shortcuts update controls without changing the drawing", async (t
   const page = await browser.newPage();
   await page.goto(new URL("/studio/en", url).href);
   await page.locator("#workspace").waitFor({ state: "visible" });
-  const size = page.locator("#size");
+  const size = page.locator("#paintSize");
   await page.locator("h1").click();
   await page.keyboard.press("Shift+Equal");
   assert.equal(await size.inputValue(), "17");
@@ -2339,7 +2396,7 @@ test("D01 size shortcuts update controls without changing the drawing", async (t
     assert.equal(await size.inputValue(), value);
   }
   assert.equal(await page.locator("#undo").isEnabled(), false);
-  await page.locator("#tool").selectOption("text");
+  await editorControl(page.locator("#tool")).selectOption("text");
   await page.locator("#caption").focus();
   await page.keyboard.type("+");
   assert.equal(await size.inputValue(), "1");
@@ -2432,7 +2489,7 @@ test("D04 layer blend modes preserve pixels, history and journal recovery", asyn
     }, expected);
   }
   async function draw(color: string) {
-    await page.locator("#color").fill(color);
+    await editorControl(page.locator("#color")).fill(color);
     await canvas.scrollIntoViewIfNeeded();
     const box = await canvas.boundingBox();
     assert.ok(box);
@@ -2557,30 +2614,29 @@ test("D04 panel order and size persist without changing the drawing", async (t) 
   const revision = await page.locator("#notice").getAttribute("data-revision");
   const pixel = () => canvas.evaluate((node: HTMLCanvasElement) =>
     Array.from(node.getContext("2d")?.getImageData(Math.round(node.width / 2), Math.round(node.height / 2), 1, 1).data ?? []));
-  const order = () => page.locator("#advancedPanels").evaluate((node) =>
-    Array.from(node.querySelectorAll("#layerPanel, #filterPanel"), (panel) => panel.id));
+  const order = () => page.evaluate(() => JSON.parse(localStorage.getItem("jackbox:editor-panel-order:v1") ?? '["filters","tools","colors","history"]') as string[]);
   const before = await pixel();
-  assert.deepEqual(await order(), ["layerPanel", "filterPanel"]);
-  await page.locator("#moveFiltersUp").click();
-  assert.deepEqual(await order(), ["filterPanel", "layerPanel"]);
+  assert.deepEqual(await order(), ["filters", "tools", "colors", "history"]);
+  await page.locator("#moveFiltersDown").click();
+  assert.deepEqual(await order(), ["tools", "filters", "colors", "history"]);
   await page.locator("#panelSize").selectOption("compact");
   assert.equal(await page.locator("#advancedPanels").getAttribute("data-panel-size"), "compact");
-  const compactWidth = (await page.locator("#layerPanel").boundingBox())?.width;
+  const compactWidth = (await page.locator("#filterPanel").boundingBox())?.width;
   assert.ok(compactWidth);
   assert.equal(await page.locator("#notice").getAttribute("data-revision"), revision);
   assert.deepEqual(await pixel(), before);
   await page.reload();
   await page.locator('#notice[data-state="restored"]').waitFor();
   await openAdvanced(page);
-  assert.deepEqual(await order(), ["filterPanel", "layerPanel"]);
+  assert.deepEqual(await order(), ["tools", "filters", "colors", "history"]);
   assert.equal(await page.locator("#panelSize").inputValue(), "compact");
   assert.equal(await page.locator("#advancedPanels").getAttribute("data-panel-size"), "compact");
   await page.locator("#panelSize").selectOption("wide");
   assert.equal(await page.locator("#advancedPanels").getAttribute("data-panel-size"), "wide");
-  const wideWidth = (await page.locator("#layerPanel").boundingBox())?.width;
+  const wideWidth = (await page.locator("#filterPanel").boundingBox())?.width;
   assert.ok(wideWidth && wideWidth > compactWidth);
   await page.locator("#resetPanels").click();
-  assert.deepEqual(await order(), ["layerPanel", "filterPanel"]);
+  assert.deepEqual(await order(), ["filters", "tools", "colors", "history"]);
   assert.equal(await page.locator("#panelSize").inputValue(), "normal");
   assert.equal(await page.locator("#notice").getAttribute("data-revision"), revision);
   assert.deepEqual(await pixel(), before);
@@ -2603,7 +2659,7 @@ test("D05 vivid colors preview intensity and history preserve exact pixels", asy
   await page.locator('#notice[data-state="notice"]').waitFor();
   await openAdvanced(page);
   const canvas = page.locator(".paper canvas");
-  await page.locator("#color").fill("#a06040");
+  await editorControl(page.locator("#color")).fill("#a06040");
   await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
   assert.ok(box);
@@ -2667,12 +2723,12 @@ test("D05 pixelate previews blocks and preserves history", async (t) => {
     });
   }
   await nativeSize();
-  await page.locator("#color").fill("#ff0000");
-  await page.locator("#tool").selectOption("fill");
+  await editorControl(page.locator("#color")).fill("#ff0000");
+  await editorControl(page.locator("#tool")).selectOption("fill");
   await canvas.click();
   await page.locator('#notice[data-state="saved"]').waitFor();
-  await page.locator("#color").fill("#0000ff");
-  await page.locator("#tool").selectOption("pen");
+  await editorControl(page.locator("#color")).fill("#0000ff");
+  await editorControl(page.locator("#tool")).selectOption("pen");
   await page.locator("#size").fill("16");
   await canvas.scrollIntoViewIfNeeded();
   await canvas.click();
@@ -2775,12 +2831,12 @@ test("D05 blur previews a clipped box average and restores history", async (t) =
     });
   }
   await nativeSize();
-  await page.locator("#color").fill("#ff0000");
-  await page.locator("#tool").selectOption("fill");
+  await editorControl(page.locator("#color")).fill("#ff0000");
+  await editorControl(page.locator("#tool")).selectOption("fill");
   await canvas.click();
   await page.locator('#notice[data-state="saved"]').waitFor();
-  await page.locator("#color").fill("#0000ff");
-  await page.locator("#tool").selectOption("pen");
+  await editorControl(page.locator("#color")).fill("#0000ff");
+  await editorControl(page.locator("#tool")).selectOption("pen");
   await page.locator("#size").fill("16");
   await canvas.scrollIntoViewIfNeeded();
   await canvas.click();
@@ -2853,12 +2909,12 @@ test("D05 neon previews edge colors and restores history", async (t) => {
     });
   }
   await nativeSize();
-  await page.locator("#color").fill("#ff0000");
-  await page.locator("#tool").selectOption("fill");
+  await editorControl(page.locator("#color")).fill("#ff0000");
+  await editorControl(page.locator("#tool")).selectOption("fill");
   await canvas.click();
   await page.locator('#notice[data-state="saved"]').waitFor();
-  await page.locator("#color").fill("#0000ff");
-  await page.locator("#tool").selectOption("pen");
+  await editorControl(page.locator("#color")).fill("#0000ff");
+  await editorControl(page.locator("#tool")).selectOption("pen");
   await page.locator("#size").fill("16");
   await canvas.scrollIntoViewIfNeeded();
   await canvas.click();
@@ -2922,27 +2978,27 @@ test("D05 picker samples the composite or active layer without changing history"
   const canvas = page.locator(".paper canvas");
   const source = page.locator("#pickerSource");
   assert.ok(await source.isHidden());
-  await page.locator("#tool").selectOption("fill");
-  await page.locator("#color").fill("#ff0000");
+  await editorControl(page.locator("#tool")).selectOption("fill");
+  await editorControl(page.locator("#color")).fill("#ff0000");
   await canvas.click();
   await page.locator('#notice[data-state="saved"]').waitFor();
   await page.locator("#addLayer").click();
   await page.locator('#layerList input[type="radio"]').nth(0).waitFor();
-  await page.locator("#color").fill("#0000ff");
+  await editorControl(page.locator("#color")).fill("#0000ff");
   await canvas.click();
   await page.locator('#notice[data-state="saved"]').waitFor();
   await page.locator('#layerList input[type="radio"]').nth(1).check();
-  await page.locator("#tool").selectOption("picker");
+  await editorControl(page.locator("#tool")).selectOption("picker");
   assert.ok(await source.isVisible());
   assert.equal(await source.inputValue(), "composite");
   await canvas.click();
-  assert.equal(await page.locator("#color").inputValue(), "#0000ff");
-  assert.equal(await page.locator("#tool").inputValue(), "fill");
-  await page.locator("#tool").selectOption("picker");
+  assert.equal(await editorControl(page.locator("#color")).inputValue(), "#0000ff");
+  assert.equal(await editorControl(page.locator("#tool")).inputValue(), "fill");
+  await editorControl(page.locator("#tool")).selectOption("picker");
   await source.selectOption("activeLayer");
   await canvas.click();
-  assert.equal(await page.locator("#color").inputValue(), "#ff0000");
-  assert.equal(await page.locator("#tool").inputValue(), "fill");
+  assert.equal(await editorControl(page.locator("#color")).inputValue(), "#ff0000");
+  assert.equal(await editorControl(page.locator("#tool")).inputValue(), "fill");
   assert.ok(await page.locator('#layerList input[type="radio"]').nth(1).isChecked());
   await page.locator("#undo").click();
   await page.locator('#notice[data-state="saved"]').waitFor();
@@ -2960,9 +3016,9 @@ test("D04 layer transform rotates and preserves history on cancel undo and redo"
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1800, height: 1200 } });
   await page.goto(new URL("/studio/sv?width=640&height=480", url).href);
-  await page.locator("#modeSwitch").click();
-  await page.locator("#tool").selectOption("pen");
-  await page.locator("#color").fill("#ff0000");
+  await page.locator("#layerTransformOpen").waitFor();
+  await editorControl(page.locator("#tool")).selectOption("pen");
+  await editorControl(page.locator("#color")).fill("#ff0000");
   const canvas = page.locator(".paper canvas");
   await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
@@ -3032,7 +3088,7 @@ test("D04 tool color and history panels retain advanced layout while simple mode
     Array.from(node.children).filter((child) => child.id !== "panelPreferences").map((child) => child.id));
   const advancedOrder = await order();
   await mode.click();
-  for (const id of ["#tool", "#color", "#undo"]) assert.equal(await page.locator(id).isVisible(), true);
+  for (const id of ['[data-paint-tool="pen"]', "#paintCustomColor", "#undo"]) assert.equal(await page.locator(id).isVisible(), true);
   await page.locator(".paper canvas").click();
   assert.equal(await page.locator("#undo").isEnabled(), true);
   await mode.click();
@@ -3152,7 +3208,7 @@ test("D08 recovers a checkpointed stroke after closing its tab", async (t) => {
   await restored.locator('#notice[data-state="saved"]').waitFor();
   assert.equal(await restored.locator("#notice").getAttribute("data-revision"), beforeCancel);
   assert.equal(await hasCheckpoint(restored), false);
-  await restored.locator("#tool").selectOption("rectangle");
+  await editorControl(restored.locator("#tool")).selectOption("rectangle");
   await restoredCanvas.scrollIntoViewIfNeeded();
   const shapeBox = await restoredCanvas.boundingBox();
   assert.ok(shapeBox);
@@ -3182,7 +3238,7 @@ test("D01 unsupported text is rejected before committing", async (t) => {
   t.after(() => browser.close());
   const page = await browser.newPage();
   await page.goto(new URL("/studio/sv?width=640&height=480", url).href);
-  await page.locator("#tool").selectOption("text");
+  await editorControl(page.locator("#tool")).selectOption("text");
   await page.locator(".paper canvas").click();
   const input = page.locator("#textDraftInput");
   await input.fill("Hej 🙂");
@@ -3274,8 +3330,8 @@ test("D04 layer translation and drag preserve local history", async (t) => {
   const page = await browser.newPage({ viewport: { width: 1800, height: 1200 } });
   await page.goto(new URL("/studio/sv?width=640&height=480", url).href);
   await page.locator("#modeSwitch").click();
-  await page.locator("#tool").selectOption("pen");
-  await page.locator("#color").fill("#ff0000");
+  await editorControl(page.locator("#tool")).selectOption("pen");
+  await editorControl(page.locator("#color")).fill("#ff0000");
   const canvas = page.locator(".paper canvas");
   await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
@@ -3309,6 +3365,7 @@ test("D04 layer translation and drag preserve local history", async (t) => {
   const ids = page.locator('#layerList input[type="radio"]');
   const before = await ids.evaluateAll((nodes: HTMLInputElement[]) => nodes.map((node) => node.value));
   assert.equal(before.length, 2);
+  await rows.nth(1).locator('[draggable="true"]').scrollIntoViewIfNeeded();
   await rows.nth(0).locator('[draggable="true"]').dragTo(rows.nth(1).locator('[draggable="true"]'));
   await page.waitForFunction((previous) => {
     const first = document.querySelector<HTMLInputElement>('#layerList input[type="radio"]');
@@ -3328,12 +3385,12 @@ test("D04 layer merge preserves pixels and history", async (t) => {
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1800, height: 1200 } });
   await page.goto(new URL("/studio/sv?width=640&height=480", url).href);
-  await page.locator("#modeSwitch").click();
+  await page.locator("#layerMergeOpen").waitFor();
   const merge = page.locator("#layerMergeOpen");
   assert.equal(await merge.isDisabled(), true);
   const canvas = page.locator(".paper canvas");
   async function dot(x: number, color: string) {
-    await page.locator("#color").fill(color);
+    await editorControl(page.locator("#color")).fill(color);
     await canvas.scrollIntoViewIfNeeded();
     const box = await canvas.boundingBox();
     assert.ok(box);
@@ -3391,7 +3448,7 @@ test("D05 composite filter follows layer filters and preserves history", async (
   await page.locator("#modeSwitch").click();
   const canvas = page.locator(".paper canvas");
   async function dot(x: number, color: string) {
-    await page.locator("#color").fill(color);
+    await editorControl(page.locator("#color")).fill(color);
     await canvas.scrollIntoViewIfNeeded();
     const box = await canvas.boundingBox();
     assert.ok(box);
@@ -3522,7 +3579,7 @@ test("A01 A02 A03 account panel uses an isolated synthetic gateway", async (t) =
   await status.getByText("Utloggad").waitFor();
 });
 
-test("D02 local guest editor mode survives reload without changing the drawing", async (t) => {
+test("D02 local guest editor restores drawing and layer visibility with the studio layout", async (t) => {
   const { server, url } = await startPreview();
   t.after(() => server.close());
   const browser = await chromium.launch({
@@ -3530,19 +3587,21 @@ test("D02 local guest editor mode survives reload without changing the drawing",
   });
   t.after(() => browser.close());
   const page = await browser.newPage();
-  await page.goto(new URL("/studio/sv?width=640&height=480", url).href);
-  await page.locator("#modeSwitch").click();
-  assert.equal(await page.locator("#modeSwitch").innerText(), "Enkelt läge");
-  await page.reload();
-  await page.locator("#modeSwitch").waitFor();
-  assert.equal(await page.locator("#modeSwitch").innerText(), "Enkelt läge");
-  assert.equal(await page.locator("#notice").getAttribute("data-revision"), "0");
-  await page.locator("#modeSwitch").click();
-  await page.reload();
-  await page.locator("#modeSwitch").waitFor();
-  assert.equal(await page.locator("#modeSwitch").innerText(), "Avancerat läge");
+  page.setDefaultTimeout(5000);
+  await page.goto(new URL("/draw/sv", url).href);
+  await page.locator("#quickFilters").waitFor();
+  assert.equal(await page.locator("#modeSwitch").isVisible(), false);
+  assert.equal(await page.locator("#newDrawing").count(), 0);
+  assert.ok(await page.locator(".studio-quick #exportPng").isVisible());
+  await page.locator(".paper canvas").click();
+  await page.locator('#notice[data-state="saved"]').waitFor();
+  await page.locator("#showLayers").uncheck();
   await page.evaluate(() => localStorage.setItem("jackbox:guest-editor-mode:v1", "{invalid"));
   await page.reload();
-  await page.locator("#modeSwitch").waitFor();
-  assert.equal(await page.locator("#modeSwitch").innerText(), "Avancerat läge");
+  await page.locator('#notice[data-state="restored"]').waitFor();
+  assert.equal(await page.locator("#paintLayerDock").isVisible(), false);
+  await page.locator("#showLayers").check();
+  assert.ok(await page.locator("#layerList .layer-options").isVisible());
+  await page.locator("#undo").click();
+  assert.ok(await page.locator("#redo").isEnabled());
 });

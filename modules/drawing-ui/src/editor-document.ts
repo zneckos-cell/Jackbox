@@ -9,6 +9,7 @@ const undoable = new Set([
   "clear", "text", "shape", "fill", "filterApply", "filterRemove", "layerCreate",
   "layerVisibility", "layerLock", "layerOpacity", "layerReorder", "layerRename",
   "layerDuplicate", "layerRemove", "layerBlend", "layerTransform", "layerMerge",
+  "selectionTransform", "pasteInternalPatch",
 ]);
 
 function isPartialStroke(operation: EditorDocumentOperation) {

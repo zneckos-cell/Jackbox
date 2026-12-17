@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LayerId, OperationId, type DrawingOperation } from "@jackbox/types/drawing";
+import { createPenDocument } from "@jackbox/drawing-engine";
+import { DRAWING_ENGINE_VERSION, DrawingDocument, LayerId, OperationId, type DrawingOperation } from "@jackbox/types/drawing";
 import { createStudioDocument } from "../src/index.ts";
 import { encodeStudioProject, forkStudioProject, restoreStudioProject } from "../src/project-format.ts";
 
@@ -42,6 +43,19 @@ test("studio project rejects truncated, corrupt and unsupported files", async ()
   const wrongId = bytes.slice();
   wrongId[8] = wrongId[8] === 97 ? 98 : 97;
   await assert.rejects(restoreStudioProject(wrongId));
+});
+
+test("legacy studio projects upgrade after pixel-verified replay", async () => {
+  const studio = createStudioDocument({ width: 16, height: 12, layerName: "Layer" });
+  const initial = DrawingDocument.parse({ ...studio.initial, engineVersion: "0.15.0" });
+  const engine = createPenDocument(initial);
+  const operations: DrawingOperation[] = [];
+  engine.onCommittedOperation((op) => operations.push(op));
+  assert.ok(engine.clear().ok);
+  const restored = await restoreStudioProject(await encodeStudioProject(initial, operations));
+  assert.equal(restored.initial.engineVersion, DRAWING_ENGINE_VERSION);
+  assert.equal(restored.engine.sampleColor({ x: .5, y: .5 }), engine.sampleColor({ x: .5, y: .5 }));
+  assert.ok(restored.engine.undo().ok);
 });
 
 test("imported copies have independent identities and preserve undo targets", async () => {

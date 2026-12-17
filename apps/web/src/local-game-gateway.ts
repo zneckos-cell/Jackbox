@@ -8,6 +8,10 @@ export function defaultSettings(locale: "sv" | "en"): Settings {
     spectatorLiveEnabled: true, allowRoleChange: true, anonymous: true, reactionTypes: ["heart", "art"] };
 }
 
+export class InvalidSessionError extends Error {
+  constructor() { super("denied"); }
+}
+
 // The bearer stays on the web server. The browser receives a separate session cookie.
 export class LocalGameGateway {
   private readonly base: string;
@@ -27,7 +31,8 @@ export class LocalGameGateway {
       ...(value === undefined ? {} : { body: JSON.stringify(value) }),
       redirect: "error", signal: AbortSignal.timeout(10_000),
     });
-    if (!response.ok) throw new Error(response.status === 403 || response.status === 401 ||
+    if (response.status === 401) throw new InvalidSessionError();
+    if (!response.ok) throw new Error(response.status === 403 ||
       (missingIsDenied && response.status === 404) ? "denied" : "conflict");
     return response.json() as Promise<unknown>;
   }

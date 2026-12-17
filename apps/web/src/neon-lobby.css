@@ -1,0 +1,106 @@
+/* Lobby surfaces. Keep layout and control behavior in local-play.css. */
+.room-banner {
+  background: linear-gradient(120deg, #163448 0%, #171a36 45%, #101525 100%);
+  border-color: #34748a;
+  box-shadow: inset 0 1px 0 #65e7f54d, 0 0.6rem 2rem #03061166;
+}
+.room-code { border-color: #34748a; }
+.room-code span, .invite-panel label { color: #b6cadd; }
+.room-code h2 {
+  color: #e8f4ff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 1rem #00e5ff55;
+}
+.invite-panel h2, .player-list h2, .host-settings h2, .host-tools h2 {
+  color: #e8f4ff;
+}
+.invite-controls button, .lobby-form-settings > button {
+  background: #00e5ff;
+  border-color: #6cf0ff;
+  color: #07131b;
+  min-height: 44px;
+}
+.player-list li, .player-management {
+  background: #111a2b;
+  border-color: #35435e;
+}
+.player-tag {
+  color: #e1d5ff;
+  background: #30244f;
+  border: 1px solid #62518c;
+}
+.player-status span { background: #263248; color: #d3e2f5; }
+.player-status span[data-connected="true"] { background: #14392f; color: #a4f5d2; }
+.host-settings, .host-tools, .player-list, .action-card, .section-nav {
+  border-color: #35435e;
+  background: linear-gradient(145deg, #171e32, #101525 70%);
+  box-shadow: inset 0 1px 0 #a2b9ff19, 0 0.5rem 1.5rem #03061144;
+}
+.lobby-form-settings fieldset {
+  background: #0e1626;
+  border-color: #34425e;
+}
+.lobby-form-settings legend { color: #c8b7ff; }
+.lobby-form-settings label:has(input[type="checkbox"]) {
+  min-height: 44px;
+  border-radius: 0.5rem;
+}
+.lobby-form-settings label:has(input[type="checkbox"]:checked) {
+  background: #173144;
+  color: #e8f4ff;
+}
+.player-actions button, .section-nav a { min-height: 44px; }
+.section-nav a {
+  color: #bfeaf4;
+  background: #172539;
+  border-color: #384c69;
+}
+.section-nav a:hover { border-color: #00b9d1; background: #1b3043; }
+.invite-controls button:hover, .lobby-form-settings > button:hover {
+  background: #70efff;
+  color: #07131b;
+}
+@media (max-width: 850px) {
+  .room-code { border-color: #34748a; }
+}
+
+/* Prism lighting */
+body[data-view-key="lobby"] .room-banner {
+  border-color: transparent;
+  background:
+    linear-gradient(120deg, transparent 26%, #83eaff12 26.1% 32%, transparent 32.1%) padding-box,
+    linear-gradient(112deg, #11465e, #111b35 40%, #201835) padding-box,
+    var(--rim) border-box;
+}
+.room-code span {
+  color: #86f4ff;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.room-code h2 { font-family: Consolas, monospace; line-height: 1.2; margin-top: 0.3rem; }
+.player-list li:has(.player-tag) {
+  background: linear-gradient(105deg, #222b4d, #131c30);
+}
+.player-status span[data-connected="true"]::before {
+  content: "";
+  display: inline-block;
+  width: 0.48rem;
+  height: 0.48rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: #65ffc4;
+}
+.room-sidebar .action-card {
+  background: linear-gradient(145deg, #173349, #11182c 72%);
+  border-color: #36869f;
+}
+:is(.host-settings, .host-tools, .player-list, .action-card) > h2::before {
+  content: "";
+  display: inline-block;
+  width: 0.2em;
+  height: 0.78em;
+  margin-right: 0.5em;
+  border-radius: 2px;
+  background: linear-gradient(#68edff, #9771ff);
+}

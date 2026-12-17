@@ -178,8 +178,10 @@ test("account game access requires a live session and preserves room ownership",
         assert.ok(voter);
         await gameCommand(voter, "vote", { drawingId: first.drawingId, rating: 8 });
       }
-      assert.equal((await view(aliceToken)).phase.phaseKey, "reveal");
-      await gameCommand(aliceToken, "advance", {});
+      for (const voter of voters) {
+        assert.ok(voter);
+        await gameCommand(voter, "toggleReaction", { drawingId: first.drawingId, type: "heart" });
+      }
     }
     const round = (await view(aliceToken)).phase;
     if (round.phaseKey !== "roundResults") throw Error("missingRoundResults");

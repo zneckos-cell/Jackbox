@@ -157,10 +157,14 @@ test("guest history is transferred only with both verified credentials", async (
       if (current.phase.phaseKey !== "voting") throw Error("missingVoting");
       for (const bearer of players) {
         const phase = (await view(bearer)).phase;
-        if (phase.phaseKey === "voting" && phase.canVote)
+        if (phase.phaseKey === "voting" && phase.drawingId === current.phase.drawingId && phase.canVote)
           await game(bearer, "vote", { drawingId: current.phase.drawingId, rating: 8 });
       }
-      await game(guestToken, "advance", {});
+      for (const bearer of players) {
+        const phase = (await view(bearer)).phase;
+        if (phase.phaseKey === "voting" && phase.drawingId === current.phase.drawingId && phase.canReact)
+          await game(bearer, "toggleReaction", { drawingId: current.phase.drawingId, type: "heart" });
+      }
     }
     await game(guestToken, "finishSession", {});
     await game(guestToken, "advance", {});
@@ -179,6 +183,22 @@ test("guest history is transferred only with both verified credentials", async (
     const lobbyBeforeRematch = await room(guestToken);
     await command("rematch", {}, guestToken, { roomId: active.roomId, sessionId,
       expectedPhaseRevision: galleryView.phaseRevision });
+    assert.equal((await view(opponent)).phase.phaseKey, "gallery");
+    assert.equal((await image(opponent)).status, 200);
+    assert.equal((await fetch(`${base}/sessions/${sessionId}/gallery.zip`, {
+      headers: { authorization: `Bearer ${opponent}` },
+    })).status, 200);
+    const outsider = await accountToken(otherCookie);
+    assert.equal((await fetch(`${base}/sessions/${sessionId}`, {
+      headers: { authorization: `Bearer ${outsider}` },
+    })).status, 403);
+    await game(opponent, "setGalleryQuery", { query: {
+      sort: "prompt", direction: "asc", page: 0, filters: { prompt: "No matching prompt" },
+    } });
+    const filteredGallery = (await view(opponent)).phase;
+    const hostGallery = (await view(guestToken)).phase;
+    assert.ok(filteredGallery.phaseKey === "gallery" && filteredGallery.presentation?.entries.length === 0);
+    assert.ok(hostGallery.phaseKey === "gallery" && (hostGallery.presentation?.entries.length ?? 0) > 0);
     assert.equal(lobbyBeforeRematch.activeSessionSummary?.sessionId, sessionId);
     const foreign = await accountToken(otherCookie);
     await command("join", { code: created.room.code, nickname: "Account already present" }, foreign);

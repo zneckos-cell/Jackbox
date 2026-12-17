@@ -1,0 +1,176 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: Shell controls and entry actions have separate scopes. */
+/* Neon Arcade presentation for the local play shell. */
+:root {
+  color-scheme: dark;
+  --surface: #101525;
+  --raised: #1b2840;
+  --border: #354660;
+  --muted: #b6c6dc;
+  --accent: #00e5ff;
+  --focus: #8df2ff;
+  color: #e8f4ff;
+  background: #070910;
+}
+body {
+  background:
+    linear-gradient(128deg, transparent 0 73%, #00e5ff0a 73% 80%, transparent 80%) top right / 64rem 38rem no-repeat,
+    radial-gradient(ellipse at 0 100%, #24183b 0, transparent 36rem),
+    radial-gradient(ellipse at 90% 0, #103447 0, transparent 39rem),
+    #070910;
+}
+.play-shell { padding-top: clamp(1rem, 3vw, 2.5rem); }
+.play-header { border-color: #284356; }
+.play-heading .eyebrow {
+  color: #00e5ff;
+  font-size: 1.15rem;
+  font-weight: 850;
+  letter-spacing: 0.18em;
+}
+.play-heading h1 { color: #e8f4ff; }
+.play-header nav a, .secondary-actions a {
+  color: #d3eff7;
+  border-color: #38536a;
+  min-height: 44px;
+}
+.play-header nav a:hover, .secondary-actions a:hover { border-color: #00e5ff; }
+.play-card, .room-banner { border-color: #34445e; }
+.play-shell, .play-shell main, .room-layout, .room-content, .room-sidebar,
+.play-card, .room-banner, .player-management, .player-list li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.player-actions, .player-actions form { flex-wrap: wrap; }
+.entry-card {
+  position: relative;
+  width: min(100%, 66rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.86fr);
+  grid-template-areas: "title art" "hint art" "form art";
+  align-content: center;
+  gap: 0.35rem 2rem;
+  padding: clamp(1.25rem, 4vw, 3.25rem);
+  background: linear-gradient(125deg, #19243a, #101525 58%, #201c3a);
+  border-color: #376075;
+  box-shadow: inset 0 1px #71e9ff38, 0 1rem 3rem #03061180;
+}
+.entry-card > h2 {
+  grid-area: title;
+  margin: 0;
+  font-size: clamp(1.65rem, 3vw, 2.5rem);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+.entry-card > p { grid-area: hint; color: #b6c6dc; }
+.entry-card > form { grid-area: form; }
+.entry-art { grid-area: art; align-self: center; pointer-events: none; }
+.entry-art svg { display: block; width: 100%; height: auto; }
+.entry-card .entry-actions button:first-child,
+.action-card button[value="ready"] {
+  background: #00e5ff;
+  color: #07131b;
+  border-color: #70efff;
+}
+.entry-card .entry-actions button:first-child:hover,
+.action-card button[value="ready"]:hover { background: #70efff; }
+.entry-card input { background: #0c1423; border-color: #496079; }
+button, nav a, .secondary-actions a { transition: background-color 120ms, border-color 120ms; }
+button, select { min-height: 44px; }
+button:active:not(:disabled) { border-color: #8b5cf6; }
+button:disabled { opacity: 0.65; }
+:focus-visible { outline-color: #8df2ff; }
+@media (max-width: 700px) {
+  .room-layout, .room-banner { grid-template-columns: minmax(0, 1fr); }
+  .entry-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "hint" "art" "form";
+    gap: 0.35rem;
+  }
+  .entry-art { width: min(100%, 15rem); justify-self: center; }
+  .entry-card > form { margin-top: 0.5rem; }
+  .entry-actions button { flex: 1 1 8rem; }
+  .sound-settings { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button, nav a, .secondary-actions a { transition: none; }
+}
+@media (forced-colors: active) {
+  .entry-art { display: none; }
+  .entry-card { border: 1px solid CanvasText; }
+  :focus-visible { outline-color: Highlight; }
+}
+
+/* Prism lighting — entry and lobby only. */
+body[data-view-key="lobby"] {
+  --rim: linear-gradient(116deg, #41edff, #365385 26%, #25345c 55%, #a879ff 90%, #ff70db);
+  --light: linear-gradient(115deg, #8affff, #00e5ff 55%, #28bfff);
+  background:
+    linear-gradient(transparent 27rem, #070910 50rem),
+    linear-gradient(131deg, transparent 62%, #65efff22 62.1%, #008aff08 68%, transparent 68.1%) right top / 70% 39rem no-repeat,
+    linear-gradient(49deg, transparent 43%, #d671ff42 43.1%, #832afe12 50%, transparent 50.1%) left top / 60rem 52rem no-repeat,
+    radial-gradient(ellipse at 93% 0, #114462, transparent 40rem),
+    radial-gradient(ellipse at 0 34rem, #281650, transparent 39rem), #070910;
+}
+.play-heading .eyebrow::before {
+  content: "";
+  display: inline-block;
+  width: 1.4em;
+  height: 0.8em;
+  margin-right: 0.5em;
+  background: linear-gradient(90deg, #00e5ff 30%, transparent 30% 39%, #8b75ff 39% 69%, transparent 69% 78%, #ff58bc 78%);
+  transform: skew(-22deg);
+}
+.sound-settings label { min-height: 44px; }
+.play-card.entry-card {
+  background:
+    linear-gradient(123deg, #ffffff09 16%, transparent 16.1% 68%, #bcbbff08 68.1% 76%, transparent 76.1%) padding-box,
+    radial-gradient(ellipse at 82% 48%, #25397e, transparent 38%) padding-box,
+    linear-gradient(120deg, #142c42, #0d1328 50%, #251648) padding-box,
+    var(--rim) border-box;
+  border-color: transparent;
+  box-shadow: inset 0 1px #ffffff42, 0 24px 60px #01041699, 0 0 36px #5648ff22;
+}
+.entry-art svg { filter: drop-shadow(0 10px 12px #06091e88); }
+.entry-card #forget-name {
+  background: transparent;
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-size: 0.875rem;
+  color: #bfd1ea;
+  padding-inline: 0.3rem;
+}
+.entry-card #forget-name:hover { color: white; }
+.entry-card input[name] {
+  min-height: 46px;
+  border-color: #506888;
+  background: #070f20bd;
+  box-shadow: inset 0 3px 9px #02061b88;
+}
+.entry-card input[name="code"] { letter-spacing: 0.17em; font-weight: 750; }
+.entry-actions button { flex: 1; min-height: 48px; }
+.entry-actions button[value="join"] {
+  border-color: #5cdff9;
+  color: #aef7ff;
+  background: #10415c80;
+}
+.entry-actions button[value="join"]:hover { background: #175673; }
+.entry-card .entry-actions button[value="create"],
+body[data-view-key="lobby"] :is(.action-card form button[value="ready"], .invite-controls button, .lobby-form-settings > button):enabled {
+  background: var(--light);
+  color: #031728;
+  box-shadow: inset 0 1px #bcffff, 0 3px 0 #087399, 0 0 20px #00d9ff30;
+}
+.entry-card .entry-actions button[value="create"]:hover,
+body[data-view-key="lobby"] :is(.action-card form button[value="ready"], .invite-controls button, .lobby-form-settings > button):enabled:hover {
+  background: #94faff;
+}
+@media (max-width: 700px) {
+  .play-header { gap: 0.7rem; padding-bottom: 0.6rem; }
+  .sound-settings { gap: 0 0.75rem; font-size: 0.81rem; }
+  .sound-settings input[type="range"] { width: 5rem; }
+  .play-card.entry-card { margin-top: 0; padding: 1rem; }
+  .entry-art { width: min(100%, 12rem); }
+  .entry-name { gap: 0.25rem; }
+  .entry-name label { flex-basis: 8rem; min-width: 0; }
+  .entry-actions button { flex-basis: 7rem; padding-inline: 0.5rem; }
+}

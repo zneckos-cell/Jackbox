@@ -1,0 +1,223 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: white;
+  background: #0b021e;
+  font:
+    800 1rem / 1.05 system-ui,
+    sans-serif;
+}
+header,
+:where(header) a,
+.draw,
+nav,
+main,
+.orb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+header {
+  position: absolute;
+  top: 1rem;
+  left: 2%;
+  right: 2%;
+  gap: 1em;
+  z-index: 1;
+  font-size: clamp(1rem, 2.7vh, 2rem);
+}
+a,
+button {
+  text-decoration: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+header a,
+header label {
+  padding: 0.55em;
+  background: #100322aa;
+  border-radius: 2em;
+  gap: 0.45em;
+  min-height: 44px;
+}
+header label {
+  margin-right: auto;
+  position: relative;
+  width: 44px;
+  display: grid;
+  place-items: center;
+}
+input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+}
+:where(header) span {
+  width: 14px;
+  height: 17px;
+  border-inline: 5px solid white;
+}
+header :where(input:checked) + span {
+  border: 9px solid transparent;
+  border-left: 14px solid white;
+  transform: translateX(6px);
+}
+body:has(input:checked) .strip {
+  animation-play-state: paused;
+}
+:focus-visible,
+label:focus-within {
+  outline: 4px solid #fff983;
+  outline-offset: 6px;
+}
+svg {
+  width: 1.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+main {
+  flex-direction: column;
+  min-height: 100svh;
+  padding: 2vh 0;
+  gap: 3.7vh;
+  overflow: hidden;
+}
+img {
+  width: min(88vh, 90vw);
+  filter: drop-shadow(0 0 1.6vh #ff14977a);
+}
+nav {
+  gap: min(3.6vh, 3vw);
+  --size: min(28vh, 26vw);
+}
+.orb {
+  --light: #ff009d;
+  --d: var(--size);
+  position: relative;
+  flex-direction: column;
+  width: var(--d);
+  height: var(--d);
+  border-radius: 50%;
+  padding: 0;
+  border: calc(var(--d) * 0.012) solid white;
+  background: radial-gradient(circle, #21022d, #350436 56%, var(--light));
+  box-shadow:
+    0 0 5px white,
+    0 0 0.55em var(--light),
+    0 0 1.8em var(--light),
+    inset 0 0 0.7em var(--light);
+  font-size: calc(var(--d) * 0.107);
+  text-align: center;
+  text-shadow: 0 2px 6px #16012e;
+  transition:
+    transform 0.2s,
+    filter 0.2s;
+}
+.orb::before,
+.orb::after {
+  content: "";
+  position: absolute;
+  inset: -5%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 25deg,
+    white,
+    var(--light) 44deg,
+    white 81deg,
+    transparent 82deg 90deg
+  );
+  mask: radial-gradient(closest-side, transparent 95%, black 96%);
+}
+.orb::after {
+  top: 104%;
+  bottom: -67%;
+  filter: blur(4px);
+  opacity: 0.5;
+  mask: radial-gradient(closest-side, transparent 73%, black 92%, transparent);
+}
+.orb svg,
+.draw svg {
+  width: 42%;
+  filter: drop-shadow(0 0 3px var(--light)) drop-shadow(0 0 7px var(--light));
+}
+.orb span {
+  max-width: 76%;
+  text-wrap: balance;
+}
+:where(nav) > a:last-child {
+  --light: #ab42ff;
+}
+button.orb {
+  --light: #00ffff;
+  --d: calc(var(--size) * 1.28);
+  background: radial-gradient(circle, #00404e, #00727e 57%, cyan);
+}
+.draw {
+  --light: cyan;
+  font-size: clamp(1.15rem, 4vh, 3rem);
+  gap: 0.5em;
+  padding: 0.25em;
+  border-bottom: 3px solid cyan;
+  box-shadow: 0 5px 7px -5px cyan;
+  z-index: 1;
+}
+.draw svg {
+  width: 1.25em;
+}
+a:hover,
+button:hover {
+  filter: brightness(1.24);
+}
+.orb:hover {
+  transform: scale(1.045);
+}
+@media (max-aspect-ratio: 1 / 1) {
+  main {
+    padding-top: 5rem;
+    gap: 5vh;
+  }
+  nav {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5vw;
+    --size: min(36vw, 22vh);
+  }
+  form {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: center;
+  }
+  .orb::after {
+    display: none;
+  }
+  .orb {
+    font-size: max(14px, calc(var(--d) * 0.107));
+  }
+  .draw {
+    font-size: 1.25rem;
+  }
+  .side {
+    perspective: 65vh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .strip {
+    animation: none;
+  }
+  header label {
+    visibility: hidden;
+  }
+  .orb {
+    transition: none;
+  }
+}

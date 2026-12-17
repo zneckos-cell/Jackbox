@@ -83,6 +83,7 @@ export const PlayerSummary = z
     role: Role,
     isHost: z.boolean(),
     connected: z.boolean(),
+    afk: z.boolean().optional(),
     ready: z.boolean(),
     startConfirmed: z.boolean(),
   })

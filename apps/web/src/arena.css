@@ -1,0 +1,111 @@
+body.arena[data-view-key] {background:#080620;isolation:isolate}
+.arena:before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(#05031ceb,transparent 36%,#07032236 76%,#080525cf),url(/avatars/arena.png) center/cover}
+@media(prefers-reduced-motion:no-preference){.arena:before{animation:tunnel 18s ease-in-out infinite alternate}}
+@keyframes tunnel{from{transform:scale(1.13)}to{transform:scale(1)}}
+.arena .play-shell{width:min(94%,100rem);padding:10px 0}
+.arena .play-header{justify-content:end;border:0;padding:0}
+.arena .play-heading,.arena .invite-panel h2,.arena .invite-controls label:not(:focus-within){position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.arena main{gap:10px;grid-template-columns:minmax(0,1fr)}
+.arena .room-banner,.arena-top,.arena-dock,.arena-info{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px}
+.arena .room-banner{background:none;border:none;box-shadow:none;padding:0}
+.arena .room-code{border:0;padding:0}
+.arena .room-code h2{font-size:2rem;margin:0}
+.arena .invite-panel{position:relative}
+.arena #invite-status{position:absolute;background:#110d30}
+.arena-top strong{font:italic 1000 clamp(32px,3.7vw,62px)/1 "Segoe UI",sans-serif;letter-spacing:-.05em;color:#ffb226;text-shadow:0 3px #f14526,0 0 23px #f6410c;margin-right:auto}
+.arena-top b{color:#ff44ac;text-shadow:0 3px #d00d88,0 0 24px #fa0098;font-weight:1000}
+.arena-top span,.arena-info{color:#b4faff;text-shadow:0 2px 6px black;font-weight:700}
+.arena-dock{background:linear-gradient(120deg,#10214af5,#090724fa);padding:18px;border:2px solid #66efff;box-shadow:inset 0 0 26px #00afff29,0 0 20px #00c8ff55;border-radius:20px}
+.arena-dock>div{flex:auto;font-weight:800;font-size:clamp(16px,1.3vw,23px)}
+.arena-dock small{display:block;color:#a6eaff;font-size:13px;letter-spacing:1px;text-transform:uppercase}
+.arena-dock>form button{font-size:1.15rem;min-width:8rem}
+.arena-dock button[value=start]:enabled{background:linear-gradient(#fff379,#ffaf18);color:#110d30;box-shadow:0 0 24px #ffab2277}
+.arena-info{font-size:.9rem}
+@media(min-width:1050px){
+.arena .sound-settings{position:absolute;top:20px;left:4%}
+.arena-top,.arena .room-banner{grid-area:top}
+.arena main{grid-template-areas:"status" "reload" "top" "cards" "dock" "info";min-height:calc(100svh - 85px);grid-template-rows:auto auto auto 1fr auto auto}
+.arena #connection-status{grid-area:status}
+.arena #phase-reload{grid-area:reload}
+.arena .room-banner{justify-self:center;z-index:1}
+.arena .neon-cards{grid-area:cards}
+.arena-dock{grid-area:dock}
+.arena-info{grid-area:info}
+}
+.arena-flash{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;color:white;text-shadow:0 0 32px cyan,0 0 75px #ff43ff;font-size:16vh;font-weight:900;z-index:10}
+/* Shared game stage and participant strip */
+.playing .game-stage {
+  min-width:0; align-self:center; padding:clamp(14px,2vw,34px);
+  border:1px solid #65efff88; border-radius:24px;
+  background:linear-gradient(145deg,#101639f5,#100b28eb);
+}
+.playing .game-stage:is([data-step=promptSelect],[data-step=draw],[data-step=describe]) {
+  text-align:center; background:radial-gradient(ellipse,#080520ed,#0d062588 70%,transparent);
+  border:0; box-shadow:none; text-shadow:0 2px 6px #05031c;
+}
+.playing #game-phase {font-size:clamp(1.6rem,3vw,3.4rem);line-height:1.12;border:0;margin:0;padding:0}
+.playing #game-clock {
+  --timer:#56f7ff; color:white; background:#0a102c; border:3px solid var(--timer);
+  border-radius:40px; box-shadow:0 0 16px color-mix(in srgb,var(--timer) 55%,transparent);
+  padding:.55rem 1.4rem; font-size:clamp(1rem,1.5vw,1.6rem); font-weight:850;
+}
+.playing #game-clock[data-urgency=mid]{--timer:#ffb446}
+.playing #game-clock[data-urgency=high]{--timer:#ff516d}
+.playing .motifs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2vw,34px);margin:2rem auto 2.4rem}
+.playing .motifs form {--halo:#37efff;margin:0;min-width:0}
+.playing .motifs form:nth-child(2){--halo:#ff3cb7;animation-delay:.1s}
+.playing .motifs form:nth-child(3){--halo:#ffb631;animation-delay:.2s}
+.playing .motifs button {
+  width:100%;height:100%;min-height:clamp(190px,32vh,390px);padding:clamp(18px,2.4vw,48px);
+  white-space:normal;overflow-wrap:anywhere;line-height:1.2;font-size:clamp(1.3rem,2.25vw,2.6rem);
+  font-weight:900;color:white;text-shadow:0 3px 6px #000;
+  background:radial-gradient(ellipse at bottom,color-mix(in srgb,var(--halo) 16%,transparent),transparent 80%),#0a0c27f5;
+  border:3px solid var(--halo);border-radius:24px;outline:1px solid var(--halo);outline-offset:-9px;
+  box-shadow:0 0 19px var(--halo),inset 0 0 26px color-mix(in srgb,var(--halo) 35%,transparent);
+}
+.playing .motifs button:is(:hover,:focus-visible){outline:3px solid white;filter:brightness(1.25)}
+.playing .sent {color:#81ffd1;font-size:1.45rem;font-weight:800}
+.playing .game-stage .result-image{margin-inline:auto}
+.phase-players {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px;padding:14px;
+  background:linear-gradient(115deg,#101b3df7,#100b2cf7);border:2px solid #66efff;border-radius:20px;box-shadow:0 0 20px #00c8ff55}
+.phase-players div{display:flex;align-items:center;gap:9px;min-width:0;max-width:100%;padding:6px 14px;border:1px solid #8374bf;border-radius:18px;background:#1a193c;font-weight:700;overflow-wrap:anywhere}
+.phase-players img{width:50px;height:50px;object-fit:contain}
+.phase-players [data-done=true]{border-color:#5affcb;background:#073331;box-shadow:0 0 14px #32ffd333}
+.phase-players b{color:#70ffca;font-size:1.5rem}
+.playing:has(.sent) .phase-players img{width:clamp(56px,6vw,104px);height:auto}
+@media(min-width:1050px){
+  .playing .game-stage{grid-area:cards}
+  .playing .phase-players{grid-area:dock}
+}
+@media(max-width:740px){
+  .playing .motifs{grid-template-columns:1fr;margin:1.2rem auto}
+  .playing .motifs button{min-height:100px}
+  .playing .game-stage{padding:10px}
+  .phase-players{gap:6px;padding:8px}
+  .phase-players div{padding:4px 8px;gap:5px}
+  .phase-players img{width:32px;height:32px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .motifs form{animation:deal .45s backwards}
+  .playing .motifs button{transition:transform .18s,filter .18s}
+  .playing .motifs button:is(:hover,:focus-visible){transform:translateY(-7px)}
+  .playing .motifs button:active{transform:scale(1.04)}
+  .playing #game-clock[data-urgency=high]:not([data-paused=true]){animation:urgent .6s infinite alternate}
+  .phase-players [data-done=true]{animation:deal .4s backwards}
+}
+@keyframes deal{from{opacity:0;transform:translateY(25px) scale(.93)}}
+@keyframes urgent{to{box-shadow:0 0 30px #ff3154;background:#681934}}
+
+.playing:has(.sent) .phase-players {align-self:center; justify-self:center; background:none;border:0;box-shadow:none}
+.playing:has(.sent) .phase-players div{flex-direction:column;position:relative;padding:16px;min-width:9rem;background:#0a0c27ef;border:2px solid #ba83ff;box-shadow:0 0 16px #833bfe88}
+.playing:has(.sent) .phase-players [data-done=true]{border-color:#5affcb;box-shadow:0 0 18px #32ffd377}
+.playing:has(.sent) .phase-players b{position:absolute;top:3px;right:8px}
+@media(min-width:1050px){.playing:has(.sent) main{grid-template-rows:auto auto auto 1fr 1fr auto}}
+@media(min-width:1050px){
+  .arena #spectators{grid-row:7}
+  .playing .game-stage[data-step=promptSelect]{padding-block:8px}
+  .playing .motifs{margin:1.3rem auto}
+  .playing .game-stage form:has(button[value=game-custom]){display:inline-flex;align-items:center;gap:12px}
+  .playing .game-stage form:has(button[value=game-custom]) label{display:flex;align-items:center;gap:10px;white-space:nowrap;margin:0}
+  .playing .game-stage form:has(button[value=game-custom]) input{margin:0}
+}

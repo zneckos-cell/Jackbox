@@ -26,12 +26,12 @@ const GameKey = z.enum(["draw-and-vote", "drawing-relay"]);
 const schemaVersion = z.literal(SCHEMA_VERSION);
 const relay = z
   .strictObject({
-    mode: z.enum(["shared", "parallel"]),
+    mode: z.enum(["shared", "parallel", "blind"]),
     describeMs: z.literal([15000, 30000, 60000]),
     lockPrevious: z.boolean(),
     finalVote: z.boolean(),
   })
-  .refine((value) => !value.finalVote || value.mode === "parallel");
+  .refine((value) => !value.finalVote || value.mode !== "shared");
 export const Settings = z
   .strictObject({
     gameKey: GameKey,
@@ -159,6 +159,7 @@ export const CommandEnvelope = z.discriminatedUnion("kind", [
   command(entry, "createRoom", { nickname: Nickname, settings: Settings }),
   command(entry, "join", { code: RoomCode, nickname: Nickname }),
   command(base, "leave", {}),
+  command(base, "activity", {}),
   command(lobby, "setReady", { ready: z.boolean() }),
   command(lobby, "confirmStart", {}),
   command(lobby, "setSettings", { settings: Settings }),
@@ -172,7 +173,9 @@ export const CommandEnvelope = z.discriminatedUnion("kind", [
   command(session, "submitDrawing", { drawingId: DrawingId, expectedRevision: Revision }),
   command(session, "vote", { drawingId: DrawingId, rating: Rating }),
   command(session, "relayVote", { chainId: ChainId }),
+  command(session, "setRelayPlayback", { index: z.int().nonnegative(), playing: z.boolean() }),
   command(session, "toggleReaction", { drawingId: DrawingId, type: ReactionType }),
+  command(session, "presentationReady", {}),
   command(session, "advance", {}),
   command(session, "finishSession", {}),
   command(session, "setGalleryPage", { page: z.int().nonnegative() }),
@@ -244,8 +247,12 @@ const relayPresentation = z.strictObject({
     canReact: z.boolean().optional(), ownReactions: z.array(ReactionType).max(8).optional(),
   })).max(144),
 });
+const blindRelay = z.strictObject({
+  round: z.int().positive(), total: z.int().min(2).max(12),
+  submittedCount: z.int().nonnegative(), playerCount: z.int().min(2).max(12), ownSubmitted: z.boolean(),
+}).refine((value) => value.round <= value.total && value.submittedCount <= value.playerCount);
 const phase = z.discriminatedUnion("phaseKey", [
-  z.strictObject({ phaseKey: z.literal("promptSelect"), selection }),
+  z.strictObject({ phaseKey: z.literal("promptSelect"), selection, blindRelay: blindRelay.optional() }),
   z.strictObject({
     phaseKey: z.literal("describe"),
     assignment: z
@@ -255,16 +262,21 @@ const phase = z.discriminatedUnion("phaseKey", [
       })
       .nullable(),
   }),
-  z.strictObject({ phaseKey: z.literal("draw"), drawingId: DrawingId.nullable(), prompt: plainText(200) }),
-  z.strictObject({ phaseKey: z.literal("voting"), ...image, canVote: z.boolean() }),
+  z.strictObject({ phaseKey: z.literal("draw"), drawingId: DrawingId.nullable(), prompt: plainText(200), blindRelay: blindRelay.optional() }),
+  z.strictObject({ phaseKey: z.literal("voting"), ...image, canVote: z.boolean(),
+    reactions: z.array(z.strictObject({ type: ReactionType, count: z.int().nonnegative() })).max(8).optional(),
+    canReact: z.boolean().optional(), ownReactions: z.array(ReactionType).max(8).optional() }),
   z.strictObject({ phaseKey: z.literal("reveal"), ...image, authorId: PlayerId, score: Score,
     reactions: z.array(z.strictObject({ type: ReactionType, count: z.int().nonnegative() })).max(8).optional(),
     canReact: z.boolean().optional(), ownReactions: z.array(ReactionType).max(8).optional() }),
-  z.strictObject({ phaseKey: z.literal("roundResults"), presentation: roundPresentation.optional() }),
+  z.strictObject({ phaseKey: z.literal("roundResults"), presentation: roundPresentation.optional(),
+    ready: z.strictObject({ canReady: z.boolean(), ownReady: z.boolean(), count: z.int().nonnegative(),
+      total: z.int().nonnegative() }).optional() }),
   z.strictObject({ phaseKey: z.literal("finalResults"), presentation: finalPresentation.optional() }),
   z.strictObject({ phaseKey: z.literal("awards"), presentation: z.array(Award).max(144).optional() }),
   z.strictObject({ phaseKey: z.literal("gallery"), presentation: galleryPresentation.optional() }),
-  z.strictObject({ phaseKey: z.literal("relayReveal"), presentation: relayPresentation.optional() }),
+  z.strictObject({ phaseKey: z.literal("relayReveal"), presentation: relayPresentation.optional(),
+    playback: z.strictObject({ index: z.int().nonnegative(), playing: z.boolean() }).optional() }),
   z.strictObject({ phaseKey: z.literal("finalVote"), presentation: z.strictObject({
     choices: z.array(z.strictObject({ chainId: ChainId, drawingId: DrawingId, imageRef: presentationRef })).max(12),
     selectedChainId: ChainId.nullable(),
@@ -292,9 +304,11 @@ export const GameView = z
     ownPermissions: z.array(Permission).max(7),
     phase,
   })
-  .refine(({ gameKey, phase: { phaseKey } }) => {
+  .refine(({ gameKey, phase }) => {
+    const { phaseKey } = phase;
     if (["describe", "relayReveal", "finalVote"].includes(phaseKey)) return gameKey === "drawing-relay";
-    if (["promptSelect", "voting", "reveal", "roundResults", "finalResults"].includes(phaseKey))
+    if ((phaseKey === "promptSelect" || phaseKey === "draw") && phase.blindRelay) return gameKey === "drawing-relay";
+    if (["voting", "reveal", "roundResults", "finalResults", "promptSelect"].includes(phaseKey))
       return gameKey === "draw-and-vote";
     return true;
   });

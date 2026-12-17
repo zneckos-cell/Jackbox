@@ -1,10 +1,30 @@
-# Lokalt spelrum med server
+# NeonNest
+
+Startsidan finns på `/` och `/?lang=en`. Glasväggarna och deras speglingar använder samma CSS-animation. Pausknappen stoppar båda och minskad rörelse ger en stillbild. Gästknappen öppnar det lokala provrummet. Använd Lokalt spelrum för riktiga rumskoder med den lokala API-servern.
+
+## Ritstudio
+
+Ritprov på `/draw/sv` och `/draw/en` delar ritlayout med studion och behåller sin egen lokala journal. Projektmenyn finns bara i Ritstudion.
+
+Spelrundorna på `/play/draw/sv` och `/play/draw/en` använder samma verktygsrad, färgdialog, filter och lagerpanel som Ritstudion. Spelservern styr motiv, tid, skrivbara lager, sparande och inlämning. Projektfiler och PNG-export är endast tillgängliga utanför spelrundan.
+
+På `/studio/sv` och `/studio/en` ligger filknapparna i sidhuvudet. Välj lager med den rutiga knappen, växla synlighet med ögat och öppna fler lagerinställningar med •••. Det valda lagret visar opacitet och blandningsläge direkt. På smala skärmar flyttas lagerpanelen under ritytan.
+
+**Visa lager** och F7 styr samma panel. **Visa filter** tillämpar valt filter direkt. Öppna **Filterförhandsvisning** i menyn för styrka, mål och historik. Exportera PNG och öppna skrivskyddad förhandsvisning till höger om menyn. Ångra, Gör om, Rensa och färginställningar finns i verktygsraden.
+
+**HEX och opacitet** öppnar en dialog där ändringar gäller direkt. Stäng med Klar eller Escape. Frågetecknet på zoomraden visar tips för zoom och panorering.
+
+## Lokalt spelrum med server
+
+Om spelservern svarar med HTTP 401 för en gästs sparade rum hämtar webben en ny gästsession och visar entrén. Vid 403 på rumshämtningen släpper webben bara den gamla rumskopplingen. Vid 401 på Skapa rum försöker webben en gång till med en ny gästsession. Konton och tillfälliga serverfel behåller sessionen.
 
 Kontoflödets injicerade sessionskontroll rensar tidigare visad identitet innan återverifiering. Vid fel visas ingen tidigare kontobehörighet. Riktade prov finns i `tests/account-flow.test.ts`.
 
 Kontopanelen exponerar `completeVerification(code)` och `completePasswordReset(code, password)`. Koder och lösenord skickas direkt till gatewayn och sparas inte i panelens tillstånd. Den valbara lokala kontosidan använder en same-origin-proxy och serverhanterade kakor. Återgångssidan tar bort koden från adressfältet. Se [serverns lokala kontokonfiguration](../server/README.md).
 
 ## Inbjudningar och lobby
+
+Spelrummet har en tillfällig skrivbordslayout med separata kort för deltagare, inställningar och värdverktyg. Åtgärder och snabblänkar ligger i en sidopanel. Regelvalen har korta förklaringar och sparas med knappen Spara. Layouten har en enklare anpassning för smalare fönster. En fullständig mobilutformning återstår.
 
 I ett spelrum kan deltagaren kopiera länken eller markera den i fältet. Länken fyller i rumskoden på ingångssidan och spelaren väljer själv att gå med. Smeknamnet sparas i webbläsarens lokala lagring efter formulärinskickning och kan glömmas på ingångssidan. Om lagring eller urklipp är spärrat fungerar namn- och kodfälten fortfarande.
 
@@ -113,3 +133,38 @@ Samtidiga flikar kan ge konflikt. Motorn nekar överskrivning av en avvikande hi
 ## Lokalt lägesprov
 
 Ritytan öppnas i **Enkelt läge**. Växla till **Avancerat läge** för att visa lager- och filterpanelerna. Växlingen behåller samma rityta och motordokument; pixlar, revision, undo och redo är oförändrade. Webbprovet använder `@jackbox/drawing-ui/mode` och verifierar detta i Edge. Den återanvändbara mode-controllern finns; en fullständig editor-komponent i `modules/drawing-ui` är fortfarande planerad.
+
+## Neon Arcade
+
+De visuella stilarna och deras avgränsning beskrivs i [verifieringen](../../docs/design/verification/neon-arcade/README.md).
+
+## Neon Cards
+
+Lobbyn på /play/sv och /play/en använder spelarkort i en eller flera rader. Sex figurer från waiting_game återanvänds i deltagarordning. Värden öppnar spelinställningar och spelarverktyg i sidopanelen. Spara före stängning för att behålla ändringar vid nästa uppdatering. Nedräkningen är visuell och påverkar inte serverns klocka. Minskad rörelse följer systeminställningen.
+Klicka på ditt eget kort för att välja figur. Valet delas i det lokala rummet och sparas i webbserverns minne tills den startas om eller rummet rensas ur cachen.
+
+## Spelfaser
+
+Motivkorten visar bara text. Spelarlisten använder lokala kvittenser per spelsession, fas och revision. Bockarna visas efter godkända kommandon och styr aldrig spelets regler. Om webbservern startas om försvinner lokala kvittenser. Blind ritstafett visar serverns antal och egen status även utan lokal kvittens.
+
+## Neon Arena
+
+Röstning och avslöjande använder samma scen för 3–12 deltagare. Lokala röstbockar visar vilka som röstat utan att dela betyget. När en reaktion aktiveras skickar webbservern symbolen till övriga klienter på samma teckning via ordinarie statuskontroll. De senaste 48 händelserna sparas upp till fem sekunder för uppspelning. Borttagna reaktioner uppdaterar räknaren utan ny animation. Klienter behöver vara anslutna till samma webbinstans. Systemets inställning för minskad rörelse stöds.
+
+## Prisutdelning
+
+Rundresultat visar tre pallplatser och övriga deltagare i en lista med poängmätare. Samma placering ger samma medaljfärg även vid delat resultat. Klicka på en teckning för att förstora den och stäng med Escape eller knappen i dialogen. Slutresultatet visar sammanlagda poäng utan teckningar. Animationen körs en gång per fas och flik när minskad rörelse är avstängd.
+
+## Kvällens priser
+
+Prisgalan använder serverns utmärkelser och befintliga fastid. Visa alla priser hoppar direkt till samlarkorten. Vid minskad rörelse eller kort återstående tid visas korten direkt. Spelarpriser använder mottagarens id. För bildpriser kopplas teckningarna till upphovspersoner som redan visats i avslöjandet eller rundresultatet. Om webbservern saknar den kopplingen visas bildpriset utan gissad vinnare.
+
+### NeonNest-galleriet efter prisutdelningen
+
+Galleriet visar sex teckningar per vy inom serverns aktuella urval. Klicka på en bild för att förstora den. Bläddra med pilar eller svep, starta bildspel eller ladda ner PNG. ZIP gäller hela galleriet. När du stänger visas sidan med senast visade bild.
+
+Gallerireaktioner delas mellan spelare på samma lokala webbserver. De påverkar inte matchens betyg, priser, sortering eller filter. Webbservern behåller reaktioner och bildpriser från visad prisutdelning i minnet för högst 128 sessioner. Omstart tömmer dessa uppgifter.
+
+### Avatarval före rumsstart
+
+På /play/sv och /play/en väljer värd och gäst figur med pilar eller porträtt. Det senaste valet, även från lobbyn, sparas i nnAvatar i ett år per webbläsarprofil och värdnamn, oavsett port. Vid blockerade kakor kan valet utebli vid nästa besök. Servern godtar bara spelets avatarer. Startsidan och rumsentrén delar tunnel.ts och tunnel.css. Rörelse kan pausas och följer systemets inställning för minskad rörelse.

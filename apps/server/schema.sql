@@ -62,3 +62,6 @@ CREATE TABLE IF NOT EXISTS jb_presence (
   PRIMARY KEY (room_id, subject)
 );
 CREATE INDEX IF NOT EXISTS jb_presence_due ON jb_presence(next_check_ms) WHERE next_check_ms IS NOT NULL;
+ALTER TABLE jb_presence ADD COLUMN IF NOT EXISTS last_input_ms bigint;
+UPDATE jb_presence SET last_input_ms=last_seen_ms WHERE last_input_ms IS NULL;
+CREATE INDEX IF NOT EXISTS jb_presence_input ON jb_presence(last_input_ms);

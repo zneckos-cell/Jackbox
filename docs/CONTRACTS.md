@@ -1,5 +1,11 @@
 # Samarbetskontrakt · lokal gästuppgradering
 
+## Blind ritstafett
+
+`relaySettings.mode` accepterar även `blind`. Faserna `promptSelect` och `draw` kan innehålla `blindRelay` med omgång, totalt antal, antal inlämnade, antal spelare och egen inlämningsstatus. Motivval och ritning använder befintliga kommandon. Servern skickar endast egna motiv och tilldelningar före avslöjandet. I `relayReveal` anger `describerId` motivets väljare, `drawerId` respektive bidragsgivare och första stegets `instruction` ursprungsmotivet. Värden styr gemensam `playback` med det revisionsbundna kommandot `setRelayPlayback`. Indexet avser presentationssteget och `playing` anger uppspelningsläget. Äldre lägen fortsätter använda sina befintliga vyer. Se [ADR 0041](decisions/0041-blind-relay.md).
+
+Ritmotorversion 0.15 läser tidigare dokument och kan återspela `layerFlatten` i betrodda journaler. Servern avvisar operationen från klienter. Frysta tidigare versioner behåller ursprungliga lager. Formatversionen är fortsatt 1.
+
 `POST /account/guest-link/preview` kräver aktiv kontosession, verifierad gästreferens och rätt ursprung. Svaret innehåller rum, avslutade sessioner, antal egna teckningar och ett manifest. `POST /account/guest-link` kräver uttrycklig bekräftelse och samma manifest. Webbproxyn binder bekräftelsen till förhandsvisningen. Ändrat underlag avvisas och gästreferensen spärras efter lyckad överföring.
 
 `GET /account/history` listar överförda sessioner. `GET /account/history/:sessionId` ger en skrivskyddad vy och referenser till egna frysta teckningar. `GET /account/history/:sessionId/images/:drawingId` hämtar enbart kontots egna bilder. Alla tre kräver aktiv kontosession. Se [ADR 0038](decisions/0038-explicit-guest-upgrade.md).

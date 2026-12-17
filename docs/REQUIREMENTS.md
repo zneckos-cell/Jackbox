@@ -21,6 +21,7 @@ BESLUTAT: samtliga 16 grundverktyg (se DRAWING_ENGINE). En gemensam ritmotor med
 Ingen import av externa bilder eller urklippsbilder i tävlingsläge. Tillåt endast kopia av delar av den egna teckningen där reglerna medger det.
 
 ## Spel
+* **BESLUTAT:** Blind ritstafett är ett eget valbart läge under Ritstafetten. Alla väljer individuella hemliga motiv samtidigt och bidrar under N samtidiga ritomgångar till samtliga N teckningar. Se [spelregler](GAME_RULES.md#blind-ritstafett--beslutat).
 * Rita & rösta: alla ritar samma motiv i 3 minuter som standard. En spelare i taget väljer ett av tre slumpade motiv eller ett fjärde eget fritextmotiv. Rotera så alla får välja. Vid timerstopp sparas bilden automatiskt. Visa bilder en och en, stort, anonymt före röstning; 1 till 10; avslöja genomsnitt och konstnär efteråt. Ingen egen röst/reaktion. Host styr nästa bild, inga påtvingade framsteg under skrattpausen. Totalresultat, reaktioner och kategoripriser, personliga utmärkelser som förslag, sessionens galleri. Se GAME_RULES.
 * Ritstafetten: beskriva i 30 s som standard, därefter rita vidare på föregående bild. Båda spellägena ska finnas. Bevara alla steg, instruktioner och deltagare. Se GAME_RULES.
 

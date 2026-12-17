@@ -2,9 +2,11 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import type { Locale, PhaseClock } from "@jackbox/types";
+import { paintShortcutKeys, paintShortcutTitle } from "@jackbox/drawing-ui/shortcuts";
 import { drawingMessages, drawingPalette, drawingTools, heartbeatMessages, studioMessages } from "../../../modules/localization/index.ts";
 
 const engine = import.meta.resolve("@jackbox/drawing-engine");
+const drawingUiSelection = import.meta.resolve("@jackbox/drawing-ui/selection");
 const drawingUiMode = import.meta.resolve("@jackbox/drawing-ui/mode");
 const drawingUiShortcuts = import.meta.resolve("@jackbox/drawing-ui/shortcuts");
 const drawingUiHistory = import.meta.resolve("@jackbox/drawing-ui/history");
@@ -52,6 +54,7 @@ const modules = new Map([
   ["/local-invites.js", new URL("./local-invites.js", import.meta.url)],
   ["/local-game-drawing.js", new URL("./local-game-drawing.js", import.meta.url)],
   ["/local-live-view.js", new URL("./local-live-view.js", import.meta.url)],
+  ["/exhibit-view.js", new URL("./exhibit-view.js", import.meta.url)],
   ["/local-heartbeat.js", new URL("./local-heartbeat.js", import.meta.url)],
   ["/game-sound.js", new URL("./game-sound.js", import.meta.url)],
   ["/game-sound-controls.js", new URL("./game-sound-controls.js", import.meta.url)],
@@ -65,6 +68,7 @@ const modules = new Map([
   ["/playground.js", new URL("./playground.js", import.meta.url)],
   ["/modules/localization/index.js", new URL("../../../modules/localization/index.js", import.meta.url)],
   ["/engine/index.js", new URL(engine)],
+  ["/drawing-ui/selection.js", new URL(drawingUiSelection)],
   ["/drawing-ui/mode.js", new URL(drawingUiMode)],
   ["/drawing-ui/shortcuts.js", new URL(drawingUiShortcuts)],
   ["/drawing-ui/history.js", new URL(drawingUiHistory)],
@@ -112,6 +116,7 @@ const modules = new Map([
   ["/engine/tools/text/render.js", new URL("tools/text/render.js", engine)],
   ["/engine/tools/text/font.js", new URL("tools/text/font.js", engine)],
   ["/engine/raster.js", new URL("raster.js", engine)],
+  ["/engine/selection-transform.js", new URL("selection-transform.js", engine)],
   ["/engine/layer-transform.js", new URL("layer-transform.js", engine)],
   ["/engine/filters/invert.js", new URL("filters/invert.js", engine)],
   ["/engine/filters/pixelate.js", new URL("filters/pixelate.js", engine)],
@@ -129,25 +134,47 @@ export function previewModule(path: string) {
   return modules.get(path);
 }
 
-export function drawingPage(locale: Locale, styles: string, nonce: string, studio = false) {
+const paintIcons: Record<string, string> = {
+  pen: '<path d="m4 16 12-12 4 4L8 20l-5 1z M13 7l4 4"/>',
+  brush: '<path d="M10 14 19 3l2 2-9 11 M10 14c-4-1-5 3-7 6 5 1 9-1 9-4z"/>',
+  eraser: '<path d="m3 14 10-11 8 8-9 10H9z M8 9l8 8 M12 21h9"/>',
+  line: '<path d="m4 20 16-16"/>',
+  rectangle: '<rect x="3" y="5" width="18" height="14" rx="1"/>',
+  ellipse: '<ellipse cx="12" cy="12" rx="9" ry="7"/>',
+  fill: '<path d="m4 11 8-8 8 8-8 8z M7 5l8 8 M20 15c-3 4-3 6 0 6s3-2 0-6"/>',
+  text: '<path d="M4 6V4h16v2 M12 4v16 M8 20h8"/>',
+  picker: '<path d="m4 20 3-6 10-10 3 3-10 10z M14 7l4 4 M17 4l3-2 2 2-2 3"/>',
+  selection: '<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 3"/>',
+  zoom: '<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6 M7 10h6 M10 7v6"/>',
+  layers: '<path d="m3 8 9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5"/>',
+};
+
+function paintIcon(key: string) {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paintIcons[key] ?? ""}</svg>`;
+}
+
+export function drawingPage(locale: Locale, styles: string, nonce: string, studio = false, game = false) {
+  const title = studio || game ? studioMessages[locale].title : drawingMessages[locale].title;
   const t = drawingMessages[locale];
   return `<!doctype html><html lang="${locale}"><head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
- <title>${studio ? studioMessages[locale].title : t.title}</title><style nonce="${nonce}">${styles}</style>
- <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-studio":"/studio/index.js","@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/drawing-ui/history":"/drawing-ui/history.js","@jackbox/drawing-ui/tools":"/drawing-ui/tools.js","@jackbox/drawing-ui/brush-cursor":"/drawing-ui/brush-cursor.js","@jackbox/drawing-ui/panel-order":"/drawing-ui/panel-order.js","@jackbox/drawing-ui/panel-layout":"/drawing-ui/panel-layout.js","@jackbox/drawing-ui/panel-size":"/drawing-ui/panel-size.js","@jackbox/drawing-ui/external-input-guard":"/drawing-ui/external-input-guard.js","@jackbox/drawing-ui/editable-layer":"/drawing-ui/editable-layer.js","@jackbox/drawing-ui/panel-preferences":"/drawing-ui/panel-preferences.js","@jackbox/drawing-ui/filter-removal":"/drawing-ui/filter-removal.js","@jackbox/drawing-ui/viewport":"/drawing-ui/viewport.js","@jackbox/drawing-ui/touch-viewport":"/drawing-ui/touch-viewport.js","@jackbox/drawing-ui/canvas-pan":"/drawing-ui/canvas-pan.js","@jackbox/drawing-ui/readonly":"/drawing-ui/readonly.js","@jackbox/drawing-ui/color":"/drawing-ui/color.js","@jackbox/drawing-ui/tool-settings":"/drawing-ui/tool-settings.js","@jackbox/drawing-ui/tool-actions":"/drawing-ui/tool-actions.js","@jackbox/drawing-ui/text-draft":"/drawing-ui/text-draft.js","@jackbox/drawing-ui/layer-transform-controls":"/drawing-ui/layer-transform-controls.js","@jackbox/drawing-ui/layer-merge-controls":"/drawing-ui/layer-merge-controls.js","@jackbox/drawing-ui/filter-target":"/drawing-ui/filter-target.js","@jackbox/drawing-ui/layer-panel":"/drawing-ui/layer-panel.js","@jackbox/drawing-ui/filter-session":"/drawing-ui/filter-session.js","@jackbox/drawing-ui/filter-panel":"/drawing-ui/filter-panel.js","@jackbox/drawing-ui/controls":"/drawing-ui/controls.js","@jackbox/drawing-ui/surface":"/drawing-ui/surface.js","@jackbox/drawing-ui/document":"/drawing-ui/document.js","@jackbox/drawing-ui/session":"/drawing-ui/session.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
+ <title>${title}</title><style nonce="${nonce}">${styles}</style>
+ <script type="importmap" nonce="${nonce}">{"imports":{"@jackbox/drawing-studio":"/studio/index.js","@jackbox/drawing-engine/journal":"/engine/storage/journal.js","@jackbox/drawing-engine":"/engine/index.js","@jackbox/drawing-ui/selection":"/drawing-ui/selection.js","@jackbox/drawing-ui/mode":"/drawing-ui/mode.js","@jackbox/drawing-ui/shortcuts":"/drawing-ui/shortcuts.js","@jackbox/drawing-ui/history":"/drawing-ui/history.js","@jackbox/drawing-ui/tools":"/drawing-ui/tools.js","@jackbox/drawing-ui/brush-cursor":"/drawing-ui/brush-cursor.js","@jackbox/drawing-ui/panel-order":"/drawing-ui/panel-order.js","@jackbox/drawing-ui/panel-layout":"/drawing-ui/panel-layout.js","@jackbox/drawing-ui/panel-size":"/drawing-ui/panel-size.js","@jackbox/drawing-ui/external-input-guard":"/drawing-ui/external-input-guard.js","@jackbox/drawing-ui/editable-layer":"/drawing-ui/editable-layer.js","@jackbox/drawing-ui/panel-preferences":"/drawing-ui/panel-preferences.js","@jackbox/drawing-ui/filter-removal":"/drawing-ui/filter-removal.js","@jackbox/drawing-ui/viewport":"/drawing-ui/viewport.js","@jackbox/drawing-ui/touch-viewport":"/drawing-ui/touch-viewport.js","@jackbox/drawing-ui/canvas-pan":"/drawing-ui/canvas-pan.js","@jackbox/drawing-ui/readonly":"/drawing-ui/readonly.js","@jackbox/drawing-ui/color":"/drawing-ui/color.js","@jackbox/drawing-ui/tool-settings":"/drawing-ui/tool-settings.js","@jackbox/drawing-ui/tool-actions":"/drawing-ui/tool-actions.js","@jackbox/drawing-ui/text-draft":"/drawing-ui/text-draft.js","@jackbox/drawing-ui/layer-transform-controls":"/drawing-ui/layer-transform-controls.js","@jackbox/drawing-ui/layer-merge-controls":"/drawing-ui/layer-merge-controls.js","@jackbox/drawing-ui/filter-target":"/drawing-ui/filter-target.js","@jackbox/drawing-ui/layer-panel":"/drawing-ui/layer-panel.js","@jackbox/drawing-ui/filter-session":"/drawing-ui/filter-session.js","@jackbox/drawing-ui/filter-panel":"/drawing-ui/filter-panel.js","@jackbox/drawing-ui/controls":"/drawing-ui/controls.js","@jackbox/drawing-ui/surface":"/drawing-ui/surface.js","@jackbox/drawing-ui/document":"/drawing-ui/document.js","@jackbox/drawing-ui/session":"/drawing-ui/session.js","@jackbox/types/drawing":"/types/drawing.js","zod":"/zod/index.js"}}</script>
  <script type="module" src="/playground.js"></script>
- </head><body data-studio="${studio}">
+ </head><body data-studio="${studio}" data-studio-layout="true">
  <main class="studio">
+ ${studio ? '<div class="studio-heading">' : ""}
  <header><a id="back" href="/${locale === "en" ? "?lang=en" : ""}">${t.back}</a>
- <h1>${studio ? studioMessages[locale].title : t.title}</h1>
+ <h1>${title}</h1>
  <button class="locale" id="language" lang="${locale === "sv" ? "en" : "sv"}" disabled>${t.language}</button></header>
- ${studio ? `<p id="studioIntro">${studioMessages[locale].intro}</p>` : ""}
- ${studio ? `<button id="newDrawing" type="button">${studioMessages[locale].newDrawing}</button>
+ ${studio ? `<div class="project-bar"><button id="newDrawing" type="button">${studioMessages[locale].newDrawing}</button>
  <button id="saveProject" type="button">${studioMessages[locale].saveProject}</button>
  <button id="openProject" type="button">${studioMessages[locale].openProject}</button>
  <input id="projectFile" type="file" accept=".jbdraw,application/octet-stream" hidden>
- <p id="projectStatus" role="status" aria-live="polite"></p>
  <button id="listProjects" type="button">${studioMessages[locale].projectList}</button>
+ </div></div>
+ <div class="project-info"><p id="studioIntro">${studioMessages[locale].intro}</p>
+ <p id="projectStatus" role="status" aria-live="polite"></p></div>
  <section id="projectListPanel" hidden><h2 id="projectListTitle">${studioMessages[locale].projectList}</h2>
  <ul id="projectListItems"></ul><button id="closeProjectList" type="button">${studioMessages[locale].cancelNew}</button></section>
  <dialog id="replaceProjectDialog" aria-labelledby="replaceProjectQuestion">
@@ -155,21 +182,51 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <p id="replaceProjectWarning">${studioMessages[locale].replaceWarning}</p>
  <div class="actions"><button id="cancelProject" type="button" autofocus>${studioMessages[locale].cancelNew}</button>
  <button id="confirmProject" type="button">${studioMessages[locale].replaceConfirm}</button></div></dialog>
- <dialog id="newDrawingDialog" aria-labelledby="newQuestion" aria-describedby="newWarning">
+ <dialog id="newDrawingDialog" aria-labelledby="newQuestion" aria-describedby="newWarning"><div class="dialog-fields">
  <h2 id="newQuestion">${studioMessages[locale].newQuestion}</h2>
  <p id="newWarning">${studioMessages[locale].newWarning}</p>
  <label><span id="studioWidthLabel">${studioMessages[locale].width}</span><input id="studioWidth" type="number" min="1" max="4096" step="1" aria-describedby="studioSizeError" required></label>
  <label><span id="studioHeightLabel">${studioMessages[locale].height}</span><input id="studioHeight" type="number" min="1" max="4096" step="1" aria-describedby="studioSizeError" required></label>
  <p id="studioSizeError" role="alert" hidden>${studioMessages[locale].sizeError}</p>
  <div class="actions"><button id="cancelNew" type="button" autofocus>${studioMessages[locale].cancelNew}</button>
- <button id="confirmNew" type="button">${studioMessages[locale].confirmNew}</button></div></dialog>` : ""}
+ <button id="confirmNew" type="button">${studioMessages[locale].confirmNew}</button></div></div></dialog>` : ""}
  <p id="unavailable" role="status">${t.unavailable}</p>
  <section id="workspace" hidden>
- <div class="editor-mode">
+ <div class="studio-quick">
+ <label class="dock-toggle"><span id="showLayersLabel">${t.showLayers}</span><input id="showLayers" type="checkbox" aria-controls="paintLayerDock" checked></label>
+ <details id="quickFilters"><summary>${t.showFilters}</summary>
+ <div class="filter-menu"><div id="quickChoices"></div>
+ <details id="filterOptions"><summary>${t.filterPanel}</summary></details></div></details>
+ <span id="quickStatus" role="status"></span>
+ </div>
+ <div class="editor-mode" hidden>
  <button id="modeSwitch" type="button" aria-controls="advancedPanels">${t.modeAdvanced}</button>
  <p id="modeStatus" role="status" aria-live="polite">${t.modeSimpleActive}</p>
  </div>
+ <div class="paint-ribbon" role="toolbar" aria-label="${t.tool}">
+ <div id="paintTools" class="paint-tools">
+${([...drawingTools, "selection"] as const).map(key => `<button type="button" data-paint-tool="${key}" aria-label="${t[key]}" aria-keyshortcuts="${paintShortcutKeys[key]}" title="${paintShortcutTitle(t[key], key)}" aria-pressed="false">${paintIcon(key)}</button>`).join("")}
+ <button id="paintZoom" type="button" aria-label="${t.zoom}" aria-keyshortcuts="${paintShortcutKeys.zoom}" title="${paintShortcutTitle(t.zoom, "zoom")}">${paintIcon("zoom")}</button>
+ </div>
+ <div id="paintPalette" class="paint-palette" role="group" aria-label="${t.color}">
+ ${drawingPalette.map(({key,value}) => `<button type="button" data-paint-color="${value}" aria-label="${t[key]}" title="${t[key]}" aria-pressed="false"></button>`).join("")}
+ <label class="custom-swatch" title="${t.customColor}">＋<input id="paintCustomColor" type="color" aria-label="${t.customColor}" value="#30204b"></label>
+ </div>
+ <button id="paintLayers" type="button" aria-label="${t.layers}" aria-keyshortcuts="${paintShortcutKeys.layers}" title="${paintShortcutTitle(t.layers, "layers")}" aria-controls="paintLayerDock" aria-expanded="true">${paintIcon("layers")}<span>${t.layers}</span></button>
+ </div>
+ <div class="paint-stage">
+ <div id="paintBrushControls" class="paint-brush-controls">
+ <label><span id="paintSizeLabel">${t.brushSize}</span><input id="paintSize" type="range" min="1" max="100" value="16"><output id="paintSizeOutput">16</output></label>
+ <label><span id="paintOpacityLabel">${t.brushOpacity}</span><input id="paintOpacity" type="range" min="0" max="100" value="100"><output id="paintOpacityOutput">100%</output></label>
+ </div>
+ <div id="paintSelectionActions" class="paint-selection-actions" hidden>
+ <label>${t.rotateSelection}<input id="selectionDegrees" type="number" min="-360" max="360" value="0"></label>
+ <button id="selectionApply" type="button">${t.applySelection}</button> <button id="selectionDelete" type="button">${t.deleteSelection}</button>
+ <button id="selectionCopy" type="button">${t.copySelection}</button> <button id="selectionPaste" type="button">${t.pasteSelection}</button>
+ <button id="selectionCancel" type="button">${t.cancelSelection}</button></div>
  <div class="paper"><canvas tabindex="0" aria-label="${t.surface}" aria-describedby="spacePanHint" width="1920" height="1080"></canvas></div>
+ <aside id="paintLayerDock" aria-label="${t.layers}"></aside>
+ </div>
  <nav id="viewControls" class="view-controls" aria-label="${t.viewControls}" aria-describedby="wheelZoomHint">
  <button id="fullscreen" type="button" aria-pressed="false">${t.fullscreen}</button>
  <button id="zoomOut" type="button" aria-label="${t.zoomOut}" title="${t.zoomOut}">−</button>
@@ -180,25 +237,24 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <button id="centerView" type="button">${t.centerView}</button>
  <button id="panRight" type="button" aria-label="${t.panRight}" title="${t.panRight}">→</button>
  <button id="panDown" type="button" aria-label="${t.panDown}" title="${t.panDown}">↓</button>
+ <button id="viewHelp" type="button" popovertarget="viewTips">?</button>
  </nav>
+ <div id="viewTips" popover>
  <p id="wheelZoomHint">${t.wheelZoomHint}</p>
  <p id="spacePanHint">${t.spacePanHint}</p>
+ </div>
  <p id="fullscreenStatus" role="status" aria-live="polite"></p>
  <div id="simpleLayerGuard"><div id="editableLayerNotice" hidden>
  <p id="editableLayerStatus" role="status" aria-live="polite"></p>
  <button id="editableLayerAction" type="button"></button></div></div>
- <div id="advancedPanels">
+ <div id="advancedPanels" class="studio-bindings">
  <fieldset id="panelPreferences" class="layer-panel">
  <legend id="panelPreferencesLabel">${t.panelPreferences}</legend>
- <label><input id="showLayers" type="checkbox" checked> <span id="showLayersLabel">${t.showLayers}</span></label>
  <label><input id="showFilters" type="checkbox" checked> <span id="showFiltersLabel">${t.showFilters}</span></label>
  <label><input id="showTools" type="checkbox" checked> <span id="showToolsLabel">${t.showTools}</span></label>
  <label><input id="showColors" type="checkbox" checked> <span id="showColorsLabel">${t.showColors}</span></label>
  <label><input id="showHistory" type="checkbox" checked> <span id="showHistoryLabel">${t.showHistory}</span></label>
  <div class="panel-order-controls">
- <span id="moveLayersLabel">${t.layers}</span>
- <button id="moveLayersUp" type="button" aria-label="${t.movePanelUp.replace("{name}", t.layers)}">↑</button>
- <button id="moveLayersDown" type="button" aria-label="${t.movePanelDown.replace("{name}", t.layers)}">↓</button>
  <span id="moveFiltersLabel">${t.filterPanel}</span>
  <button id="moveFiltersUp" type="button" aria-label="${t.movePanelUp.replace("{name}", t.filterPanel)}">↑</button>
  <button id="moveFiltersDown" type="button" aria-label="${t.movePanelDown.replace("{name}", t.filterPanel)}">↓</button>
@@ -254,10 +310,10 @@ export function drawingPage(locale: Locale, styles: string, nonce: string, studi
  <p id="transformHint">${t.transformHint}</p>
  <div class="actions"><button id="layerTransformCancel" type="button">${t.cancel}</button><button id="layerTransformConfirm" type="submit">${t.transformConfirm}</button></div>
  </form></dialog>
- <dialog id="layerMergeDialog" aria-labelledby="layerMergeTitle" aria-describedby="layerMergeHint">
+ <dialog id="layerMergeDialog" aria-labelledby="layerMergeTitle" aria-describedby="layerMergeHint"><div class="dialog-fields">
  <h2 id="layerMergeTitle">${t.layerMerge}</h2><p id="layerMergeHint">${t.layerMergeHint}</p>
  <div class="actions"><button id="layerMergeCancel" type="button">${t.cancel}</button><button id="layerMergeConfirm" type="button">${t.layerMerge}</button></div>
- </dialog>
+ </div></dialog>
  <div class="tools">
  <div id="toolsGroup" class="tool-group">
 <label><span id="toolLabel">${t.tool}</span>
@@ -280,7 +336,9 @@ ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</optio
  <option id="paletteCustom" value="">${t.paletteCustom}</option>
  ${drawingPalette.map(({ key, value }) => `<option id="${key}" value="${value}">${t[key]}</option>`).join("")}
  </select></label>
- <details id="colorDetails"><summary id="colorDetailsLabel">${t.colorDetails}</summary>
+ <button type="button" id="colorDetailsLabel" aria-haspopup="dialog">${t.colorDetails}</button>
+ <dialog id="colorDialog" aria-labelledby="colorTitle"><div class="dialog-fields">
+ <h2 id="colorTitle">${t.colorDetails}</h2>
  <label><span id="colorHexLabel">${t.colorHex}</span><input id="colorHex" type="text" value="#30204bff" maxlength="9" spellcheck="false" aria-describedby="colorHexHint"></label>
  <small id="colorHexHint">${t.colorHexHint}</small>
  <div class="rgb-controls">
@@ -289,7 +347,7 @@ ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</optio
  <label><span id="colorBlueLabel">${t.colorBlue}</span><input id="colorBlue" type="number" min="0" max="255" step="1" inputmode="numeric"></label>
  </div>
  <label><span id="colorAlphaLabel">${t.colorAlpha}</span><input id="colorAlpha" type="range" min="0" max="100" value="100"><output for="colorAlpha">100%</output></label>
- </details>
+ <div class="actions"><button id="colorDone" type="button"></button></div></div></dialog>
  </div>
  <div id="historyGroup" class="tool-group">
  <button id="undo" disabled>${t.undo}</button>
@@ -328,15 +386,17 @@ ${drawingTools.map((key) => `<option id="${key}" value="${key}">${t[key]}</optio
 
 export function gameDrawingPage(locale: Locale, nonce: string, data: {
   drawingId: string; csrf: string; phaseRevision: number; sessionId: string; prompt: string;
-  submitLabel: string; backLabel: string; saved: string; saving: string; failed: string;
+  submitLabel: string; backLabel: string; leaveLabel: string; saved: string; saving: string; failed: string;
   clock: PhaseClock; serverTimeMs: number;
   accountId?: string;
+  blindRelay?: { round: number; total: number; submittedCount: number; playerCount: number; instruction: string };
 }) {
   const escapeHtml = (value: string) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;")
     .replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-  const styles = readFileSync(new URL("./preview.css", import.meta.url), "utf8");
-  return drawingPage(locale, styles, nonce)
-    .replace('<body data-studio="false">', `<body data-studio="false" data-game-editor="true"
+  const styles = ["preview.css", "neon-preview.css", "neon-studio.css"]
+    .map((file) => readFileSync(new URL(file, import.meta.url), "utf8")).join("\n");
+  return drawingPage(locale, styles, nonce, false, true)
+    .replace('<body data-studio="false" data-studio-layout="true">', `<body data-studio="false" data-studio-layout="true" data-game-editor="true"
       data-drawing-id="${escapeHtml(data.drawingId)}" data-csrf="${escapeHtml(data.csrf)}"
       data-phase-revision="${data.phaseRevision}" data-session-id="${escapeHtml(data.sessionId)}"
       data-sound-account="${escapeHtml(data.accountId ?? "")}" data-sound-key="${escapeHtml(data.sessionId)}:${data.phaseRevision}" data-sound-phase="draw"
@@ -345,12 +405,20 @@ export function gameDrawingPage(locale: Locale, nonce: string, data: {
     .replace('<header><a id="back"', `<header><a id="back"`)
     .replace(`href="/${locale === "en" ? "?lang=en" : ""}">${drawingMessages[locale].back}</a>`,
       `href="/play/${locale}">${escapeHtml(data.backLabel)}</a>`)
-    .replace('<p id="unavailable"', `<p class="game-prompt">${escapeHtml(data.prompt)}</p>
+    .replace('<p id="unavailable"', `${data.blindRelay ? `<p class="relay-progress${data.blindRelay.round > 1 ? " relay-arrival" : ""}" role="status">${locale === "sv" ? "Ritomgång" : "Drawing round"} ${data.blindRelay.round} / ${data.blindRelay.total}
+      · ${locale === "sv" ? "Inlämnade" : "Submitted"} <span data-relay-count>${data.blindRelay.submittedCount} / ${data.blindRelay.playerCount}</span></p>
+      <p class="game-prompt">${escapeHtml(data.blindRelay.instruction)}</p>` : `<p class="game-prompt">${escapeHtml(data.prompt)}</p>`}
       <p id="game-clock" data-server-time="${data.serverTimeMs}"
         data-deadline="${data.clock.paused ? "" : data.clock.deadlineMs ?? ""}"
         data-remaining="${data.clock.paused ? data.clock.pausedRemainingMs : ""}"
         data-label="${locale === "sv" ? "Tid kvar" : "Time left"}" data-paused="${locale === "sv" ? "Pausad" : "Paused"}"></p>
       <p id="connection-status" role="status" aria-live="polite" data-lost="${escapeHtml(heartbeatMessages[locale].connectionLost)}"
         data-restored="${escapeHtml(heartbeatMessages[locale].connectionRestored)}"></p><p id="unavailable"`)
-    .replace('</section></main>', `<button id="submit" type="button" disabled>${escapeHtml(data.submitLabel)}</button></section></main>`);
+    .replace('</section></main>', `<div class="game-drawing-actions">
+      <button id="submit" type="button" disabled>${escapeHtml(data.submitLabel)}</button>
+      <form method="post" action="/play/${locale}">
+        <input type="hidden" name="csrf" value="${escapeHtml(data.csrf)}">
+        <button type="submit" name="action" value="leave">${escapeHtml(data.leaveLabel)}</button>
+      </form>
+    </div></section></main>`);
 }

@@ -1,8 +1,19 @@
 export type ShortcutTool = "pen" | "brush" | "eraser" | "fill" | "picker" | "line" | "rectangle" | "ellipse" | "text";
+export type ShortcutAction = "selection" | "zoom" | "layers";
+export const paintShortcutKeys = {
+  pen: "P", brush: "B", eraser: "E", fill: "G", picker: "I", line: "L", rectangle: "R",
+  ellipse: "O", text: "T", selection: "M", zoom: "Z", layers: "F7",
+} as const satisfies Record<ShortcutTool | ShortcutAction, string>;
+
+export function paintShortcutTitle(label: string, key: keyof typeof paintShortcutKeys) {
+  return `${label} (${paintShortcutKeys[key]})`;
+}
 
 export type BindEditorShortcutsOptions = {
   target: Pick<Window, "addEventListener" | "removeEventListener">;
   selectTool(tool: ShortcutTool): void;
+  action?(action: ShortcutAction): void;
+  action?(action: ShortcutAction): void;
   undo(): void;
   redo(): void;
   adjustSize?(direction: -1 | 1): void;
@@ -11,17 +22,8 @@ export type BindEditorShortcutsOptions = {
 
 export type EditorShortcutsController = { destroy(): void };
 
-const toolByKey: Readonly<Record<string, ShortcutTool>> = {
-  p: "pen",
-  b: "brush",
-  e: "eraser",
-  g: "fill",
-  i: "picker",
-  l: "line",
-  r: "rectangle",
-  o: "ellipse",
-  t: "text",
-};
+const actionKeys = new Set<string>(["selection", "zoom", "layers"]);
+const keyByShortcut = new Map(Object.entries(paintShortcutKeys).map(([name, key]) => [key.toLowerCase(), name as ShortcutTool | ShortcutAction]));
 
 function editingTarget(target: EventTarget | null) {
   if (!target || typeof target !== "object") return false;
@@ -35,7 +37,7 @@ function editingTarget(target: EventTarget | null) {
   return Boolean(element.closest?.('[contenteditable]:not([contenteditable="false"]), [role="textbox"]'));
 }
 
-export function bindEditorShortcuts({ target, selectTool, undo, redo, adjustSize, shouldIgnore }: BindEditorShortcutsOptions): EditorShortcutsController {
+export function bindEditorShortcuts({ target, selectTool, action, undo, redo, adjustSize, shouldIgnore }: BindEditorShortcutsOptions): EditorShortcutsController {
   const onKeyDown: EventListener = (rawEvent) => {
     const event = rawEvent as KeyboardEvent;
     if (event.defaultPrevented || event.isComposing || editingTarget(event.target) || shouldIgnore?.(event)) return;
@@ -56,10 +58,16 @@ export function bindEditorShortcuts({ target, selectTool, undo, redo, adjustSize
       }
     }
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    const tool = toolByKey[key];
+    const tool = keyByShortcut.get(key);
     if (!tool) return;
+    if (actionKeys.has(tool)) {
+      if (!action || event.repeat) return;
+      event.preventDefault();
+      action(tool as ShortcutAction);
+      return;
+    }
     event.preventDefault();
-    selectTool(tool);
+    selectTool(tool as ShortcutTool);
   };
 
   target.addEventListener("keydown", onKeyDown);

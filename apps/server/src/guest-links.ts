@@ -218,10 +218,11 @@ export function createGuestLinks(pool: Pool, identity: GameIdentity) {
       view.ownPermissions = [];
       const gallery = structuredClone(data);
       gallery.game.phase.phaseKey = "gallery";
-      gallery.game.galleryQuery = defaultGalleryQuery;
+      if (!("version" in gallery.game)) gallery.game.galleryQuery = defaultGalleryQuery;
+      else gallery.game.galleryViews = {};
       const metadata = new Map<string, { prompt: string; score: { sum: number; count: number } | null }>();
       for (let page = 0; ; page++) {
-        gallery.game.galleryPage = page;
+        if (!("version" in gallery.game)) gallery.game.galleryPage = page;
         const phase = projectGame(gallery, subject, Date.now()).phase;
         if (phase.phaseKey !== "gallery" || !phase.presentation) break;
         for (const entry of phase.presentation.entries)

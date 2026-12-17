@@ -90,14 +90,33 @@ test("local session protects choices, drawing ownership, voting and reveal", () 
   assert.ok(voter);
   const voted = send(voting, voter, "vote", { drawingId: image.presentationId, rating: 8 });
   assert.ok(!("ok" in voted));
-  assert.equal(voted.phase.phaseKey, "reveal");
+  assert.equal(voted.phase.phaseKey, "voting");
+  assert.equal(voted.phase.clock.paused, false);
+  if (voted.phase.clock.paused) throw Error("unexpectedPause");
+  assert.equal(voted.phase.clock.deadlineMs, 11000);
   const duplicate = send(voted, voter, "vote", { drawingId: image.presentationId, rating: 7 });
   assert.ok("ok" in duplicate && !duplicate.ok);
-  const reveal = voted;
-  const view = plugin.projectView(reveal, actor(chooser, reveal.phase.phaseRevision));
-  assert.ok(view.phase.phaseKey === "reveal");
-  assert.deepEqual(view.phase.score, { sum: 8, count: 1 });
-  assert.equal(plugin.handleDeadline(reveal, 0, clock), reveal);
+  const reacted = send(voted, voter, "toggleReaction", { drawingId: image.presentationId, type: "heart" });
+  assert.ok(!("ok" in reacted));
+  assert.equal(reacted.phase.phaseKey, "voting");
+  assert.equal(reacted.imageIndex, 1);
+  clock.advance(10000);
+  const results = plugin.handleDeadline(reacted, reacted.phase.phaseRevision, clock);
+  assert.equal(results.phase.phaseKey, "roundResults");
+  if (results.phase.clock.paused) throw Error("unexpectedPause");
+  assert.equal(results.phase.clock.deadlineMs, 26000);
+  const view = plugin.projectView(results, actor(chooser, results.phase.phaseRevision));
+  assert.ok(view.phase.phaseKey === "roundResults");
+  assert.deepEqual(view.phase.presentation?.entries.find((entry) => entry.drawingId === image.presentationId)?.score, { sum: 8, count: 1 });
+  const ready = send(results, chooser, "presentationReady", {});
+  assert.ok(!("ok" in ready));
+  assert.equal(ready.phase.phaseKey, "roundResults");
+  const again = send(ready, chooser, "presentationReady", {});
+  assert.ok("ok" in again && !again.ok);
+  const next = send(ready, other, "presentationReady", {});
+  assert.ok(!("ok" in next));
+  assert.equal(next.phase.phaseKey, "promptSelect");
+  assert.equal(plugin.handleDeadline(next, results.phase.phaseRevision, clock), next);
   assert.ok(actors.length > 1);
 });
 
@@ -130,7 +149,7 @@ test("three rounds rotate choosers, retain archives and isolate identities", () 
       state = accept(send(state, assignment.authorId, "submitDrawing", { drawingId: assignment.drawingId, expectedRevision: 5 }));
     }
     assert.equal(state.phase.phaseKey, "voting");
-    for (let i = 0; i < state.finals.length * 2; i++) state = accept(send(state, admin, "advance", {}));
+    for (let i = 0; i < state.finals.length; i++) state = accept(send(state, admin, "advance", {}));
     assert.equal(state.phase.phaseKey, "roundResults");
     assert.equal(state.completedRounds.length, round + 1);
     assert.equal(state.completedRounds[round]?.chooserId, chooser);

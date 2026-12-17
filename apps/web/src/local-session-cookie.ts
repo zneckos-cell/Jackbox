@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
-export type BrowserSession = { token: string; csrf: string; touched: number; roomId?: string; playerId?: string; accountId?: string };
+export type BrowserSession = { token: string; csrf: string; touched: number; roomId?: string; playerId?: string; accountId?: string;
+  lastSessionId?: string; dismissedSessionId?: string };
 const TTL = 86_400_000;
 
 // Keep the signed API credential on the server side of an authenticated encrypted cookie.
@@ -31,6 +32,8 @@ export class LocalSessionCookie {
         !Number.isSafeInteger(session.touched) || session.touched > now || now - session.touched >= TTL ||
         (session.accountId !== undefined && !/^[a-f0-9-]{36}$/i.test(session.accountId)) ||
         (session.roomId !== undefined && !/^[a-f0-9-]{36}$/i.test(session.roomId)) ||
+        (session.lastSessionId !== undefined && !/^[a-f0-9-]{36}$/i.test(session.lastSessionId)) ||
+        (session.dismissedSessionId !== undefined && !/^[a-f0-9-]{36}$/i.test(session.dismissedSessionId)) ||
         (session.playerId !== undefined && !/^[a-f0-9-]{36}$/i.test(session.playerId))) return null;
       return session;
     } catch { return null; }

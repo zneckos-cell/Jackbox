@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
 import { createPenDocument } from "@jackbox/drawing-engine";
 import { encodePenJournal, restorePenJournal } from "@jackbox/drawing-engine/journal";
-import { DrawingDocument, DrawingOperation, FrozenDrawingRef, LayerId, OperationId } from "@jackbox/types/drawing";
+import { DRAWING_ENGINE_VERSION, DrawingDocument, DrawingOperation, FrozenDrawingRef, LayerId, OperationId } from "@jackbox/types/drawing";
 import { PhaseClock, ViewerContext } from "@jackbox/types";
 import type { PoolClient } from "pg";
 import { ServerConflict, ServerDenied } from "../repository.ts";
@@ -32,6 +32,8 @@ function historyTarget(op: DrawingOperation, meta: DrawingDocument): LayerId | "
     case "layerRemove": case "layerVisibility": case "layerOpacity": case "layerBlend":
     case "layerRename": case "layerTransform":
       return op.kind === "layerRemove" ? undefined : op.payload.layerId;
+    case "selectionTransform":
+      return op.payload.mode === "copy" ? op.payload.newLayerId : op.payload.layerId;
     case "layerCreate": return op.payload.id;
     case "layerDuplicate": return op.payload.newLayerId;
     case "filterApply": return op.payload.target;
@@ -92,7 +94,12 @@ export function renderPng(engine: ReturnType<typeof createPenDocument>, maxWidth
 // game transition must commit together. The database clock is read after the drawing lock.
 export class DrawingStore {
   private readonly client: PoolClient;
-  constructor(client: PoolClient) { this.client = client; }
+  private readonly deadlineSnapshot: boolean;
+  // Only the session deadline worker may request a snapshot after the deadline.
+  constructor(client: PoolClient, deadlineSnapshot = false) {
+    this.client = client;
+    this.deadlineSnapshot = deadlineSnapshot;
+  }
 
   private async authorize(access: DrawingAccess) {
     const viewer = ViewerContext.parse(access.viewer);
@@ -103,7 +110,9 @@ export class DrawingStore {
     const result = await this.client.query<{ ms: string }>(
       "SELECT floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint AS ms",
     );
-    if (clock.paused || clock.deadlineMs === null || Number(result.rows[0]?.ms) >= clock.deadlineMs)
+    const now = Number(result.rows[0]?.ms);
+    if (clock.paused || clock.deadlineMs === null ||
+      (this.deadlineSnapshot ? now < clock.deadlineMs : now >= clock.deadlineMs))
       throw new ServerConflict("expired");
     return viewer;
   }
@@ -158,14 +167,29 @@ export class DrawingStore {
     const previousLayers = restored.engine.getDocumentMeta().orderedLayers;
     if (previousLayers.some((layer) => layer.id === newLayerId))
       throw new ServerConflict("layerLimit");
-    const initial = DrawingDocument.parse({ ...restored.initial, drawingId: access.drawingId });
+    let initial = DrawingDocument.parse({ ...restored.initial, drawingId: access.drawingId });
     const operations = restored.operations.map((op) => DrawingOperation.parse({ ...op, drawingId: access.drawingId }));
-    const engine = createPenDocument(initial);
+    let engine = createPenDocument(initial);
     for (const operation of operations) {
       if (!engine.replay({ operation, resultingRevision: operation.baseRevision + 1 }).ok)
         throw new ServerConflict("invalidJournal");
     }
     const before = renderPixels(engine);
+    // Enable current tools for the next artist only when the old journal
+    // replays to exactly the same pixels under the current engine version.
+    if (initial.engineVersion !== DRAWING_ENGINE_VERSION) {
+      const upgraded = DrawingDocument.parse({ ...initial, engineVersion: DRAWING_ENGINE_VERSION });
+      const candidate = createPenDocument(upgraded);
+      const replayed = operations.every((operation) =>
+        candidate.replay({ operation, resultingRevision: operation.baseRevision + 1 }).ok);
+      if (replayed) {
+        const pixels = renderPixels(candidate);
+        if (pixels.length === before.length && before.every((value, i) => value === pixels[i])) {
+          initial = upgraded;
+          engine = candidate;
+        }
+      }
+    }
     const owners: Record<string, string | string[]> = Object.fromEntries(
       previousLayers.map((layer) => [layer.id, row.layer_owners[layer.id] ?? row.owner_id]),
     );
@@ -179,25 +203,58 @@ export class DrawingStore {
       if (!layer.locked) add("layerLock", { layerId: layer.id, locked: true });
     }
     if (previousLayers.length >= 10) {
-      // Only adjacent, already locked layers can be consolidated. The immutable
-      // predecessor retains its full journal and per-layer provenance.
+      const checkpoint = operations.length;
+      const originalOwners = { ...owners };
+      const samePixels = () => {
+        const pixels = renderPixels(engine);
+        return before.length === pixels.length && before.every((value, i) => value === pixels[i]);
+      };
+      const flatten = () => {
+        // Upgrade the replay only for the trusted checkpoint operation. Verify
+        // the upgraded replay and its result against the original pixels.
+        operations.splice(checkpoint);
+        for (const key of Object.keys(owners)) delete owners[key];
+        Object.assign(owners, originalOwners);
+        initial = DrawingDocument.parse({ ...initial, engineVersion: DRAWING_ENGINE_VERSION });
+        engine = createPenDocument(initial);
+        for (const operation of operations) {
+          if (!engine.replay({ operation, resultingRevision: operation.baseRevision + 1 }).ok)
+            throw new ServerConflict("invalidJournal");
+        }
+        if (!samePixels()) throw new ServerConflict("pixelMismatch");
+        const id = LayerId.parse(randomUUID());
+        const op = DrawingOperation.parse({ formatVersion: 1, drawingId: access.drawingId, opId: OperationId.parse(randomUUID()),
+          baseRevision: operations.length, kind: "layerFlatten", payload: { id, name: "1" } });
+        if (!engine.applyTrustedOperation(op).ok) throw new ServerConflict("unsafeLayerMerge");
+        operations.push(op);
+        const allOwners = Object.values(owners).flatMap((owner) => Array.isArray(owner) ? owner : [owner]);
+        for (const key of Object.keys(owners)) delete owners[key];
+        owners[id] = [...new Set(allOwners)];
+        if (!samePixels()) throw new ServerConflict("pixelMismatch");
+        if (options.lockPrevious) add("layerLock", { layerId: id, locked: true });
+      };
+      // Consolidate compatible adjacent layers. The frozen predecessor keeps
+      // its original journal and provenance, and the pixel check below guards
+      // against compositing changes.
       const layers = engine.getDocumentMeta().orderedLayers;
-      const index = layers.findIndex((layer, i) => i > 0 && layer.locked && layers[i - 1]?.locked &&
+      const index = layers.findIndex((layer, i) => i > 0 && layer.locked === layers[i - 1]?.locked &&
         layer.visible && layers[i - 1]?.visible && layer.opacity === 1 && layers[i - 1]?.opacity === 1 &&
         layer.blendMode === "normal" && layers[i - 1]?.blendMode === "normal" &&
         !engine.getDocumentMeta().committedFilters.some((f) => f.target === layer.id || f.target === layers[i - 1]?.id));
       const upper = layers[index];
       const lower = layers[index - 1];
-      if (!upper || !lower) throw new ServerConflict("layerLimit");
-      add("layerLock", { layerId: lower.id, locked: false });
-      add("layerLock", { layerId: upper.id, locked: false });
-      add("layerMerge", { layerId: upper.id, into: lower.id });
-      add("layerLock", { layerId: lower.id, locked: true });
-      const lowerOwners = owners[lower.id];
-      const upperOwners = owners[upper.id];
-      owners[lower.id] = [...new Set([...(Array.isArray(lowerOwners) ? lowerOwners : lowerOwners ? [lowerOwners] : []),
-        ...(Array.isArray(upperOwners) ? upperOwners : upperOwners ? [upperOwners] : [])])];
-      delete owners[upper.id];
+      if (upper && lower) {
+        if (lower.locked) add("layerLock", { layerId: lower.id, locked: false });
+        if (upper.locked) add("layerLock", { layerId: upper.id, locked: false });
+        add("layerMerge", { layerId: upper.id, into: lower.id });
+        if (lower.locked) add("layerLock", { layerId: lower.id, locked: true });
+        const lowerOwners = owners[lower.id];
+        const upperOwners = owners[upper.id];
+        owners[lower.id] = [...new Set([...(Array.isArray(lowerOwners) ? lowerOwners : lowerOwners ? [lowerOwners] : []),
+          ...(Array.isArray(upperOwners) ? upperOwners : upperOwners ? [upperOwners] : [])])];
+        delete owners[upper.id];
+        if (!samePixels()) flatten();
+      } else flatten();
     }
     add("layerCreate", { id: newLayerId, name: options.layerName });
     const after = renderPixels(engine);
@@ -269,13 +326,20 @@ export class DrawingStore {
       } else if (op.kind === "pasteInternalPatch") {
         requireLayer(op.payload.layerId);
         requireLayer(op.payload.sourceLayerId);
+      } else if (op.kind === "selectionTransform") {
+        requireLayer(op.payload.layerId);
+        if (op.payload.mode === "copy" && (!op.payload.newLayerId ||
+          meta.orderedLayers.some((layer) => layer.id === op.payload.newLayerId)))
+          throw new ServerConflict("duplicateLayer");
       } else if (op.kind === "undo" || op.kind === "redo") {
         const target = [...restored.operations, ...checked].find((entry) => entry.opId === op.payload.targetOpId);
         const record = history[op.payload.targetOpId];
         if (!target || !record || actors[op.payload.targetOpId] !== access.viewer.playerId)
           throw new ServerDenied("historyDenied");
-        if (target.kind === "layerCreate" || target.kind === "layerDuplicate") {
+        if (target.kind === "layerCreate" || target.kind === "layerDuplicate" ||
+          (target.kind === "selectionTransform" && target.payload.mode === "copy")) {
           const created = target.kind === "layerCreate" ? target.payload.id : target.payload.newLayerId;
+          if (!created) throw new ServerDenied("historyDenied");
           if (record.target !== created || record.createdOwner === undefined) throw new ServerDenied("historyDenied");
           if (op.kind === "undo") {
             requireLayer(created);
@@ -283,6 +347,7 @@ export class DrawingStore {
           } else {
             if (meta.orderedLayers.some((l) => l.id === created)) throw new ServerDenied("historyDenied");
             if (target.kind === "layerDuplicate") requireLayer(target.payload.layerId);
+            if (target.kind === "selectionTransform") requireLayer(target.payload.layerId);
             historyChange = { kind: "restore", layer: created, owner: record.createdOwner };
           }
         } else {
@@ -304,6 +369,9 @@ export class DrawingStore {
       if (op.kind === "layerCreate") {
         owners[op.payload.id] = access.viewer.playerId;
         allowed.add(op.payload.id);
+      } else if (op.kind === "selectionTransform" && op.payload.mode === "copy" && op.payload.newLayerId) {
+        owners[op.payload.newLayerId] = owners[op.payload.layerId] ?? access.viewer.playerId;
+        allowed.add(op.payload.newLayerId);
       } else if (op.kind === "layerDuplicate") {
         owners[op.payload.newLayerId] = owners[op.payload.layerId] ?? access.viewer.playerId;
         allowed.add(op.payload.newLayerId);
@@ -327,7 +395,8 @@ export class DrawingStore {
       }
       if (targetForHistory !== undefined) {
         actors[op.opId] = access.viewer.playerId;
-        const createdOwner = op.kind === "layerCreate" || op.kind === "layerDuplicate" ? owners[targetForHistory] : undefined;
+        const createdOwner = op.kind === "layerCreate" || op.kind === "layerDuplicate" ||
+          (op.kind === "selectionTransform" && op.payload.mode === "copy") ? owners[targetForHistory] : undefined;
         history[op.opId] = { target: targetForHistory, ...(createdOwner === undefined ? {} : { createdOwner }) };
       }
       checked.push(op);

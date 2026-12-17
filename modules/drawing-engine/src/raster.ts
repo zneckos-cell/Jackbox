@@ -1,3 +1,4 @@
+import { transformSelection } from "./selection-transform.ts";
 import { transformLayer } from "./layer-transform.ts";
 import type { DrawingOperation } from "@jackbox/types/drawing";
 import type { UniformBlend } from "./filters/uniform-blend.ts";
@@ -88,6 +89,20 @@ export class Raster {
     return this.background.every((value, index) => value === bytes[index]);
   }
 
+  // Copy a rendered composite into a newly created transparent layer.
+  bakeFrom(source: Raster) {
+    if (source.width !== this.width || source.height !== this.height || source === this ||
+      this.background.some(Boolean)) throw new RangeError("invalidRaster");
+    this.#raw.set(source.composite);
+    this.hasContent = source.composite.some((value, index) => index % 4 === 3 && value !== 0);
+    this.mayHaveMixedAlpha = true;
+    this.#edits = undefined;
+    this.filledAlpha = undefined;
+    this.firstWrite = 0;
+    this.endWrite = this.#raw.length;
+    this.dirty = { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
+  }
+
   filteredComposite(filters: readonly FilterOperation["payload"][]) {
     return this.filterPixels(this.composite.slice(), filters, true);
   }
@@ -142,8 +157,13 @@ export class Raster {
     this.dirty = { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
   }
 
-  transform(center: { x: number; y: number }, degrees: number, scale: number, translation?: { x: number; y: number }) {
-    const pixels = transformLayer(this.#raw, this.width, this.height, center, degrees, scale, translation);
+  selectionTransform(from: { x: number; y: number }, to: { x: number; y: number }, degrees: number,
+    translation: { x: number; y: number }, mode: "move" | "delete" | "copy") {
+    const pixels = transformSelection(this.#raw, this.width, this.height, from, to, degrees, translation, mode);
+    this.replaceTransformedPixels(pixels);
+  }
+
+  private replaceTransformedPixels(pixels: Uint8ClampedArray) {
     this.#raw.set(pixels);
     this.hasContent = pixels.some((byte, index) => index % 4 === 3 && byte !== 0);
     this.#edits = undefined;
@@ -156,6 +176,11 @@ export class Raster {
       for (let i = 0; i < this.#raw.length; i += 4) this.updateComposite(i);
     }
     this.dirty = { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
+  }
+
+  transform(center: { x: number; y: number }, degrees: number, scale: number, translation?: { x: number; y: number }) {
+    const pixels = transformLayer(this.#raw, this.width, this.height, center, degrees, scale, translation);
+    this.replaceTransformedPixels(pixels);
   }
   clear() {
     this.#raw.fill(0);
@@ -221,6 +246,13 @@ export class Raster {
     this.mayHaveMixedAlpha = source.mayHaveMixedAlpha;
     if (this.#raw !== this.composite) this.composite.set(source.composite);
     this.dirty = { left: 0, top: 0, right: this.width - 1, bottom: this.height - 1 };
+  }
+
+  clone() {
+    const background = `#${this.background.map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+    const copy = new Raster(this.width, this.height, background);
+    copy.copyFrom(this);
+    return copy;
   }
 
   consumeDirtyBounds(): RasterBounds | undefined {

@@ -1,0 +1,53 @@
+.playing:has([data-step=gallery]) :is(.room-banner,.arena-info){display:none}
+.playing .game-stage[data-step=gallery]{text-align:center;background:none;border:none;box-shadow:none;padding:0}
+.art-zip,.art-meta a{color:#8cfaff;padding:10px;font-weight:800}
+.playing .game-stage .art-query,.art-nav,.art-meta,.art-controls,.art-feedback{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+.playing .game-stage .art-query{align-items:end;margin:10px auto 16px}
+.art-query label{display:grid;text-align:left;color:#b5edff;font-size:.81rem}
+.playing .art-query :is(input,select,button){min-height:38px;height:38px;padding:4px 10px;max-width:155px}
+.art-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;max-width:82rem;margin:auto}
+.exhibit .art-tile{--rim:#44efff;position:relative;margin:0;padding:7px;background:linear-gradient(150deg,#171943,#090a22);border:1px solid var(--rim);border-radius:16px;box-shadow:0 0 16px color-mix(in srgb,var(--rim) 25%,transparent)}
+.exhibit .art-tile:nth-child(3n+2){--rim:#ff69cf}
+.exhibit .art-tile:nth-child(3n){--rim:#bb93ff}
+.exhibit [hidden]{display:none}
+.exhibit .art-open{position:relative;display:block;width:100%;padding:0;cursor:zoom-in;overflow:hidden;border:0;border-radius:10px}
+.exhibit .art-open img,.exhibit .art-stage img{width:100%;height:min(22svh,14vw);object-fit:contain;display:block;background:white;border-radius:8px}
+.art-open span,.art-award{position:absolute;background:#110d30ed;padding:4px 9px;border-radius:9px;color:white}
+.art-open span{right:6px;bottom:6px}
+.art-award{top:12px;left:12px;color:#ffe488;pointer-events:none}
+.art-meta{padding-top:5px;font-size:.9rem}
+.exhibit .art-meta img{width:40px;height:40px;object-fit:contain;border-radius:50%;background:#27204d}
+.art-meta b{margin-right:auto;overflow-wrap:anywhere}
+.art-meta strong,.art-details p{color:#ffdc70}
+.art-nav{margin-top:16px}
+body:has(.exhibit dialog[open]){overflow:hidden}
+.exhibit dialog{margin:auto;width:98vw;max-width:100vw;max-height:100dvh;background:linear-gradient(#08051ded,#07052066,#08051dfa),url(/avatars/arena.png) center/cover;color:white;border:1px solid #74ecff;border-radius:18px;padding:16px;text-align:center;overflow-x:hidden}
+.exhibit dialog::backdrop{background:#06031cef}
+:fullscreen .exhibit dialog,.exhibit dialog.expanded{width:100vw;height:100dvh;border:0;border-radius:0}
+.art-focus h3{font-size:clamp(20px,2vw,36px);margin:16px auto;text-shadow:0 0 15px #00daff;overflow-wrap:anywhere}
+.art-track{display:flex;align-items:center}
+.art-stage{position:relative;flex:1;height:min(47svh,31vw);touch-action:pan-y}
+.art-stage:before{content:"";position:absolute;inset:93% 20% -6%;border-radius:50%;border:2px solid cyan;box-shadow:0 0 24px #a532ff,inset 0 0 26px #3bf}
+.exhibit [data-offset]{position:absolute;top:15%;width:23%;height:70%;padding:0;border:3px solid #fd5cde;box-shadow:0 0 25px #fe40bb88;border-radius:11px}
+.exhibit [data-offset="-1"]{left:0;transform:perspective(650px) rotateY(30deg)}
+.exhibit [data-offset="1"]{right:0;transform:perspective(650px) rotateY(-30deg)}
+.exhibit [data-offset="0"]{left:23%;top:0;width:54%;height:100%;border-color:#68faff;box-shadow:0 0 30px #00ceff99}
+.exhibit .art-stage img{height:100%}
+.art-caption{margin:2rem auto 0;width:fit-content}
+.art-details{margin:10px auto}
+.art-details button[aria-pressed=true],.exhibit [data-show]{background:#76f6ff;color:#081024;box-shadow:0 0 18px #42e7ff66}
+@media(max-width:950px){.art-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.exhibit .art-open img{height:24vw}}
+@media(max-width:650px){
+.art-grid{grid-template-columns:1fr}
+.exhibit .art-open img{height:48vw}
+.exhibit [data-offset]:not([data-offset="0"]){display:none}
+.exhibit [data-offset="0"]{left:0;width:100%}
+.art-stage{height:45vw}
+.exhibit dialog{padding:8px}
+.exhibit .art-track button{min-width:32px;padding:5px}
+}
+@media(prefers-reduced-motion:no-preference){
+.exhibit .art-tile,.exhibit dialog[open]{animation:art-enter .36s ease-out;transition:translate .2s}
+.exhibit .art-tile:hover{translate:0 -4px}
+}
+@keyframes art-enter{from{opacity:0;transform:translateY(14px)}}

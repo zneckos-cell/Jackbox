@@ -23,15 +23,15 @@ export function configuredAccounts(cookies?: LocalSessionCookie) {
     }).end(`<!doctype html><html lang="${locale}"><head><meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1"><title>${accountMessages[locale].title}</title>
       <style nonce="${nonce}">
-      :root{color-scheme:dark;--bg:#121722;--panel:#212838;--text:#f5f7fc;--accent:#bdb2ff;--muted:#b3bfd2}
-      *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.55 system-ui}
+      :root{color-scheme:dark;--bg:#070910;--panel:#101525;--text:#e8f4ff;--accent:#00e5ff;--muted:#b6c6dc}
+      *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 90% 0,#103447,transparent 38rem),var(--bg);color:var(--text);font:1rem/1.55 system-ui}
       main{width:min(100% - 2rem,46rem);margin:clamp(1rem,5vw,4rem) auto}
-      section,main>form{background:var(--panel);border:1px solid #394357;border-radius:1rem;padding:clamp(1rem,4vw,2rem);margin:1rem 0}
+      section,main>form{background:linear-gradient(135deg,#19243a,var(--panel));border:1px solid #354660;border-radius:1rem;padding:clamp(1rem,4vw,2rem);margin:1rem 0}
       h1,h2{line-height:1.2;margin:0 0 .8rem}p{color:var(--muted)}
       label{display:block;margin:.8rem 0}input:not([type=checkbox]),select{display:block;width:100%;margin-top:.3rem}
       button,input,select{font:inherit;padding:.65rem;border:1px solid #65718a;border-radius:.5rem}
       button{min-height:44px;background:var(--panel);color:var(--text);cursor:pointer;margin:.25rem .25rem .25rem 0}
-      button[type=submit]{background:var(--accent);color:#171329;border-color:transparent;font-weight:650}
+      button[type=submit]{background:var(--accent);color:#07131b;border-color:transparent;font-weight:650}
       a{color:var(--accent);display:inline-flex;align-items:center;min-height:44px;margin-right:1rem}
       :focus-visible{outline:3px solid var(--accent);outline-offset:3px}[hidden]{display:none!important}
       </style>

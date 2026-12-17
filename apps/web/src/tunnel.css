@@ -1,0 +1,84 @@
+.tunnel {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 50% 35%, #67085c 0%, transparent 45%),
+    linear-gradient(#170638, #10022b 58%, #42094e 84%, #190536);
+}
+.side {
+  position: absolute;
+  inset: 0;
+  perspective: 100vh;
+  perspective-origin: 50% 55%;
+}
+.side + .side {
+  transform: scaleX(-1);
+}
+.strip,
+.mirror {
+  position: absolute;
+  left: 0;
+  top: -23vh;
+  height: 108vh;
+  width: 450vh;
+  transform-origin: left bottom;
+}
+.strip {
+  display: flex;
+  transform: translateZ(40vh) rotateY(90deg);
+  animation: recede 8s linear infinite;
+}
+@keyframes recede {
+  to {
+    transform: translateZ(10vh) rotateY(90deg);
+  }
+}
+.mirror {
+  transform: scaleY(-1);
+  transform-style: preserve-3d;
+}
+.mirror .strip {
+  top: 0;
+  opacity: 0.72;
+  filter: blur(0.85vh);
+}
+.strip div {
+  width: 30vh;
+  display: grid;
+  grid-template-rows: repeat(4, 1fr);
+}
+.strip i {
+  --edge: #fc36ff;
+  margin: 0.85vh;
+  border-radius: 4vh;
+  transform: skewX(-19deg);
+  background:
+    linear-gradient(130deg, #ffffff48, transparent 16% 53%, #858aff38 73%, transparent),
+    radial-gradient(ellipse at 85% 95%, var(--edge), transparent 35%),
+    linear-gradient(35deg, #0b0444, #332378 60%, #170628);
+  border: 0.35vh solid #e6dfff;
+  box-shadow:
+    0 0 0.65vh white,
+    0 0 2vh var(--edge),
+    inset 0 0 1vh white,
+    inset 0 0 4vh var(--edge),
+    inset 1vh 1vh 2vh #070020;
+}
+.strip i:nth-child(even) {
+  --edge: #188dff;
+  transform: skewX(19deg);
+}
+.strip i:nth-child(3) {
+  --edge: #9c4cff;
+}
+.tunnel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(transparent 68%, #13021f3d 78%, #38053f75),
+    radial-gradient(ellipse 52% 55% at 50% 55%, #0d011f 24%, #180324da 48%, transparent 92%);
+}

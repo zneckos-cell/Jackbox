@@ -1,0 +1,398 @@
+/* Drawing controls only. The paper and canvas retain their original rendering. */
+.studio :is(.editor-mode, .view-controls, .tools, .paint-ribbon, #advancedPanels > .tool-group, #paintSelectionActions, .layer-panel, .paint-brush-controls label) {
+  background: #101525;
+  border: 1px solid #293953;
+  box-shadow: inset 0 1px 0 #28465a;
+}
+.studio :is(.paint-ribbon, .view-controls, .layer-panel) {
+  border-top-color: #347181;
+}
+.studio :is(.tools, .view-controls, .paint-ribbon, .layer-panel) :is(button, select, input:not([type="color"], [type="range"], [type="checkbox"])) {
+  color: #e8f4ff;
+  background-color: #19243a;
+  border-color: #384b68;
+}
+.studio :is(.tools, .view-controls, .paint-ribbon, .layer-panel) button:disabled {
+  color: #a4afc2;
+  background-color: #20283a;
+  border-color: #354156;
+}
+.studio :is(.tools, .view-controls, .paint-ribbon, .layer-panel) button:not(:disabled):hover {
+  border-color: #00e5ff;
+}
+.studio :is(.tools, .paint-ribbon) button[aria-pressed="true"]:not(.paint-palette button) {
+  background-color: #163747;
+  border-color: #00e5ff;
+  outline-color: #00e5ff;
+}
+.studio :is(.tools, .view-controls, .paint-brush-controls) input[type="range"],
+.studio .tools input[type="checkbox"] {
+  accent-color: #00e5ff;
+}
+.studio :is(button, select, input, summary):focus-visible {
+  outline: 2px solid #00e5ff;
+  outline-offset: 2px;
+}
+.studio #toolHint {
+  color: #b7c8e4;
+}
+.studio #workspace:fullscreen {
+  background: #070910;
+  color: #e8f4ff;
+}
+
+/* Standalone studio. Keep the guest and game editors independent. */
+body[data-studio-layout="true"] {
+  background: radial-gradient(ellipse at 10% 0%, #352457, transparent 44%),
+    radial-gradient(ellipse at 95% 15%, #0c3546, transparent 38%), #090b19;
+  background-attachment: fixed;
+  --ice: #82faff;
+  --panel: #101528;
+}
+[data-studio-layout="true"] .studio {
+  padding: .65rem 1rem;
+  gap: .4rem;
+}
+.studio-heading, .project-bar, .project-info {
+  display:flex;
+  align-items:center;
+  gap:.5rem;
+  flex-wrap:wrap;
+}
+.studio-heading, .project-info { width:100%; justify-content:space-between }
+.studio-heading header { display:contents }
+.studio-heading h1 { font-size:1.55rem; margin-inline:.5rem auto; letter-spacing:-.03em }
+.studio-heading #back { text-decoration:none; color:var(--ice) }
+.studio-heading #back::before { content:"← "; font-size:1.2em }
+.studio-heading #language { order:2; margin:0; color:white; background:#14162d; border:1px solid #7366ad }
+.studio-heading :is(#language, .project-bar button) {
+  min-height:2.55rem; font-size:.94rem; padding:.45rem 1rem; border-radius:2rem;
+}
+.studio .project-bar :is(#newDrawing,#openProject,#saveProject,#listProjects):not(:disabled) {
+  background:linear-gradient(150deg,#bcffff,#5ceaf8); color:#061928;
+  border:1px solid #cdffff; box-shadow:0 0 12px #00eaff42;
+}
+.studio .project-bar button:not(:disabled):hover { filter:brightness(1.15) }
+.project-info p { margin:0; font-size:.81rem; color:#c7c9e6 }
+.project-info #projectStatus { color:var(--ice); font-weight:600 }
+.project-info #projectStatus:empty { display:none }
+.studio #projectListPanel:not([hidden]) {
+  width:100%; max-height:35vh; overflow:auto; padding:1rem;
+  background:var(--panel); border:1px solid #39526d; border-radius:.9rem;
+}
+[data-studio-layout="true"] .editor-mode {
+  background:none; border:none; box-shadow:none; padding:0; font-size:.82rem;
+}
+[data-studio-layout="true"] #modeSwitch {
+  min-height:2.3rem; padding:.35rem .85rem; font-size:.9rem; color:#ebddff;
+  background:#281d45; border:1px solid #956ee2; border-radius:2rem;
+}
+[data-studio-layout="true"] .paint-ribbon {
+  margin:.4rem 0 .65rem; padding:.5rem; border-color:#325573;
+  background:linear-gradient(115deg,#161a35,#0b1425);
+}
+[data-studio-layout="true"] .paper { box-shadow:0 0 0 1px #91edff55,0 6px 26px #0006 }
+[data-studio-layout="true"] .paint-brush-controls label { width:4.25rem; overflow-wrap:anywhere }
+[data-studio-layout="true"] .paint-brush-controls label:has(:disabled) { opacity:.55 }
+[data-studio-layout="true"] .paint-brush-controls output { color:var(--ice); font-weight:700 }
+[data-studio-layout="true"] #paintLayerDock .layer-panel {
+  background:linear-gradient(#191d36,#0c1021); border-radius:1rem;
+  border:1px solid #445181; padding:.65rem; display:flex; flex-wrap:wrap; gap:.45rem;
+}
+[data-studio-layout="true"] #paintLayerDock .layer-panel[hidden] { display:none }
+[data-studio-layout="true"] #layersLegend {
+  float:left; width:100%; font-size:1.25rem; text-transform:uppercase;
+  font-weight:850; letter-spacing:.09em; color:#b8faff;
+}
+[data-studio-layout="true"] #paintLayerDock button {
+  font-size:.82rem; padding:.4rem .55rem; min-height:2.4rem; border-radius:.65rem;
+  line-height:1.2; border:1px solid #445375;
+}
+[data-studio-layout="true"] #addLayer:not(:disabled) { background:#80faff; color:#061625 }
+[data-studio-layout="true"] #addLayer::before { content:"+ " }
+[data-studio-layout="true"] #layerStatus { margin:0; font-size:.8rem; color:#c5c6e4 }
+[data-studio-layout="true"] #paintLayerDock #layerList {
+  width:100%; max-height:55svh; overflow:auto; padding:.25rem; gap:.5rem;
+}
+[data-studio-layout="true"] #paintLayerDock #layerList li {
+  display:grid; grid-template-columns:1.75rem minmax(0,1fr) 2.4rem 2.4rem;
+  align-items:center; gap:.2rem; background:#12192b; font-size:.9rem;
+}
+[data-studio-layout="true"] #paintLayerDock #layerList li:has(:checked[type=radio]) {
+  background:linear-gradient(125deg,#18374b,#171c35); border-color:#43e9ff;
+  box-shadow:inset 3px 0 #43e9ff;
+}
+[data-studio-layout="true"] #layerList .layer-actions {
+  grid-column:1/-1; padding:.4rem; gap:.5rem; font-size:.83rem;
+}
+[data-studio-layout="true"] #layerList .layer-actions > label { flex-wrap:wrap }
+[data-studio-layout="true"] #layerList .layer-opacity {
+  display:grid; grid-template-columns:1fr auto; width:100%; gap:.1rem; order:-2;
+}
+[data-studio-layout="true"] #layerList .layer-opacity input { grid-column:1; grid-row:2; accent-color:var(--ice) }
+[data-studio-layout="true"] #layerList .layer-opacity output { grid-column:2; grid-row:2 }
+[data-studio-layout="true"] #layerList .layer-blend { order:-1; justify-content:space-between; width:100% }
+[data-studio-layout="true"] #layerList select { min-height:2rem; border-radius:.4rem }
+[data-studio-layout="true"] #layerList .layer-options[aria-expanded=false] + .layer-actions > :not(.layer-opacity,.layer-blend),
+[data-studio-layout="true"] #layerList li:not(:has(input[type=radio]:checked)) .layer-options[aria-expanded=false] + .layer-actions {
+  display:none;
+}
+[data-studio-layout="true"] #layerList .layer-visibility-state,
+[data-studio-layout="true"] #layerList .layer-visibility span {
+  position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden;
+}
+[data-studio-layout="true"] #layerList input[type=radio] {
+  appearance:none; flex:none; width:2.6rem; height:2.6rem;
+  background:repeating-conic-gradient(#cad1e1 0 25%,#fff 0 50%) 0 0 / 12px 12px;
+  border:2px solid #586488; border-radius:.35rem; cursor:pointer;
+}
+[data-studio-layout="true"] #layerList input[type=radio]:checked { border-color:var(--ice) }
+[data-studio-layout="true"] #layerList .layer-visibility input {
+  appearance:none; width:2.3rem; height:2.4rem; border:0; cursor:pointer;
+  background:linear-gradient(45deg,transparent 46%,#ff91b5 47% 53%,transparent 54%) center/65% 65% no-repeat,
+    radial-gradient(ellipse 42% 31%,transparent 54%,#b1b8cf 57% 70%,transparent 74%);
+}
+[data-studio-layout="true"] #layerList .layer-visibility input:checked {
+  background:radial-gradient(circle,#98faff 0 13%,transparent 15%),
+    radial-gradient(ellipse 42% 31%,transparent 54%,#98faff 57% 70%,transparent 74%);
+}
+@media(min-width:55.01rem) {
+  [data-studio-layout="true"] .paint-stage:not(:has(#paintLayerDock[hidden])) {
+    grid-template-columns:auto minmax(0,1fr) clamp(18rem,20vw,20rem);
+  }
+  [data-studio-layout="true"] #paintLayerDock .layer-panel { min-height:min(38vw,36rem); align-content:start }
+  [data-studio-layout="true"] #paintLayerDock :is(#layerTransformOpen,#layerMergeOpen) { order:2; width:100% }
+  [data-studio-layout="true"] #layerStatus { align-self:center }
+}
+@media(max-width:55rem) {
+  .studio-heading .project-bar { order:3; width:100%; gap:.3rem }
+  .studio-heading .project-bar button { padding:.4rem .65rem; font-size:.85rem }
+  [data-studio-layout="true"] .studio { padding:.5rem }
+}
+@media(max-width:35rem) {
+  [data-studio-layout="true"] .paint-brush-controls label { width:auto; min-width:0 }
+  [data-studio-layout="true"] .paint-brush-controls input[type=range] { width:65%; flex:auto }
+  .studio-heading h1 { font-size:1.15rem }
+}
+
+.studio .editor-mode[hidden] { display:none }
+.studio-quick {
+  display:flex; flex-wrap:wrap; align-items:center;
+  background:#101528; border:1px solid #325573; border-radius:.8rem;
+  font-size:.94rem;
+}
+.studio-quick .dock-toggle, #quickFilters summary {
+  display:flex; align-items:center; justify-content:center;
+  gap:.5rem; min-height:2.4rem; margin:0; cursor:pointer;
+}
+.studio-quick .dock-toggle, #quickFilters {
+  width:min(8.9rem,48%); border-right:1px solid #325573;
+}
+.studio-quick #showLayers {
+  width:1rem; height:1rem; min-height:0; padding:0; margin:0; accent-color:#00e5ff;
+}
+#quickFilters { position:relative }
+#quickFilters summary { list-style:none; color:#99faff; font-weight:700 }
+#quickFilters summary::after { content:"↓" }
+#quickFilters[open] summary::after { content:"↑" }
+#quickFilters[open] summary, #quickFilters summary:hover { background:#134356 }
+.filter-menu {
+  position:absolute; top:calc(100% + .3rem); right:0; z-index:12;
+  width:min(15rem,80vw); padding:.4rem;
+  max-height:65svh; overflow:auto;
+  border:1px solid #52dfef; border-radius:.9rem; background:#101529;
+  box-shadow:0 .7rem 2rem #030619bf,0 0 1rem #00e5ff33;
+}
+.filter-menu:has(#filterOptions[open]) {
+  width:min(28rem,90vw); right:auto; left:-8rem;
+}
+.filter-menu:has(#filterOptions[open]) #quickChoices,
+[data-studio-layout="true"] :is(.studio-bindings, .tools, #widthControl),
+.studio-quick #exportPngStatus:empty { display:none }
+.studio-quick :is(#exportPng, #openReadonly) {
+  min-height:2.55rem; margin:0; padding:.45rem 1rem;
+  font-size:.94rem; background:transparent; color:#defaff;
+  border:0; border-right:1px solid #325573; border-radius:0;
+}
+.studio-quick :is(#exportPng, #openReadonly):hover { background:#134356 }
+.studio-quick #exportPngStatus:not(:empty) { font-size:.85rem; padding:.25rem .75rem; color:#affaff }
+.paint-ribbon #historyGroup { margin-left:auto; gap:.3rem }
+.paint-ribbon #historyGroup button { min-height:2.6rem; padding:.4rem .7rem; font-size:.9rem }
+.paint-ribbon #historyGroup #clear:not(:disabled) { color:#351028 }
+.paint-ribbon #toolsGroup { flex-basis:100% }
+.paint-ribbon #toolsGroup:not(:has(.adjustment:not([hidden],#widthControl),#filledControl:not([hidden]))) { display:none }
+.paint-ribbon #colorDetailsLabel { min-height:2.6rem; padding:.4rem .7rem; font-size:.9rem; margin:0 }
+
+.filter-menu #filterPanel { margin:0; padding:.55rem; font-size:.9rem; min-width:0 }
+.filter-menu #filterPanel :is(input, select) { max-width:100% }
+@media(max-width:35rem) {
+  .studio-quick { position:relative }
+  #quickFilters:has(#filterOptions[open]) { position:static }
+  .filter-menu:has(#filterOptions[open]) { left:0; width:100% }
+  .studio-quick :is(#exportPng, #openReadonly) { flex:1 1 45%; font-size:.84rem; padding:.4rem }
+}
+.studio #quickChoices button {
+  display:block; width:100%; min-height:2.65rem; margin:0; padding:.55rem .8rem;
+  text-align:left; font-size:.95rem; background:transparent; color:white;
+}
+.studio #quickChoices button:disabled { color:#97a2ba }
+.studio #quickChoices button:not(:disabled):is(:hover,:focus-visible) {
+  background:#85faff; color:#101528;
+}
+#quickStatus:not(:empty) { padding:.35rem .8rem; color:#affaff; font-size:.85rem }
+@media(pointer:coarse) {
+  .studio-quick .dock-toggle, #quickFilters summary, .studio #quickChoices button,
+  [data-studio-layout="true"] #paintLayerDock #addLayer { min-height:44px }
+  [data-studio-layout="true"] #paintLayerDock #layerList { overflow:visible; max-height:none }
+}
+
+#colorDialog .dialog-fields > * { grid-column:1 / -1 }
+#colorDialog .rgb-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
+#colorDialog #colorRed, #colorDialog #colorGreen, #colorDialog #colorBlue, #colorDialog #colorHex { width:100% }
+#colorDialog #colorHexHint { font-size:.84rem; margin-top:-.55rem }
+#colorDialog #colorAlpha[type=range] { min-height:2rem; padding:0; accent-color:#66f6ff }
+#colorDialog .dialog-fields label output[for=colorAlpha] { float:right; color:#80faff }
+#newDrawingDialog #studioSizeError { color:#ffacbf }
+#viewTips {
+  width:min(25rem,90vw); border-radius:1rem; padding:1rem;
+  background:#12192e; border:1px solid #518296; box-shadow:0 .6rem 2rem #03061199;
+}
+#viewTips p:last-child { margin-top:.5rem }
+[data-studio-layout=true] #viewControls {
+  width:fit-content; max-width:100%; margin:.5rem auto 0;
+  padding:.25rem .45rem; gap:.3rem; border-radius:1rem;
+}
+:where([data-studio-layout=true]) #workspace #viewControls button {
+  min-height:2.5rem; min-width:2.5rem; font-size:1rem; border-radius:.7rem;
+}
+[data-studio-layout=true] #viewControls #viewHelp { color:#80faff; border-radius:50% }
+@media(pointer:coarse) {
+  :where([data-studio-layout=true]) #workspace #viewControls button { min-height:44px; min-width:44px }
+}
+/* Game actions occupy the studio's project and export space. */
+[data-game-editor] .studio header { justify-content:flex-start; gap:.9rem }
+[data-game-editor] .studio h1 { font-size:1.55rem; margin-right:auto }
+[data-game-editor] #game-clock {
+  padding:.45rem .8rem; color:#98faff; background:#0c1e30;
+  border:1px solid #347181; border-radius:2rem;
+  font-weight:750; font-variant-numeric:tabular-nums;
+}
+[data-game-editor] #connection-status:empty { display:none }
+[data-game-editor] .studio .game-prompt { color:white; font-size:1.1rem; font-weight:700; overflow-wrap:anywhere }
+[data-game-editor] .studio #notice { padding-inline:.65rem; font-size:.85rem; color:#bfefff }
+.studio-quick .game-drawing-actions { margin-left:auto; gap:.5rem; padding:.25rem; flex-wrap:wrap }
+.game-drawing-actions form { background:none; padding:0; width:auto; border:0; box-shadow:none }
+/* biome-ignore lint/style/noDescendingSpecificity: Game actions are separate from viewport controls. */
+[data-game-editor] #workspace .game-drawing-actions button {
+  margin:0; padding:.5rem .85rem; min-height:2.55rem; border-radius:2rem;
+  font-size:.95rem; color:#efeaff; border:1px solid #7366ad; background:#211b37;
+}
+[data-game-editor] #workspace .game-drawing-actions #submit:not(:disabled) {
+  color:#061928; background:linear-gradient(150deg,#bcffff,#5ceaf8);
+  border-color:#cdffff; box-shadow:0 0 12px #00eaff42;
+}
+[data-game-editor] #workspace .game-drawing-actions #submit:disabled { opacity:.6 }
+@media(max-width:40rem) {
+  .studio-quick .game-drawing-actions { width:100%; justify-content:space-around }
+  [data-game-editor] .studio header { gap:.4rem }
+}
+/* Shared drawing dialogs, including native numeric controls. */
+.studio :is(#layerTransformDialog, #layerMergeDialog, #newDrawingDialog, #colorDialog) {
+  color-scheme: dark;
+  color: #f3f8ff;
+  width: min(31rem, 100vw - 1.5rem);
+  max-width: none;
+  max-height: calc(100dvh - 1.5rem);
+  padding: 0;
+  border: 1px solid #518296;
+  border-radius: 1.25rem;
+  background: linear-gradient(140deg, #21203e, #10182b 55%, #101527);
+  box-shadow: 0 1.5rem 5rem #020414bb, 0 0 2rem #00e5ff19, inset 0 1px #98ffff45;
+}
+:is(#layerTransformDialog, #layerMergeDialog, #newDrawingDialog, #colorDialog)::backdrop {
+  background: #040715bd;
+  backdrop-filter: blur(5px);
+}
+:is(#workspace, #newDrawingDialog) :is(#layerTransformForm, .dialog-fields) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem 1rem;
+  width: 100%;
+  padding: clamp(1rem, 4vw, 1.6rem);
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+:is(#workspace, #newDrawingDialog) :is(#layerTransformForm, .dialog-fields) :is(h2, p, .actions, #transformOffsetControls) { grid-column: 1 / -1 }
+:is(#layerTransformTitle, #layerMergeTitle, #newQuestion, #colorTitle) {
+  margin: 0 0 .25rem;
+  font-size: 1.3rem;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #40516d;
+}
+#layerTransformTitle::before {
+  content: "↻";
+  margin-right: .55rem;
+  color: #80faff;
+  text-shadow: 0 0 .6rem #00e5ff88;
+}
+#transformOffsetControls:not([hidden]) {
+  display: grid;
+  grid-template-columns: inherit;
+  gap: inherit;
+}
+:is(#workspace, #newDrawingDialog) :is(#layerTransformForm, .dialog-fields) label {
+  margin: 0;
+  font-size: .9rem;
+  color: #dbeaff;
+  min-width: 0;
+}
+:is(#workspace, #newDrawingDialog) :is(#layerTransformForm, .dialog-fields) input {
+  margin-top: .35rem;
+  padding: .6rem .8rem;
+  color: #fff;
+  background: #090f20;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid #526584;
+  border-radius: .65rem;
+}
+:is(#workspace, #newDrawingDialog) :is(#layerTransformForm, .dialog-fields) input:focus {
+  outline: 2px solid #66f6ff;
+  outline-offset: 1px;
+  box-shadow: 0 0 .85rem #00e5ff30;
+}
+:is(#workspace, #newDrawingDialog) :is(#layerTransformForm, .dialog-fields) input[aria-invalid=true] { border-color: #ff829e }
+:is(#workspace, #newDrawingDialog) :is(#layerTransformForm, .dialog-fields) p {
+  color: #c4cfe5;
+  text-align: left;
+  font-size: .85rem;
+  line-height: 1.45;
+}
+#transformOffsetControls:not([hidden]) + #transformHint { margin-top: -.5rem }
+:is(#workspace, #newDrawingDialog) :is(#layerTransformForm, .dialog-fields) .actions {
+  display: flex;
+  gap: .75rem;
+  justify-content: flex-end;
+  padding-top: 1rem;
+  border-top: 1px solid #344763;
+}
+:is(#workspace, #newDrawingDialog) :is(#layerTransformForm, .dialog-fields) button {
+  margin: 0;
+  border-radius: 2rem;
+  font-size: .96rem;
+  padding: .65rem 1.1rem;
+}
+:is(#layerTransformCancel, #layerMergeCancel, #cancelNew) { background: #1c2740; border: 1px solid #526584; color: #ebf4ff }
+:is(#layerTransformConfirm, #layerMergeConfirm, #confirmNew, #colorDone) {
+  color: #041929;
+  background: linear-gradient(130deg, #a5ffff, #22dcef);
+  box-shadow: 0 0 1rem #00e5ff38;
+}
+:is(#workspace, #newDrawingDialog) :is(#layerTransformForm, .dialog-fields) button:hover { filter: brightness(1.15) }
+@media (max-width: 23rem) {
+  :is(#workspace, #newDrawingDialog) :is(#layerTransformForm, .dialog-fields) .actions { flex-direction: column }
+  :is(#workspace, #newDrawingDialog) :is(#layerTransformForm, .dialog-fields) { column-gap: .6rem }
+}

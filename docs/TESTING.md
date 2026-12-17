@@ -1,5 +1,35 @@
 # Testning och acceptanskriterier
 
+## Utträde under ritning · 2026-12-16
+
+`pnpm --config.verify-deps-before-run=false check` och `pnpm --config.verify-deps-before-run=false --filter @jackbox/web run test:local-play-browser` passerade. Edge-provet kontrollerar att utträdesknappen ligger till höger om inlämningen och att utträde skickas från ritvyn. Serverprovet kontrollerar utträde och värdbyte i pågående rum. Fysisk flerspelarprovning återstår.
+
+## Individuell återgång från galleriet · 2026-12-16
+
+Webbprovet kontrollerar att värd, spelare och åskådare kan återgå var för sig och att en kvarvarande spelare fortfarande ser galleriet. Serverprovet kontrollerar bild- och ZIP-åtkomst efter värdens återgång samt att utomstående nekas.
+
+## AFK och åskådarroll · 2026-12-16
+
+Närvaroprovet med PGlite kontrollerar att automatiska livstecken inte räknas som input, att övertaliga inaktiva flyttas till åskådare, att värdskapet överförs och att minst två aktiva platser bevaras. Serverns arbetare kontrollerar tidsgränsen varje sekund. Fysisk webbläsarprovning återstår.
+
+## Lämna rum · 2026-12-16
+
+Ett webbprov kontrollerar att både värd och spelare får lämna och återgår till rumssidan för att skapa eller ansluta. Webben skickar nu det tomma payload-objekt som kommandokontraktet kräver. Ett serverprov med lokal PostgreSQL-simulator kontrollerar utträde och värdbyte i både lobby och pågående spel.
+
+## Automatiska spelövergångar · 2026-12-16
+
+`pnpm --config.verify-deps-before-run=false check` passerade med test av röstning, reaktioner, Redo, deadline och serverbehörigheter. `pnpm --config.verify-deps-before-run=false --filter @jackbox/web run test:local-play-browser` passerade i Edge och verifierade automatisk öppning av ritverktyget samt ritning och inlämning. Webbläsarprovet kördes utanför sandlådan efter att Edge inte kunde starta i sandlådan. Fysisk flerspelarprovning har inte genomförts.
+
+## Jämförelse av växande och fast studiojournal · 2026-12-16
+
+`$env:JACKBOX_STUDIO_HISTORY_COMPARE='1'; pnpm --config.verify-deps-before-run=false --filter @jackbox/web run test:studio-history-compare` aktiverar ett frivilligt lokalt Edge-prov. Det kör åtta 15-sekunderscykler per isolerad browserprofil. Varje cykel ritar, ångrar alla faktiska ångraenheter, kontrollerar återställda pixlar, stänger studion och mäter efter återöppning och GC. Den växande profilen behåller journalen. Den fasta profilen återställer exakt samma fil och metadata efter varje cykel. Båda börjar med samma sparade snapshot och ska ha samma antal ångringar per cykel.
+
+Edge 159 passerade hela provet. Båda profilerna hade 14 ångraenheter i första cykeln och 4 i var och en av de följande sju. I den växande profilen ökade heapen efter GC från 3 985 148 byte vid cykel 1 till 4 027 356 vid cykel 8, en ökning med 42 208 byte. Journalen ökade samtidigt från 16 228 till 45 985 byte och från 30 till 86 operationer; versionen gick från 16 till 51. Den fasta profilen behöll samma 2 operationer, 1 464 byte, fingerprint och version 1 vid varje återöppnad checkpoint. Dess heap låg mellan 3 852 856 och 3 852 888 byte från cykel 1 till 8, en skillnad på 32 byte. Warmupvärdena vid cykel 0 skiljde sig mellan separata profiler och den fasta profilens heap sjönk efter första cykeln. Jämför därför trender inom respektive profil, inte de absoluta startvärdena.
+
+Resultatet visar att heapökningen i denna körning följer den återställda historikens tillväxt jämfört med en fast journal. Det kan inte avgöra om annan minnesretention förekommer, isolerar inte canvasens native/GPU-allokeringar och bevisar inte läckage eller läckfrihet. Det säger inget om fysisk enhetsprestanda. Ett första fel i testet räknade musgester som ångraenheter; jämförelsen rättades att räkna faktiska tillgängliga ångringar och verifiera pixelåterställning. Den ursprungliga körningen misslyckades därför i testlogiken, inte med ett konstaterat produktfel.
+
+Efter jämförelsen passerade `pnpm --config.verify-deps-before-run=false check` med arbetsytans lint, typkontroll, tester, bygge, prestanda-, modul-, databas-, bundle- och katalogkontroller. Webbläsarprovet körs separat eftersom det är frivilligt och tar flera minuter.
+
 ## Studions cykelprov · 2026-12-16
 
 `pnpm --config.verify-deps-before-run=false --filter @jackbox/web run test:studio-soak` är ett frivilligt lokalt prov. Aktivera med `$env:JACKBOX_STUDIO_SOAK='1'`. Standardläget kör åtta cykler med 45 sekunders ritning per cykel. Varje cykel verifierar ändrade pixlar, ångrar strecken, jämför pixlar och navigerar via hubben till studion igen. Provet väntar på att det lokala projektet har sparats, kontrollerar att bilden finns kvar efter återöppning och mäter historikens operationer och filstorlek.
@@ -277,3 +307,16 @@ Krav kopplat till test-ID eller dokumenterat manuellt test. Funktionell test tä
 
 ## Prestanda och reproducerbarhet
 Referensenheter: en vanlig Windows-dator och Androidtelefon representativ för äldre enheter; extra desktop/mobilbrowser där möjligt. Mät 1920×1080, 1/5/10 lager, text, fyllning, filter, 100 undo, 3 min kontinuerligt drag. Lokala mål 60 FPS och omedelbart penndrag; mät frame time p50/p95 och minne, ingen oändlig tillväxt. Live 2/5/12 ritare och åskådare, målvärde <500 ms över bra nät (median/p95 rapporteras), med realistisk bandbredd och stress. Utforska nätlatens, 1–5 % packet loss/transport disruptions, offline en kort stund; slutrevision matchar. Mät snapshot/ops-bytes och lagring per session för kostnadsestimat. Dokumentera faktisk maskin/browser, konfig och mätresultat. Om mål ej nås, besluta optimering eller informerad scope/limitjustering med Robert, inte låtsas benchmark godkänt.
+
+## Blind ritstafett
+
+Kontrollera individuellt motivval, samtidig tilldelning, ringens fullständighet för 2, 3, 4, 5 och 12 aktiva, skyddade tidigare bidrag, timeout, återanslutning och korrekt historik. Kontrollera även att befintliga stafettlägen fungerar. Kör modulproven och det lokala PostgreSQL-provet med fyra separata webbläsarkontexter enligt `apps/server/tests/real-postgres/Run-BrowserSmoke.ps1`.
+
+Den 16 december 2026 passerade `pnpm --config.verify-deps-before-run=false check` och ett separat fyrklientsprov med Edge och lokal PostgreSQL. Provet kördes med `JACKBOX_BLIND_ONLY=1` och startaren ovan efter bygge av server och webb. Det kontrollerade överlämnade pixlar, låsta lager, omladdning, värdstyrd visning och galleri. Fysiska mobiler och nätavbrott mellan riktiga enheter ingick inte.
+
+Efter motorversion 0.15 passerade även hela `apps/server/tests/real-postgres/Run-BrowserSmoke.ps1` med Rita & rösta, parallell stafett och Blind ritstafett. Helkontrollen hoppade över ett separat PostgreSQL-prov för tolv personers lobby eftersom det kräver egen startare. Ringflödet med tolv spelare kördes i modulproven.
+# Ritverktygsrad och markering
+
+Den 16 december 2026 passerade `pnpm --config.verify-deps-before-run=false check` och `pnpm --config.verify-deps-before-run=false test:canvas`. Serverns modulprov omfattade behörighet vid kopiering och ångra/gör om. Ett separat Edge-prov kontrollerade verktyg, färger, markering, rotation och lager.
+
+`node --test apps/web/dist/apps/web/tests/browser.test.js apps/web/dist/apps/web/tests/paint-workspace-browser.test.js` passerade 66 av 66 prov i Edge. Fysisk touch och penna ingick inte.

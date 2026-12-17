@@ -671,6 +671,17 @@ canvas {
   cursor: default;
 }
 
+.game-drawing-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.game-drawing-actions form {
+  margin: 0;
+}
+
 @media (pointer: coarse) {
   .studio button,
   .studio select,
@@ -697,4 +708,71 @@ canvas {
     flex-wrap: wrap;
     max-width: 100%;
   }
+}
+@keyframes relay-arrival {
+  from { transform: translateX(1rem); opacity: 0.4; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.relay-arrival { animation: relay-arrival 400ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .relay-arrival { animation: none; }
+}
+
+/* Drawing workspace */
+.studio { width: min(100%, 100rem); }
+.paint-ribbon, .paint-tools, .paint-palette, .paint-selection-actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .4rem;
+}
+.paint-ribbon {
+  padding: .65rem; margin-block: .6rem; gap: .8rem;
+  background: #222238; border: 1px solid #494564; border-radius: .8rem;
+}
+.paint-tools, .paint-palette { padding-inline-end: .8rem; border-inline-end: 1px solid #494564; }
+/* biome-ignore lint/style/noDescendingSpecificity: Paint controls are independent of filter controls. */
+.studio .paint-tools button, .studio .paint-palette button, .studio #paintLayers {
+  min-width: 2.5rem; min-height: 2.5rem; padding: .3rem;
+  color: #f8f6ff; background: #343148; border: 1px solid #625980; border-radius: .5rem;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Paint tools are independent of filter controls. */
+.studio .paint-tools button { font-size: 1.25rem; }
+.paint-tools svg, #paintLayers svg { width: 1.35rem; height: 1.35rem; vertical-align: middle; }
+.studio .paint-tools button[aria-pressed="true"], .studio .paint-palette button[aria-pressed="true"] {
+  outline: 2px solid #c8baff; outline-offset: 2px;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Palette buttons are independent of filter controls. */
+.studio .paint-palette button { min-width: 1.8rem; min-height: 1.8rem; border-radius: 50%; }
+.custom-swatch { position: relative; cursor: pointer; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: conic-gradient(#e55,#ed5,#5b7,#59e,#c6e,#e55); color: #111; }
+.custom-swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.custom-swatch-selected { background-image: none; outline: 2px solid #c8baff; outline-offset: 2px; }
+.custom-swatch:focus-within { outline: 3px solid #ffe58d; }
+.paint-stage { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(12rem, 17rem); align-items: start; gap: .65rem; }
+.paint-stage:has(#paintLayerDock[hidden]) { grid-template-columns: auto minmax(0, 1fr); }
+.paint-stage .paper { grid-column: 2; grid-row: 1; }
+.paint-brush-controls { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: .5rem; }
+/* biome-ignore lint/style/noDescendingSpecificity: Brush labels are independent of layer labels. */
+.paint-brush-controls label { display: flex; align-items: center; flex-direction: column; gap: .4rem; width: 3.8rem; padding: .5rem .15rem; background: #222238; border-radius: .7rem; font-size: .7rem; text-align: center; }
+.paint-brush-controls input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 1.6rem; height: clamp(5rem, 13vw, 12rem); padding: 0; accent-color: #b9a7ff; }
+#paintLayerDock { grid-column: 3; grid-row: 1; min-width: 0; }
+#paintLayerDock .layer-panel { width: 100%; margin: 0; min-width: 0; padding: .65rem; }
+#paintLayerDock #layerList { max-height: none; overflow: visible; }
+#paintLayerDock #layerList li { display: flex; flex-direction: column; align-items: stretch; gap: .4rem; }
+#paintLayerDock .layer-actions { justify-content: flex-start; }
+#paintLayerDock .layer-opacity { flex-direction: column; align-items: stretch; }
+#paintLayerDock .layer-opacity input { width: 100%; }
+#paintSelectionActions { grid-column: 2; grid-row: 2; background: #222238; padding: .5rem; border-radius: .6rem; }
+/* biome-ignore lint/style/noDescendingSpecificity: Selection input is independent of layer opacity. */
+#paintSelectionActions input { width: 5rem; min-height: 2rem; padding: .2rem; }
+#paintSelectionActions[hidden], #paintBrushControls[hidden], #paintLayerDock[hidden] { display: none; }
+/* biome-ignore lint/style/noDescendingSpecificity: Toolbar groups are independent of layer labels. */
+#toolsGroup > label:first-child, #colorsGroup > label, #colorsGroup > #colorDetails { display: none; }
+#colorsGroup > #colorDetails { display: block; }
+@media (max-width: 55rem) {
+  .paint-stage { grid-template-columns: auto minmax(0, 1fr); }
+  #paintLayerDock { grid-column: 2; grid-row: 3; }
+}
+@media (max-width: 35rem) {
+  .paint-stage { display: flex; flex-direction: column; align-items: stretch; }
+  .paint-brush-controls { flex-direction: row; }
+  .paint-brush-controls label { flex-direction: row; width: auto; flex: 1; flex-wrap: wrap; }
+  .paint-brush-controls input[type="range"] { writing-mode: horizontal-tb; direction: ltr; width: 5rem; height: 2rem; }
 }

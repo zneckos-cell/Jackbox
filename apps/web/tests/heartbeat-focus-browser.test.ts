@@ -61,8 +61,11 @@ test("heartbeat restores focus, announces outages and protects unfinished text",
     performance.getEntriesByType("navigation")[0] instanceof PerformanceNavigationTiming &&
     (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).type === "reload", undefined, { timeout: 10000 });
   phase = "promptSelect";
-  await page.locator("#game-phase").getByText("Game phase: Prompt selection").waitFor({ timeout: 10000 });
+  await page.locator("#game-phase").getByText("Choose your prompt").waitFor({ timeout: 10000 });
   assert.equal(await page.locator("#game-phase").evaluate((el) => document.activeElement === el), true);
+  assert.equal(await page.locator(".motifs button").count(), 3);
+  assert.equal(await page.locator(".motifs img, .motifs svg").count(), 0);
+  assert.ok(await page.locator(".phase-players img").count());
   const custom = page.locator('input[name="value"][maxlength="200"]');
   await custom.fill("A secret unfinished prompt");
   phase = "finalResults";
@@ -73,5 +76,5 @@ test("heartbeat restores focus, announces outages and protects unfinished text",
   assert.equal(await custom.inputValue(), "A secret unfinished prompt");
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Reload page" }).click();
-  await page.locator("#game-phase").getByText("Game phase: Final results").waitFor();
+  await page.locator("#game-phase").getByText("Final results").waitFor();
 });

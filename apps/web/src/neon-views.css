@@ -1,0 +1,120 @@
+/* Game presentation and gallery surfaces. Keep artwork and phase controls unchanged. */
+.game-stage {
+  border-color: #30455f;
+  background: linear-gradient(145deg, #151d32, #101525 68%);
+  box-shadow:
+    inset 0 1px #00e5ff29,
+    0 0.6rem 1.8rem #07091066;
+}
+
+.game-stage > h2 {
+  color: #e8f4ff;
+  letter-spacing: -0.02em;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid #34506a;
+  margin-bottom: 0.85rem;
+}
+
+.game-stage #game-clock {
+  color: #a6f5ff;
+  background: #102838;
+  border-color: #348598;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-stage #game-clock[data-paused="true"] {
+  color: #ffe0aa;
+  border-color: #a97639;
+  background: #332719;
+}
+
+.game-stage article {
+  background: linear-gradient(135deg, #1a253a, #111a2a);
+  border: 1px solid #344962;
+  border-radius: 0.85rem;
+  box-shadow: inset 0 1px #8b5cf629;
+}
+
+.game-stage article h3 {
+  color: #b6f3ff;
+  overflow-wrap: anywhere;
+}
+
+.game-stage article p,
+.game-stage ol li {
+  overflow-wrap: anywhere;
+}
+
+/* A fine frame keeps the original colors of every submitted image intact. */
+.game-stage img {
+  border: 1px solid #50627b;
+  box-shadow: 0 0.4rem 1.2rem #07091080;
+  background: #fff;
+}
+
+.game-stage ol {
+  padding-left: 1.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-stage ol li {
+  padding: 0.7rem;
+  margin-block: 0.45rem;
+  border: 1px solid #344962;
+  border-radius: 0.7rem;
+  background: #151f32;
+}
+
+.game-stage ol li::marker {
+  color: #a6f5ff;
+  font-weight: 750;
+}
+
+.game-stage form:has(select) {
+  padding: 0.85rem;
+  border: 1px solid #344962;
+  border-radius: 0.75rem;
+  background: #111a2b;
+  max-width: 100%;
+}
+
+.game-stage .vote-controls button,
+.game-stage .reaction-controls button,
+.game-stage .relay-controls button {
+  border-color: #46647e;
+  background: #192b40;
+  color: #e8f4ff;
+}
+
+.game-stage .vote-controls button:hover:not(:disabled),
+.game-stage .reaction-controls button:hover:not(:disabled),
+.game-stage .relay-controls button:hover:not(:disabled) {
+  border-color: #00e5ff;
+  background: #214156;
+}
+
+.game-stage .blind-presentation {
+  border-top: 1px solid #344962;
+  padding-top: 0.5rem;
+}
+
+@media (pointer: coarse) {
+  .game-stage button,
+  .game-stage a,
+  .game-stage select {
+    min-height: 44px;
+  }
+}
+
+/* Prism lighting around submitted work */
+.game-stage article:has(.result-image) {
+  background:
+    radial-gradient(ellipse at 50% 100%, #302558, transparent 65%),
+    linear-gradient(135deg, #152944, #0b1120 55%);
+  border-color: #415a82;
+  box-shadow: inset 0 1px #77eeff42, 0 8px 20px #05081a66;
+}
+.game-stage article .result-image {
+  margin: 0.9rem auto;
+  box-shadow: 0 0 0 3px #090f20, 0 8px 22px #03081688;
+}

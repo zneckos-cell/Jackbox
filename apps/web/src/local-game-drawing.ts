@@ -92,7 +92,7 @@ export function createGameHistory() {
       }
       if (operation.kind === "shape" || operation.kind === "fill" || operation.kind === "text" ||
         operation.kind === "clear" || operation.kind === "filterApply" || operation.kind === "filterRemove" ||
-        operation.kind === "layerCreate" || operation.kind === "layerDuplicate" || operation.kind === "layerRename" ||
+        operation.kind === "layerCreate" || operation.kind === "layerDuplicate" || operation.kind === "selectionTransform" || operation.kind === "layerRename" ||
         operation.kind === "layerOpacity" || operation.kind === "layerBlend" || operation.kind === "layerTransform") {
         applied.push(operation.opId);
         reverted.length = 0;

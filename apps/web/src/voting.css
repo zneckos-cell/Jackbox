@@ -1,0 +1,59 @@
+/* Neon Arena */
+.playing:has(.showtime) :is(.arena-info,.invite-panel,.room-code,.play-heading){display:none}
+.playing:has(.showtime) .game-stage{background:none;border:none;box-shadow:none;padding:0;text-align:center;position:relative}
+.playing:has(.showtime) .room-banner{display:none}
+.playing:has(.showtime) #game-phase{position:absolute;clip-path:inset(50%);height:1px;overflow:hidden}
+.playing:has(.showtime) #game-clock{position:absolute;left:50%;top:-82px;transform:translateX(-50%);margin:0}
+.playing:has(.showtime):after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:conic-gradient(from 130deg at 14% 0%,transparent,#55e7ff55 16deg,transparent 35deg),conic-gradient(from 195deg at 86% 0%,transparent,#ff49bf66 16deg,transparent 35deg)}
+.showtime h3{margin:0 0 1.5vh;font-size:clamp(1.3rem,3vw,3rem);line-height:1.15;font-weight:900;font-style:italic;text-shadow:0 3px 8px #000}
+.show-floor{display:grid;grid-template-columns:1fr minmax(0,4fr) 1fr;gap:1.5vw;align-items:center}
+.show-art{position:relative;isolation:isolate}
+.show-art:after{content:"";position:absolute;bottom:-5%;left:-3%;width:106%;height:13%;border-radius:50%;box-shadow:0 4px 2px cyan,0 12px 0 #120740,0 16px 3px #ff31ed,0 20px 36px #a351ff;background:#1589a4;z-index:-1}
+.show-art img{width:100%;height:auto;max-height:49vh;object-fit:contain;background:white;border:3px solid cyan;box-shadow:0 0 20px #26efff;border-radius:20px}
+.audience,.cheers{display:grid;justify-content:center;justify-items:center;gap:clamp(5px,1vh,12px)}
+.audience[data-many=true],.cheers:has(> :nth-child(5)){grid-template-columns:repeat(2,minmax(0,max-content))}
+.audience>div,.cheers button,.cheers>div>span{display:grid;place-items:center;position:relative;width:clamp(44px,min(7.7vh,6vw),94px);aspect-ratio:1;border:2px solid cyan;box-shadow:0 0 14px #00dcff99;background:#0e092b;border-radius:50%;padding:0}
+.audience>div:nth-child(even){border-color:#ff4cc0;box-shadow:0 0 14px #ff4cc099}
+.audience img{height:100%;width:100%;object-fit:contain;border-radius:50%}
+.audience b,.cheers small{position:absolute;bottom:-3px;right:-5px;padding:2px 6px;background:#231354;color:white;border:1px solid #6befff;font-size:.8rem;border-radius:30px}
+.audience b:not([hidden]){background:#50ff93;color:#062131;font-size:1rem}
+.showtime form{margin:0;display:block}
+.cheers button,.cheers>div>span{font-size:clamp(22px,3.8vh,45px);line-height:1}
+.cheers button[aria-pressed=true]{background:#71266b;border-color:#ffcc45}
+.showtime h4,.showtime .winner,.showtime [data-vote-sent]{font-size:clamp(1.3rem,2.7vh,2rem);margin:5vh 0 1vh;text-shadow:0 0 16px #fc52ff}
+.score-keys{display:flex;justify-content:center;gap:1vw;padding-bottom:18px}
+.score-keys form{--tone:#00dbff}
+.score-keys form:nth-child(2){--tone:#0daaff}
+.score-keys form:nth-child(3){--tone:#466aff}
+.score-keys form:nth-child(4){--tone:#754cff}
+.score-keys form:nth-child(5){--tone:#af4bff}
+.score-keys form:nth-child(6){--tone:#d340ff}
+.score-keys form:nth-child(7){--tone:#f524bf}
+.score-keys form:nth-child(8){--tone:#ff3189}
+.score-keys form:nth-child(9){--tone:#ff6018}
+.score-keys form:nth-child(10){--tone:#ffba1f}
+.score-keys button{width:clamp(44px,min(8vw,11vh),118px);padding:0;aspect-ratio:1.4;border-radius:50%;border:2px solid white;font-size:clamp(22px,4vh,46px);font-weight:900;color:white;text-shadow:0 2px 5px #090324;background:linear-gradient(#ffffff44,transparent 60%,#0004),var(--tone);box-shadow:inset 0 0 8px white,0 7px 0 color-mix(in srgb,var(--tone) 55%,black),0 10px 0 var(--tone),0 14px 22px var(--tone)}
+.score-keys button:hover,.cheers button:hover{filter:brightness(1.25);transform:translateY(-3px)}
+.score-keys button:active,.cheers button:active{transform:translateY(6px) scale(.94)}
+.flying-reaction,.arena-confetti{position:fixed;z-index:20;pointer-events:none}
+.flying-reaction{bottom:8vh;font-size:clamp(40px,6vw,90px);filter:drop-shadow(0 0 12px #fa4fd9)}
+.arena-confetti{top:-12px;width:9px;height:16px}
+@media(prefers-reduced-motion:no-preference){
+ .show-art{animation:curtain .7s ease-out}
+ .showtime .winner,.audience b,.showtime [data-vote-sent]{animation:deal .45s}
+ .playing:has(.showtime):after{animation:lights 4s infinite alternate ease-in-out}
+ .score-keys button,.cheers button{transition:transform .1s}
+}
+@keyframes curtain{from{transform:translateY(-75px) scale(.83);opacity:0}}
+@keyframes lights{to{transform:scaleX(1.25);opacity:.55}}
+@media(max-width:1049px){
+ .playing:has(.showtime) #game-clock{position:static;transform:none;margin:8px}
+}
+@media(max-width:760px){
+ .show-floor{grid-template-columns:1fr;gap:16px}
+ .show-art{grid-row:1;margin-bottom:16px}
+ .show-floor :is(.cheers,.audience){display:flex;flex-wrap:wrap}
+ .score-keys{display:grid;grid-template-columns:repeat(5,max-content);gap:17px 2vw}
+ .score-keys button{width:clamp(44px,15vw,80px)}
+ .showtime h4,.showtime .winner{margin-top:12px}
+}

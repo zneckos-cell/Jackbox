@@ -93,3 +93,10 @@ Transformreglagen kan få offsetX och offsetY som numeriska fält. De anger norm
 # Lagerdragning
 
 Lagerpanelen erbjuder ett draghandtag för olåsta lager. Dragning inom samma lista använder samma `layerReorder` som upp- och nedknapparna. Ett låst lager får inte passeras. Tangentbordsstyrning och fokusretur fortsätter via knapparna. Pekskärmar utan stöd för HTML-dragning använder också knapparna.
+## Markering
+
+`@jackbox/drawing-ui/selection` binder en lokal rektangulär markering till canvas. Kontrollen visar en streckad kontur och lämnar normaliserade koordinater, förflyttning och rotation till värden. Värden genomför dokumentoperationen. Anropa `refresh()` när vyn ändras och `destroy()` när editorn stängs.
+
+Vid dragning inom markeringen rapporterar `onChange` den aktuella förflyttningen och `onMoveEnd` anropas när dragningen släpps. Ritytan får fokus vid markering så att tangentbordsgenvägar fungerar även efter en flytt.
+
+Verktygstips och tangentbord använder `paintShortcutKeys` från `@jackbox/drawing-ui/shortcuts`. Markera använder M, zoom Z och lagerpanelen F7. Ctrl+Z och Ctrl+Y eller Ctrl+Skift+Z styr historiken.

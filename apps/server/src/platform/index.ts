@@ -8,7 +8,8 @@ import { DRAWING_ENGINE_VERSION, DrawingDocument, DrawingId, LayerId, PreviewSeg
 import type { Pool } from "pg";
 import { z } from "zod";
 import { type RoomRepository, type SessionRepository, ServerConflict, ServerDenied, type RoomState, type StoredState } from "../repository.ts";
-import { changeGame, expireGame, pack, privateId, projectGame, startGame, unpack, validGameCategories, viewerFor, type PlatformGame } from "./game.ts";
+import { changeGame, expireGame, pack, privateId, projectGame, relayDrawId, startGame, unpack, validGameCategories, viewerFor, type PlatformGame } from "./game.ts";
+import type { BlindRelayState } from "@jackbox/drawing-relay/plugin";
 import { createLobby, joinLobby, commandLobby, projectLobby, type LobbyState } from "./lobby.ts";
 import { DrawingStore, renderPng, type DrawingAccess } from "./drawings.ts";
 import { LivePreviews } from "./live.ts";
@@ -41,6 +42,63 @@ function writableLayersFor(data: PlatformGame, access: DrawingAccess, owners: Re
   const owned = Object.entries(owners).filter(([, owner]) => free || owner === access.viewer.playerId ||
     (Array.isArray(owner) && owner.includes(access.viewer.playerId))).map(([id]) => LayerId.parse(id));
   return [...new Set([layerFor(access.drawingId), ...owned])];
+}
+async function initializeDrawing(store: DrawingStore, access: DrawingAccess, data: PlatformGame,
+  previous: FrozenDrawingRef | undefined) {
+  const drawing = access.drawingId;
+  if (previous) {
+    const lockPrevious = data.lobby.room.settings.relaySettings?.lockPrevious ?? true;
+    const step = data.gameKey === "drawing-relay"
+      ? (data.game as import("@jackbox/drawing-relay/plugin").RelayState).step : 0;
+    const created = await store.createFromFrozen(access, previous, {
+      lockPrevious, newLayerId: layerFor(drawing), layerName: String(step + 1),
+    });
+    if (!lockPrevious) access.writableLayers = Object.keys(created.layerOwners).map((id) => LayerId.parse(id));
+    return created.revision;
+  }
+  const initial = DrawingDocument.parse({ drawingId: drawing, formatVersion: 1, engineVersion: DRAWING_ENGINE_VERSION,
+    revision: 0, width: 1920, height: 1080, background: "#ffffffff", committedFilters: [],
+    orderedLayers: [{ id: layerFor(drawing), name: "1", locked: false, visible: true, opacity: 1, blendMode: "normal" }] });
+  await store.create(access, initial);
+  return 0;
+}
+
+// Called under the session row lock by the deadline worker. Capture the last
+// committed journal even for disconnected players and untouched canvases.
+async function expirePlatform(stored: StoredState, now: number, client: import("pg").PoolClient) {
+  const data = unpack(stored);
+  const latest = new Map<DrawingId, FrozenDrawingRef>();
+  if (data.gameKey === "drawing-relay" && data.lobby.room.settings.relaySettings?.mode === "blind" &&
+    stored.phaseKey === "draw" && !stored.clock.paused && stored.clock.deadlineMs !== null && now >= stored.clock.deadlineMs) {
+    const state = data.game as BlindRelayState;
+    const store = new DrawingStore(client, true);
+    for (const assignment of state.plan[state.step] ?? []) {
+      const drawingId = relayDrawId(data.seed, assignment.chainId, state.step);
+      if (state.entries.some((e) => e.chainId === assignment.chainId && e.step === state.step && e.frozen)) continue;
+      const member = data.lobby.members.find((m) => m.playerId === assignment.drawerId);
+      if (!member) continue;
+      const lobby = structuredClone(data.lobby);
+      const player = lobby.room.players.find((p) => p.playerId === assignment.drawerId);
+      if (!player) continue;
+      player.connected = true;
+      player.role = "active";
+      const viewer = viewerFor({ ...data, lobby }, member.subject);
+      viewer.permissions = ["draw"];
+      viewer.assignedDrawingIds = [drawingId];
+      const access: DrawingAccess = { viewer, phase: "draw", phaseRevision: stored.phaseRevision,
+        clock: stored.clock, drawingId, writableLayers: [layerFor(drawingId)] };
+      const row = (await client.query<{ revision: number; frozen_ref: unknown }>(
+        "SELECT revision,frozen_ref FROM jb_drawings WHERE session_id=$1 AND drawing_id=$2 FOR UPDATE",
+        [data.sessionId, drawingId],
+      )).rows[0];
+      const previous = [...state.entries].reverse().find((e) =>
+        e.chainId === assignment.chainId && e.step < state.step && e.frozen)?.frozen;
+      const revision = row?.revision ?? await initializeDrawing(store, access, data, previous);
+      latest.set(drawingId, row?.frozen_ref ? (await import("@jackbox/types")).FrozenDrawingRef.parse(row.frozen_ref)
+        : await store.freeze(access, revision));
+    }
+  }
+  return expireGame(stored, now, latest);
 }
 function containsRef(value: unknown, ref: string): boolean {
   if (value === ref) return true;
@@ -94,7 +152,10 @@ export function createPlatform(pool: Pool, sessions: SessionRepository, rooms: R
           const membershipUpdate = !session && room && lobby.room.activeSessionSummary && roomOf(lobby).roomId === room.roomId
             ? { sessionId: lobby.room.activeSessionSummary.sessionId,
               update: (state: StoredState) => pack({ ...unpack(state), lobby }) } : undefined;
+          const resetActivitySubject = command.kind === "setRole" && command.payload.role === "active"
+            ? lobby.members.find((m) => m.playerId === command.payload.targetPlayerId)?.subject : undefined;
           return { room: roomOf(lobby), ...(session ? { session } : {}), ...(membershipUpdate ? { membershipUpdate } : {}),
+            ...(resetActivitySubject ? { resetActivitySubject } : {}),
             result: { roomId: lobby.room.roomId, playerId: member?.playerId ?? null, revision: lobby.room.lobbyRevision } };
         });
       const result = receipt as { roomId: string; playerId: string | null; revision: number };
@@ -122,8 +183,8 @@ export function createPlatform(pool: Pool, sessions: SessionRepository, rooms: R
               const data = unpack(state);
               if (data.roomId !== command.roomId || state.phaseKey !== "gallery" ||
                 state.phaseRevision !== command.expectedPhaseRevision) throw new ServerConflict("conflict");
-              // Revoke the old session when the room returns to the lobby.
-              return pack({ ...data, lobby: { ...data.lobby, members: [] } });
+              // Keep a read-only gallery for participants who are still viewing it.
+              return pack({ ...data, archived: true });
             } } };
         });
       return CommandResult.parse({ schemaVersion: 1, commandId: command.commandId, ok: true,
@@ -135,6 +196,8 @@ export function createPlatform(pool: Pool, sessions: SessionRepository, rooms: R
     const result = await sessions.command(command.sessionId, subject, command.commandId, JSON.stringify(command),
       authorize, async (stored, now, client) => {
         const data = unpack(stored);
+        if (data.archived && command.kind !== "setGalleryPage" && command.kind !== "setGalleryQuery")
+          throw new ServerDenied("denied");
         if (command.roomId !== data.roomId || command.expectedPhaseRevision !== stored.phaseRevision)
           throw new ServerConflict("conflict");
         let frozen: FrozenDrawingRef | null = null;
@@ -148,13 +211,17 @@ export function createPlatform(pool: Pool, sessions: SessionRepository, rooms: R
           throw new ServerConflict(changed.code);
         }
         return { state: pack(changed.data), event: { kind: "commandApplied" }, result: null };
-      }, expireGame);
+      }, expirePlatform);
     if ("errorCode" in (result as object)) throw new ServerConflict("expired");
     const revision = (result as { revision: number }).revision;
     return CommandResult.parse({ schemaVersion: 1, commandId: command.commandId, ok: true, latestRevision: revision });
   }
   async function handle(subject: string, command: CommandEnvelope): Promise<unknown> {
-    if ("roomId" in command) await presence.touch(command.roomId, subject);
+    if (command.kind === "activity") {
+      const lobby = await presence.touch(command.roomId, subject, true);
+      return CommandResult.parse({ schemaVersion: 1, commandId: command.commandId, ok: true, latestRevision: lobby.room.lobbyRevision });
+    }
+    if ("roomId" in command) await presence.touch(command.roomId, subject, true);
     const result = await execute(subject, command);
     if ((command.kind === "createRoom" || command.kind === "join") && result && typeof result === "object" &&
       "room" in result && result.room && typeof result.room === "object" && "roomId" in result.room)
@@ -201,25 +268,13 @@ export function createPlatform(pool: Pool, sessions: SessionRepository, rooms: R
           const assignment = relay?.plan[relay.step]?.find((a) => a.drawerId === access.viewer.playerId);
           const previous = assignment && [...(relay?.entries ?? [])].reverse()
             .find((entry) => entry.chainId === assignment.chainId && entry.step < (relay?.step ?? 0) && entry.frozen)?.frozen;
-          if (previous) {
-            const created = await store.createFromFrozen(access, previous, {
-              lockPrevious: data.lobby.room.settings.relaySettings?.lockPrevious ?? true,
-              newLayerId: layerFor(drawing), layerName: "1",
-            });
-            revision = created.revision;
-            if (!data.lobby.room.settings.relaySettings?.lockPrevious)
-              access.writableLayers = Object.keys(created.layerOwners).map((id) => LayerId.parse(id));
-          } else {
-            const initial = DrawingDocument.parse({ drawingId: drawing, formatVersion: 1, engineVersion: DRAWING_ENGINE_VERSION,
-              revision: 0, width: 1920, height: 1080, background: "#ffffffff", committedFilters: [],
-              orderedLayers: [{ id: layerFor(drawing), name: "1", locked: false, visible: true, opacity: 1, blendMode: "normal" }] });
-            await store.create(access, initial);
-          }
+          revision = await initializeDrawing(store, access, data, previous);
         }
         if (request.operations?.length) revision = await store.append(access, request.operations);
         return { state, event: { kind: "drawingChanged", drawingId: drawing },
           result: { drawingRevision: revision, layerId: layerFor(drawing) } };
-      }, expireGame);
+      }, expirePlatform);
+    if ("errorCode" in (result as object)) throw new ServerConflict("expired");
     return result;
   }
   async function image(subject: string, ref: string): Promise<Uint8Array> {
@@ -230,7 +285,9 @@ export function createPlatform(pool: Pool, sessions: SessionRepository, rooms: R
     const { state } = await sessions.read(row.session_id, subject, (stored, actor) => {
       try { viewerFor(unpack(stored), actor); return true; } catch { return false; }
     });
-    if (!containsRef(projectGame(unpack(state), subject, Date.now()).phase, ref)) throw new ServerDenied("denied");
+    const data = unpack(state);
+    if (data.archived) await rooms.read(data.roomId, subject, isMember);
+    if (!containsRef(projectGame(data, subject, Date.now()).phase, ref)) throw new ServerDenied("denied");
     return row.png;
   }
   async function galleryZip(subject: string, session: string) {
@@ -240,10 +297,14 @@ export function createPlatform(pool: Pool, sessions: SessionRepository, rooms: R
     });
     if (state.phaseKey !== "gallery") throw new ServerDenied("denied");
     const data = structuredClone(unpack(state));
+    if (data.archived) await rooms.read(data.roomId, subject, isMember);
+    data.game.galleryViews = {};
     const entries: GalleryZipEntry[] = [];
     for (let page = 0; ; page++) {
-      data.game.galleryPage = page;
-      data.game.galleryQuery = { ...defaultGalleryQuery, filters: {}, page };
+      if ("galleryPage" in data.game) {
+        data.game.galleryPage = page;
+        data.game.galleryQuery = { ...defaultGalleryQuery, filters: {}, page };
+      }
       const phase = projectGame(data, subject, Date.now()).phase;
       if (phase.phaseKey !== "gallery" || !phase.presentation) throw new ServerDenied("denied");
       entries.push(...phase.presentation.entries);
@@ -355,6 +416,6 @@ export function createPlatform(pool: Pool, sessions: SessionRepository, rooms: R
       throw new ServerDenied("denied");
     return { accepted: previews.publish(data.sessionId, state.phaseRevision, input.segment) };
   }
-  return { handle, view, expire: expireGame, maintenance: async () => { await presence.sweep(); }, drawings: { write, image, read, galleryZip,
+  return { handle, view, expire: expirePlatform, maintenance: async () => { await presence.sweep(); }, drawings: { write, image, read, galleryZip,
     live: { list: liveList, read: liveRead, publish: livePublish } } };
 }

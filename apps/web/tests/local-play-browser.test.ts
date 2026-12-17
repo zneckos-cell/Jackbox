@@ -14,7 +14,6 @@ test("local network drawing restores saves and submits through the web gateway",
   const drawingId = randomUUID();
   const layerId = randomUUID();
   const protectedLayerId = randomUUID();
-  room.activeSessionSummary = { sessionId: sessionId as never, phaseKey: "draw", phaseRevision: 1 };
   const initial = { drawingId, formatVersion: 1, engineVersion: "0.14.0", revision: 0,
     width: 1920, height: 1080, background: "#ffffffff", committedFilters: [],
     orderedLayers: [
@@ -23,7 +22,9 @@ test("local network drawing restores saves and submits through the web gateway",
     ] };
   const operations: import("@jackbox/types/drawing").DrawingOperation[] = [];
   let submitted = false;
+  let left = false;
   let previews = 0;
+  let activities = 0;
   let offline = false;
   const api = createServer(async (req, res) => {
     let raw = "";
@@ -35,14 +36,16 @@ test("local network drawing restores saves and submits through the web gateway",
     if (offline) { res.writeHead(503).end(); return; }
     if (req.url === "/commands") {
       if (input.kind === "createRoom") return json({ room, playerId: room.hostPlayerId });
+      if (input.kind === "activity") activities++;
       if (input.kind === "submitDrawing") submitted = true;
+      if (input.kind === "leave") { left = true; room.activeSessionSummary = null; }
       return json({ schemaVersion: 1, commandId: input.commandId, ok: true, latestRevision: 1 });
     }
     if (req.url?.startsWith("/rooms/")) return json(room);
     if (req.url?.startsWith("/sessions/")) return json({ schemaVersion: 1, roomId: room.roomId, sessionId,
       gameKey: "draw-and-vote", phaseRevision: 1, serverTimeMs: Date.now(),
       clock: { paused: false, deadlineMs: Date.now() + 180000 }, ownPermissions: ["draw", "watch"],
-      phase: { phaseKey: "draw", drawingId, prompt: "Draw a tree" } });
+      phase: { phaseKey: "draw", drawingId: submitted ? null : drawingId, prompt: "Draw a tree" } });
     if (req.url === `/live/${sessionId}`) return json([{ drawingId, playerId: room.hostPlayerId, nickname: "Robin" }]);
     if (req.url === `/live/${sessionId}/${drawingId}`) {
       if (req.method === "POST") { previews++; return json({ accepted: true }); }
@@ -79,16 +82,35 @@ test("local network drawing restores saves and submits through the web gateway",
   const page = await context.newPage();
   await page.goto(new URL(`/play/en?code=${room.code}`, url).href);
   assert.equal(await page.locator('[name="code"]').inputValue(), room.code);
+  assert.equal(await page.locator(".faces input").count(),6);
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.locator('[data-cycle="1"]').click();
+  await page.reload();
+  assert.equal(await page.locator(".hero-avatar").getAttribute("alt"),"maria");
+  await page.setViewportSize({width:1550,height:900});
+  await page.locator('.faces input[value="dan"]').check();
   await page.locator('[name="name"]').fill("Robin");
   await page.getByRole("button", { name: "Create room" }).click();
   assert.ok(await page.locator("#invite-link").count(), await page.locator("body").innerText());
+  await page.locator('.neon-card:has(.avatar-trigger) img[src="/avatars/dan.png"]').waitFor({timeout:4000});
+  await page.locator(".avatar-trigger").click();
+  await page.locator('#avatar-picker button[value="linda"]').click();
+  await page.locator('.neon-card:has(.avatar-trigger) img[src="/avatars/linda.png"]').waitFor();
+  await page.locator(".host-drawer-toggle").click();
+  assert.ok(await page.locator("#host-settings").isVisible());
+  await page.keyboard.press("Escape");
+  await page.locator("#host-drawer").waitFor({ state: "hidden" });
+  assert.ok(await page.locator(".neon-card img").first().evaluate((img) => (img as HTMLImageElement).naturalWidth > 0));
   assert.equal(await page.locator("#invite-link").inputValue(), new URL(`/play/en?code=${room.code}`, url).href);
   await page.getByRole("button", { name: "Copy link" }).click();
   await page.getByText("Link copied").waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.copiedInvite),
     new URL(`/play/en?code=${room.code}`, url).href);
   assert.equal(await page.evaluate(() => localStorage.getItem("jackbox.guestNickname")), "Robin");
-  await page.getByRole("link", { name: "Draw", exact: true }).click();
+  // Simulate the server assigning a drawing while the player is in the lobby.
+  room.activeSessionSummary = { sessionId: sessionId as never, phaseKey: "draw", phaseRevision: 1 };
+  await page.waitForURL("**/play/draw/en");
   await page.locator("#submit").waitFor();
   await page.waitForFunction(() => !document.querySelector<HTMLButtonElement>("#submit")?.disabled);
   const drawingUrl = page.url();
@@ -110,6 +132,7 @@ test("local network drawing restores saves and submits through the web gateway",
   await page.getByText("Saved", { exact: true }).waitFor();
   assert.ok(operations.length > 0);
   assert.ok(previews > 0);
+  assert.ok(activities > 0);
   const saved = () => page.waitForResponse((response) =>
     response.url().includes("/play/api/drawings/") && response.request().method() === "POST");
   const undone = saved();
@@ -120,13 +143,24 @@ test("local network drawing restores saves and submits through the web gateway",
   await page.locator("#redo").click();
   await redone;
   assert.equal(operations.at(-1)?.kind, "redo");
-  await page.locator("#modeSwitch").click();
+  assert.equal(await page.locator("#modeSwitch").isVisible(), false);
+  assert.ok(await page.locator(".studio-quick #submit").isVisible());
+  assert.ok(await page.locator(".paint-ribbon #historyGroup").isVisible());
+  assert.equal(await page.locator("#newDrawing, #projectFile").count(), 0);
+  assert.equal(await page.locator("#exportPng").isVisible(), false);
+  await page.locator("#colorDetailsLabel").click();
+  await page.locator("#colorDone").click();
+  await page.locator("#showLayers").uncheck();
+  assert.equal(await page.locator("#paintLayerDock").isVisible(), false);
+  await page.locator("#showLayers").check();
   await page.locator("#layerPanel").waitFor();
   const protectedSelect = page.locator(`[data-layer-id="${protectedLayerId}"][data-layer-control="select"]`);
   assert.equal(await protectedSelect.isDisabled(), true);
   const protectedOpacity = page.locator(`[data-layer-id="${protectedLayerId}"][data-layer-control="opacity"]`);
   assert.equal(await protectedOpacity.isDisabled(), true);
   const filtered = saved();
+  await page.locator("#quickFilters > summary").click();
+  await page.locator("#filterOptions summary").click();
   await page.locator("#filterPreview").click();
   await page.locator("#filterApply").click();
   await filtered;
@@ -157,6 +191,22 @@ test("local network drawing restores saves and submits through the web gateway",
   await page.locator("#submit").click();
   await page.waitForURL("**/play/en");
   assert.equal(submitted, true);
+  await page.locator(".sent").waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('.phase-players [data-done="true"]').count(), 1);
+  submitted = false;
+  // Leave directly from an active drawing, without submitting or using the lobby page.
+  room.activeSessionSummary = { sessionId: sessionId as never, phaseKey: "draw", phaseRevision: 1 };
+  await page.goto(new URL("/play/draw/en", url).href);
+  const leave = page.getByRole("button", { name: "Leave lobby" });
+  await leave.waitFor();
+  const leaveBox = await leave.boundingBox();
+  const submitBox = await page.locator("#submit").boundingBox();
+  assert.ok(leaveBox && submitBox && leaveBox.x > submitBox.x);
+  await leave.click();
+  await page.waitForURL("**/play/en");
+  assert.equal(left, true);
+  assert.ok(await page.getByRole("button", { name: "Create room" }).count());
+  assert.equal(await page.locator(".hero-avatar").getAttribute("alt"),"linda");
   await context.clearCookies();
   await page.goto(new URL("/play/en", url).href);
   assert.equal(await page.locator('[name="name"]').inputValue(), "Robin");

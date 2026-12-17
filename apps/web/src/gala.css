@@ -1,0 +1,60 @@
+.playing .game-stage[data-step=awards]{padding:0;text-align:center;background:none;border:0;box-shadow:none}
+.playing:has(.gala) .room-banner{display:none}
+.playing:has(.gala) #game-phase{font-style:italic;font-weight:950;text-shadow:0 0 23px #ff39c9}
+.playing:has(.gala) #game-phase:before,.playing:has(.gala) #game-phase:after{content:"✦";color:#ffdc60;margin:0 .4em}
+.gala{margin:1rem auto;position:relative;max-width:96rem}
+.gala-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,295px),1fr));gap:22px;justify-content:center}
+.gala-card{min-width:0;width:100%;margin:auto;max-width:460px;align-self:stretch;border-radius:22px;position:relative;
+ border:3px solid var(--glow);outline:1px solid var(--glow);outline-offset:-9px;
+ padding:22px 15px;display:flex;flex-direction:column;justify-content:center;align-items:center;
+ background:radial-gradient(ellipse at 50% 65%,color-mix(in srgb,var(--glow) 28%,transparent),transparent 65%),#0c0826f7;
+ box-shadow:0 0 18px color-mix(in srgb,var(--glow) 65%,transparent),inset 0 0 24px color-mix(in srgb,var(--glow) 35%,transparent)}
+.gala-card small{color:var(--glow);font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.gala-card h3{margin:.45rem 0;color:#ffe490;font-size:clamp(1.3rem,1.8vw,2rem);font-weight:900;font-style:italic;text-shadow:0 2px 6px #03000b,0 0 12px #ffaa2255}
+.gala-card strong{font-size:1.15rem;border:1px solid var(--glow);background:#100a2e;padding:.35rem 1rem;border-radius:40px}
+.gala-display{width:100%;flex:1;display:flex;align-items:center;justify-content:center;gap:4%;margin:1rem 0;position:relative}
+.gala-cup{width:38%;max-width:155px;height:auto;filter:drop-shadow(0 0 12px var(--glow))}
+.gala-cast{order:-1;min-width:0;max-width:56%;display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
+.gala-cast span{min-width:0;max-width:100%;display:grid;justify-items:center;overflow-wrap:anywhere}
+.gala-cast span:has(~span),.gala-cast span+span{width:46%}
+.gala-cast b{font-size:1.15rem;line-height:1.15}
+.gala .gala-cast img{width:100%;height:auto;max-height:19vh;object-fit:contain;background:none;box-shadow:none;border:0;filter:drop-shadow(0 0 7px var(--glow))}
+.gala-cast[data-group=true] b{font-size:.87rem}
+.gala .gala-cast[data-group=true] img{max-height:60px}
+.gala.presenting{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:center;gap:20px;isolation:isolate}
+.gala.presenting:before,.gala.presenting:after{content:"";position:fixed;inset:0 49% 0 0;z-index:5;pointer-events:none;background:repeating-linear-gradient(90deg,#47052a,#cd1772 6%,#6e0242 10%,#30052b 15%);box-shadow:0 0 20px #ff3ca1;border-right:4px solid gold;animation:open-gala .8s ease-in-out forwards}
+.gala.presenting:after{inset:0 0 0 49%;--exit:96%;border-left:4px solid gold}
+.gala .gala-skip{position:absolute;top:-68px;right:0;z-index:2}
+.gala-stage{min-height:47vh;display:grid;place-items:center;position:relative}
+.gala-stage[hidden],.gala-skip[hidden]{display:none}
+.gala-stage:before{content:"";position:absolute;inset:-12% 0 0;z-index:-1;background:conic-gradient(from 130deg at 10% 0%,transparent,#00eaff77 14deg,transparent 34deg),conic-gradient(from 195deg at 90% 0%,transparent,#ff43c699 18deg,transparent 36deg);animation:lights 2s infinite alternate}
+.gala-stage .gala-card{background:radial-gradient(ellipse,#230d3cde,#12092790 60%,transparent);outline:none;border:none;box-shadow:none;max-width:720px}
+.gala-stage .gala-card h3{font-size:clamp(1.8rem,3vw,3.8rem);animation:deal calc(var(--beat)*.18) backwards}
+.gala-stage .gala-cast{animation:hop-in calc(var(--beat)*.23) calc(var(--beat)*.13) backwards}
+.gala-stage .gala-cast:not([data-group=true]) img{max-height:30vh}
+.gala-stage .gala-cup{max-width:235px;animation:drop-cup calc(var(--beat)*.24) calc(var(--beat)*.32) backwards}
+.gala-stage .gala-card strong{animation:deal calc(var(--beat)*.18) calc(var(--beat)*.42) backwards}
+.gala-stage .gala-display:after{content:"";position:absolute;bottom:-6%;width:92%;height:14%;border-radius:50%;box-shadow:0 3px 4px white,0 7px 12px var(--glow),0 19px #160728,0 22px 8px var(--glow);z-index:-1}
+.presenting .gala-grid{display:flex;flex-direction:column;gap:12px;max-height:54vh;overflow:hidden;padding:15px;justify-content:end}
+.presenting .gala-grid .gala-card{display:none}
+.presenting .gala-grid .awarded{display:grid;grid-template-columns:1fr 1fr;padding:12px;animation:deal .3s backwards}
+.presenting .gala-grid small{display:none}
+.presenting .gala-grid h3{font-size:1rem}
+.presenting .gala-grid strong{font-size:.85rem}
+.presenting .gala-grid .gala-display{grid-row:1/3;grid-column:1;margin:0}
+.gala.presenting .gala-grid .gala-cast img{max-height:54px}
+.presenting .gala-grid .gala-cup{max-width:60px}
+@keyframes open-gala{to{transform:translateX(var(--exit,-96%))}}
+@keyframes hop-in{from{transform:translate(-60%,20%);opacity:0}55%{transform:translateY(-15%)}}
+@keyframes drop-cup{from{transform:translateY(-90%) rotate(18deg);opacity:0}70%{transform:translateY(7%)}}
+@media(max-width:850px){
+ .gala.presenting{display:flex;flex-direction:column}
+ .gala-stage{width:100%}
+ .presenting .gala-grid{width:100%;max-height:130px}
+ .gala .gala-skip{position:static}
+}
+@media(prefers-reduced-motion:no-preference){
+ .gala:not(.presenting) .gala-card{animation:deal .4s backwards}
+ .gala-cup path:last-child{animation:sparkle .75s infinite alternate}
+}
+@keyframes sparkle{to{opacity:.35;filter:drop-shadow(0 0 4px white)}}

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { home } from "./home.ts";
 import { previewModule, drawingPage } from "./drawing-page.ts";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -13,7 +14,8 @@ import { configuredAccounts } from "./account-pages.ts";
 import { LocalSessionCookie } from "./local-session-cookie.ts";
 
 const messages: Dictionary<GuestKey> = guestMessages;
-const styles = readFileSync(new URL("./preview.css", import.meta.url), "utf8");
+const styles = ["preview.css", "neon-preview.css", "neon-studio.css"]
+  .map((file) => readFileSync(new URL(file, import.meta.url), "utf8")).join("\n");
 const escapeHtml = (raw: string) =>
   raw.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
@@ -57,8 +59,8 @@ function render(fields: URLSearchParams) {
   return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>${result?.room ? t.lobby : t.title} · ${t.preview}</title><style>${styles}</style></head>
  <body><main>
- <div class="art" aria-hidden="true"><i></i><i></i><i></i></div>
- <form method="post" autocomplete="off">
+ <a class="drawing-link" href="${locale === "en" ? "/?lang=en" : "/"}">← NeonNest</a>
+ <form method="post" action="/" autocomplete="off">
  ${result?.room ? "" : '<button type="submit" hidden name="action" value="join"></button>'}<header><span>${t.preview}</span><button class="locale" lang="${other}" name="switchTo" value="${other}">${t.language}</button></header>
  <input type="hidden" name="lang" value="${locale}">${body}
  <a class="drawing-link" href="/play/${locale}">${localPlayLabels[locale].title} →</a>
@@ -99,10 +101,15 @@ export async function startPreview(port = 0) {
         if (!js) return res.writeHead(404).end();
         return res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }).end(js);
       }
-      if (req.url === "/?lang=en")
-        return res
-          .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
-          .end(render(new URLSearchParams("lang=en")));
+      if (req.url === "/neonnest.png") {
+        return res.writeHead(200, { "Content-Type": "image/png" }).end(logo);
+      }
+      if (req.url === "/" || req.url === "/?lang=en") {
+        res.setHeader("Content-Security-Policy",
+          "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
+        return res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
+          .end(home(req.url === "/" ? "sv" : "en"));
+      }
     }
     if (req.url !== "/" || !["GET", "POST"].includes(req.method ?? "")) return res.writeHead(404).end();
     try {
@@ -129,4 +136,5 @@ export async function startPreview(port = 0) {
   if (!address || typeof address === "string") throw new Error("notListening");
   return { server, url: `http://127.0.0.1:${address.port}/` };
 }
+const logo = readFileSync(new URL("neonnest.png", import.meta.url));
 if (import.meta.main) console.log((await startPreview(4173)).url);

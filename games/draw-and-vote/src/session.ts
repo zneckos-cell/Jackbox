@@ -42,8 +42,13 @@ export type DrawVoteSession = {
   seed: string;
   galleryPage: number;
   galleryQuery?: GalleryQuery;
+  galleryViews?: Record<string, GalleryQuery>;
   creatorNames?: Record<string, string>;
+  readyForNext?: PlayerId[];
 };
+
+const VOTING_MS = 10_000;
+const PRESENTATION_MS = 15_000;
 
 export type DrawVoteHost = {
   roomId: RoomId;
@@ -89,7 +94,7 @@ export function createDrawVotePlugin(host: DrawVoteHost) {
   // The host must authenticate current room membership before supplying ViewerContext.
   function member(state: Readonly<DrawVoteSession>, viewer: ViewerContext) {
     return viewer.roomId === host.roomId && viewer.sessionId === host.sessionId &&
-      (viewer.role === "active" ? state.order.includes(viewer.playerId) : state.settings.spectatorsEnabled);
+      (viewer.role === "active" ? state.order.includes(viewer.playerId) : state.settings.spectatorsEnabled || state.order.includes(viewer.playerId));
   }
   function initialState(config: GameSettings, participants: readonly PlayerSummary[], seed: string): DrawVoteSession {
     const settings = Settings.parse(config);
@@ -142,11 +147,11 @@ export function createDrawVotePlugin(host: DrawVoteHost) {
     // Only confirmed submissions are eligible. Never read a live drawing at the deadline.
     const finals = state.finals;
     if (!finals.length && state.prompt !== null) {
-      const target = { phaseKey: "roundResults", durationMs: null } as const;
+      const target = { phaseKey: "roundResults", durationMs: PRESENTATION_MS } as const;
       const change = due ? advanceDuePhase(state.phase, state.phase.phaseRevision, target, clock)
         : advancePhase(state.phase, state.phase.phaseRevision, target, clock);
       return change.changed ? { ...state, phase: change.state, version: state.version + 1,
-        completedRounds: [...state.completedRounds, {
+        readyForNext: [], completedRounds: [...state.completedRounds, {
           roundIndex: state.roundIndex, chooserId: chooserForRound(state.order, state.roundIndex),
           prompt: state.prompt, assignments: state.assignments, finals: [], votes: state.votes, reactions: state.reactions,
         }] } : null;
@@ -154,7 +159,7 @@ export function createDrawVotePlugin(host: DrawVoteHost) {
     if (!finals.length || new Set(finals.map((f) => f.presentationId)).size !== finals.length) return null;
     const previousPresentations = new Set(state.completedRounds.flatMap((round) => round.finals.map((f) => f.presentationId)));
     if (finals.some((f) => previousPresentations.has(f.presentationId))) return null;
-    const target = { phaseKey: "voting", durationMs: null } as const;
+    const target = { phaseKey: "voting", durationMs: VOTING_MS } as const;
     const change = due ? advanceDuePhase(state.phase, state.phase.phaseRevision, target, clock)
       : advancePhase(state.phase, state.phase.phaseRevision, target, clock);
     if (state.settings.anonymous && finals.some((f) => state.assignments.some((a) => a.drawingId === f.presentationId)))
@@ -175,19 +180,19 @@ export function createDrawVotePlugin(host: DrawVoteHost) {
     };
   }
 
-  function advancePresentation(state: Readonly<DrawVoteSession>, clock: Clock): DrawVoteSession | null {
+  function advancePresentation(state: Readonly<DrawVoteSession>, clock: Clock, due = false): DrawVoteSession | null {
     const key = state.phase.phaseKey;
     if (key === "draw") return beginVoting(state, clock, false);
+    const transition = (phaseKey: PhaseState["phaseKey"], durationMs: number | null) => due
+      ? advanceDuePhase(state.phase, state.phase.phaseRevision, { phaseKey, durationMs }, clock)
+      : advancePhase(state.phase, state.phase.phaseRevision, { phaseKey, durationMs }, clock);
     if (key === "finalResults" || key === "awards") {
-      const change = advancePhase(state.phase, state.phase.phaseRevision, {
-        phaseKey: key === "finalResults" ? "awards" : "gallery", durationMs: null,
-      }, clock);
+      const change = transition(key === "finalResults" ? "awards" : "gallery", key === "finalResults" ? PRESENTATION_MS : null);
       return change.changed ? { ...state, phase: change.state, version: state.version + 1 } : null;
     }
     if (key === "voting" || key === "reveal") {
-      const nextKey = key === "voting" ? "reveal" :
-        state.imageIndex + 1 < state.finals.length ? "voting" : "roundResults";
-      const change = advancePhase(state.phase, state.phase.phaseRevision, { phaseKey: nextKey, durationMs: null }, clock);
+      const nextKey = state.imageIndex + 1 < state.finals.length ? "voting" : "roundResults";
+      const change = transition(nextKey, nextKey === "voting" ? VOTING_MS : PRESENTATION_MS);
       if (!change.changed) return null;
       const complete = nextKey === "roundResults";
       if (complete && state.prompt === null) return null;
@@ -197,22 +202,34 @@ export function createDrawVotePlugin(host: DrawVoteHost) {
         votes: state.votes, reactions: state.reactions,
       }] : state.completedRounds;
       return { ...state, phase: change.state, completedRounds, version: state.version + 1,
-        imageIndex: key === "reveal" && nextKey === "voting" ? state.imageIndex + 1 : state.imageIndex };
+        readyForNext: [], imageIndex: nextKey === "voting" ? state.imageIndex + 1 : state.imageIndex };
     }
     if (key !== "roundResults") return null;
     const policy = state.settings.roundsPolicy;
     const limit = policy === "rotation" ? state.order.length : policy === "open" ? null : policy;
     const nextIndex = state.roundIndex + 1;
     if (limit !== null && nextIndex >= limit) {
-      const change = advancePhase(state.phase, state.phase.phaseRevision, { phaseKey: "finalResults", durationMs: null }, clock);
+      const change = transition("finalResults", PRESENTATION_MS);
       return change.changed ? { ...state, phase: change.state, version: state.version + 1 } : null;
     }
     const choices = selectPromptChoices(host.catalog, state.settings, state.usedIds, randomFor(`${state.seed}:round:${nextIndex}`));
     if (choices.kind !== "choices") return null;
-    const change = advancePhase(state.phase, state.phase.phaseRevision, { phaseKey: "promptSelect", durationMs: 30000 }, clock);
+    const change = transition("promptSelect", 30000);
     if (!change.changed) return null;
     return { ...state, phase: change.state, version: state.version + 1, roundIndex: nextIndex,
-      options: choices.options, prompt: null, assignments: [], finals: [], votes: [], reactions: [], imageIndex: 0 };
+      options: choices.options, prompt: null, assignments: [], finals: [], votes: [], reactions: [], imageIndex: 0, readyForNext: [] };
+  }
+
+  function finishBallot(state: DrawVoteSession, clock: Clock): DrawVoteSession {
+    const recorded = { ...state, version: state.version + 1 };
+    if (state.phase.phaseKey !== "voting") return recorded;
+    const final = state.finals[state.imageIndex];
+    if (!final) return recorded;
+    const complete = state.order.filter((id) => id !== final.authorId).every((id) =>
+      state.votes.some((v) => v.drawingId === final.presentationId && v.voterPlayerId === id) &&
+      (!state.settings.reactionTypes.length || state.reactions.some((r) => r.active &&
+        r.drawingId === final.presentationId && r.voterPlayerId === id)));
+    return complete ? advancePresentation(state, clock) ?? recorded : recorded;
   }
 
   function validateCommand(state: Readonly<DrawVoteSession>, actor: ViewerContext, raw: CommandEnvelope, clock: Clock):
@@ -264,10 +281,7 @@ export function createDrawVotePlugin(host: DrawVoteHost) {
       const vote = confirmVote(context, command.payload.rating, state.votes, time);
       if (!vote.ok) return { ok: false, code: vote.code === "alreadyVoted" ? "duplicateVote" : "denied" };
       const votes = [...state.votes, vote.value];
-      const complete = state.order.filter((id) => id !== context.drawing.authorId)
-        .every((id) => votes.some((v) => v.drawingId === context.drawing.id && v.voterPlayerId === id));
-      const change = complete ? advancePhase(state.phase, state.phase.phaseRevision, { phaseKey: "reveal", durationMs: null }, fixed) : null;
-      return accept({ ...state, ...(change?.changed ? { phase: change.state } : {}), votes, version: state.version + 1 });
+      return accept(finishBallot({ ...state, votes }, fixed));
     }
     if (command.kind === "toggleReaction" && context && command.payload.drawingId === context.drawing.id) {
       const reaction = toggleReaction(context, command.payload.type, state.reactions);
@@ -275,20 +289,29 @@ export function createDrawVotePlugin(host: DrawVoteHost) {
       const value = reaction.value;
       const reactions = state.reactions.filter((r) => !(r.drawingId === value.drawingId &&
         r.voterPlayerId === value.voterPlayerId && r.type === value.type));
-      return accept({ ...state, reactions: [...reactions, value], version: state.version + 1 });
+      return accept(finishBallot({ ...state, reactions: [...reactions, value] }, fixed));
+    }
+    if (command.kind === "presentationReady" && state.phase.phaseKey === "roundResults") {
+      if (actor.role !== "active" || !state.order.includes(actor.playerId)) return { ok: false, code: "denied" };
+      const previous = state.readyForNext ?? [];
+      if (previous.includes(actor.playerId)) return { ok: false, code: "conflict" };
+      const readyForNext = [...previous, actor.playerId];
+      const next = { ...state, readyForNext };
+      return accept(readyForNext.length === state.order.length ? advancePresentation(next, fixed) : { ...next, version: state.version + 1 });
     }
     if (command.kind === "advance" && admin) {
       return accept(advancePresentation(state, fixed));
     }
-    if (command.kind === "setGalleryPage" && admin && state.phase.phaseKey === "gallery") {
-      const pages = galleryPresentation(state, 0).pageCount;
+    if (command.kind === "setGalleryPage" && state.phase.phaseKey === "gallery") {
+      const current = state.galleryViews?.[actor.playerId] ?? state.galleryQuery ?? { ...galleryPresentation(state, 0).query };
+      const pages = galleryPresentation(state, 0, current).pageCount;
       if (command.payload.page >= pages) return { ok: false, code: "invalid" };
-      return accept({ ...state, galleryPage: command.payload.page, version: state.version + 1 });
+      return accept({ ...state, galleryViews: { ...state.galleryViews, [actor.playerId]: { ...current, page: command.payload.page } }, version: state.version + 1 });
     }
-    if (command.kind === "setGalleryQuery" && admin && state.phase.phaseKey === "gallery") {
+    if (command.kind === "setGalleryQuery" && state.phase.phaseKey === "gallery") {
       const query = command.payload.query;
       if (query.page >= galleryPresentation(state, 0, query).pageCount) return { ok: false, code: "invalid" };
-      return accept({ ...state, galleryQuery: query, galleryPage: query.page, version: state.version + 1 });
+      return accept({ ...state, galleryViews: { ...state.galleryViews, [actor.playerId]: query }, version: state.version + 1 });
     }
     if (command.kind === "finishSession" && admin && state.settings.roundsPolicy === "open" && state.phase.phaseKey === "roundResults") {
       const change = advancePhase(state.phase, state.phase.phaseRevision, { phaseKey: "finalResults", durationMs: null }, fixed);
@@ -311,6 +334,8 @@ export function createDrawVotePlugin(host: DrawVoteHost) {
       return result.ok ? beginDraw(state, result, clock, true) ?? state : state;
     }
     if (state.phase.phaseKey === "draw") return beginVoting(state, clock, true) ?? state;
+    if (["voting", "reveal", "roundResults", "finalResults", "awards"].includes(state.phase.phaseKey))
+      return advancePresentation(state, clock, true) ?? state;
     return state;
   }
 
@@ -323,25 +348,33 @@ export function createDrawVotePlugin(host: DrawVoteHost) {
       viewer.role === "active" && viewer.permissions.includes("selectPrompt")
       ? { kind: "choosing", options: state.options } : { kind: "waiting", chooserId: chooserForRound(state.order, state.roundIndex) } };
     else if (key === "draw") phase = { phaseKey: key, prompt: state.prompt,
-      drawingId: viewer.role === "active" ? state.assignments.find((a) => a.authorId === viewer.playerId)?.drawingId ?? null : null };
+      drawingId: viewer.role === "active" ? state.assignments.find((a) => a.authorId === viewer.playerId &&
+        !state.finals.some((f) => f.drawingId === a.drawingId))?.drawingId ?? null : null };
     else if ((key === "voting" || key === "reveal") && final) {
       const image = { drawingId: final.presentationId, imageRef: final.imageRef, prompt: state.prompt };
       const votes = state.votes.filter((v) => v.drawingId === final.presentationId);
-      phase = key === "voting" ? { phaseKey: key, ...image, canVote: member(state, viewer) && viewer.permissions.includes("vote") &&
+      const reactions = state.settings.reactionTypes.map((type) => ({ type, count: state.reactions.filter((r) =>
+        r.active && r.drawingId === final.presentationId && r.type === type).length }));
+      const ownReactions = state.reactions.filter((r) => r.active && r.drawingId === final.presentationId &&
+        r.voterPlayerId === viewer.playerId).map((r) => r.type);
+      const canReact = viewer.permissions.includes("react") && viewer.playerId !== final.authorId && !state.phase.clock.paused;
+      phase = key === "voting" ? { phaseKey: key, ...image, reactions, ownReactions, canReact,
+        canVote: member(state, viewer) && viewer.permissions.includes("vote") &&
         final.authorId !== viewer.playerId && (viewer.role !== "spectator" ||
           (state.settings.spectatorsEnabled && state.settings.spectatorsCanVote)) &&
         !votes.some((v) => v.voterPlayerId === viewer.playerId) && !state.phase.clock.paused }
         : { phaseKey: key, ...image, authorId: final.authorId,
           score: { sum: votes.reduce((sum, v) => sum + v.rating, 0), count: votes.length },
-          reactions: state.settings.reactionTypes.map((type) => ({ type, count: state.reactions.filter((r) =>
-            r.active && r.drawingId === final.presentationId && r.type === type).length })),
-          ownReactions: state.reactions.filter((r) => r.active && r.drawingId === final.presentationId &&
-            r.voterPlayerId === viewer.playerId).map((r) => r.type),
-          canReact: viewer.permissions.includes("react") && viewer.playerId !== final.authorId && !state.phase.clock.paused };
-    } else if (key === "roundResults") phase = { phaseKey: key, presentation: roundPresentation(state) };
+          reactions, ownReactions, canReact };
+    } else if (key === "roundResults") phase = { phaseKey: key, presentation: roundPresentation(state),
+      ready: { canReady: viewer.role === "active" && state.order.includes(viewer.playerId) && !state.phase.clock.paused,
+        ownReady: (state.readyForNext ?? []).includes(viewer.playerId), count: (state.readyForNext ?? []).length, total: state.order.length } };
     else if (key === "finalResults") phase = { phaseKey: key, presentation: finalPresentation(state) };
     else if (key === "awards") phase = { phaseKey: key, presentation: awardPresentation(state) };
-    else if (key === "gallery") phase = { phaseKey: key, presentation: galleryPresentation(state, state.galleryPage) };
+    else if (key === "gallery") {
+      const query = state.galleryViews?.[viewer.playerId] ?? state.galleryQuery;
+      phase = { phaseKey: key, presentation: galleryPresentation(state, query?.page ?? state.galleryPage, query) };
+    }
     else throw Error("unsupportedPhase");
     return GameView.parse({
       schemaVersion: 1, roomId: host.roomId, sessionId: host.sessionId, gameKey: "draw-and-vote",

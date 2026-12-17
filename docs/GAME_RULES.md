@@ -1,5 +1,15 @@
 # Spelregler
 
+## Blind ritstafett · BESLUTAT
+
+Alla aktiva väljer samtidigt ett eget hemligt motiv bland tre slumpade förslag eller skriver ett eget när värden tillåter det. Vid timeout väljer servern ett giltigt motiv. Ingen annan får se motivet före slutpresentationen.
+
+Alla börjar samtidigt på varsin tom rityta med sitt motiv. Varje ritomgång är normalt 180 sekunder. Efter bekräftad inlämning låses bidraget. När alla lämnat in eller tiden gått ut fryser servern senast giltiga sparade versioner och roterar teckningarna samtidigt. En stabil cirkulär ordning bestäms vid start. Med N spelare finns N teckningar och N ritomgångar. Varje spelare bidrar exakt en gång till varje teckning.
+
+Från andra omgången får spelaren enbart sin tilldelade bild och tolkar den fritt. Inga beskrivningar eller gissningar skrivs. Tidigare namn, motiv och framtida tilldelningar visas först vid avslöjandet. Tidigare bidrag ligger som standard låsta. Värden kan tillåta redigering enligt stafettens inställning. Ångra, rensa och sudda följer lagrens behörighet.
+
+Slutpresentationen visar en kedja i taget med ursprungsmotiv, väljare, bidrag i ordning och slutbild. Värden kan pausa, gå framåt, bakåt och visa igen. Därefter finns alla slutbilder i galleriet. Frivilliga reaktioner, slutomröstning och nedladdning följer befintliga regler. Ingen individuell poäng eller omröstning mellan ritomgångarna ingår.
+
 **Beslutat 2026-12-15.** Utebliven teckning ger noll poäng. Utebliven röst skapar ingen röst och ger inga poäng. Endast bekräftade inlämningar fryses vid sluttiden. I öppet läge avslutar värden från omgångsresultatet. Se [ADR 0032](decisions/0032-session-results.md).
 
 ## Gemensam plattform
@@ -12,9 +22,9 @@ Host väljer spel, inställningar, motivspråk, privat rum. En aktiv spelarlista
 2. Välj startspelare slumpmässigt och dokumentera turordning; rotera rättvist.
 3. Motivval: tre färdiga unika alternativ (väljs med kategorier/locale/used-id), plus fjärde "Skriv eget motiv". T.ex. Jesus åker skridskor vid Niagarafallet. Max 200 tecken som förslag, trim, textvalidering, rendera som text. Inga HTML/script. Bekräfta. Förslag: en omslumpning av tre alternativ, ingen tidigare vald prompt upprepas i sessionen. Timer 30 s, gärna en engångsförlängning för eget motiv (t.ex. +30 s). Vid uteblivet val väljer servern slumpmässigt ett giltigt färdigt alternativ. Egna motiv som inte följer rumston får host avvisa/ersätta; ingen dold censurlista utlovas. Barnvänligt som standard, vuxenhumor kräver avsiktlig inställning.
 4. Alla aktiva ritar samma motiv. Visa motiv och auktoritativ nedräkning, normalt 3 min. Ingen får se andra aktiva bilder. Klar-knapp tidig inlämning, låser bilden efter bekräftelse. Servern går vidare om alla färdiga och inställning på, annars vid deadline; host kan pausa/avsluta tidigt. Autospara final från senast giltiga och mottagna revision/snapshot (best-effort för offline). Bara en final per deltagare/runda.
-5. Bildvisning i förväxlad ordning servern valt. En bild i taget stor eller helskärm, motiv synligt, anonym konstnär före röstning. Dölj metadata och förutsägbara filvägar som avslöjar konstnär. Författarens egen röst spärras på servern. Röst 1–10, bekräfta. FÖRSLAG: preliminärt val justerbart före bekräftelse, en slutröst per behörig person. Aktiva som kan rösta räknas i vänteläge, ägaren gör inte det. Åskådare kan rösta frivilligt om inställt, blockerar inte. Röstning avslutas när obligatoriska röster är mottagna eller host stänger; host får inte ändra röster.
-6. Avslöjande: visa konstnär, genomsnittsbetyg (en decimal med rätt locale), antal giltiga röster och reaktionsknappar. Inget automatiskt stressmoment efter avslöjandet. Host klickar Nästa efter skratt/reaktioner.
-7. Vid sista bilden: resultattavla efter omgången; nästa väljare eller avslut. Förslag att host klickar vidare från tavlan.
+5. Efter bekräftat motivval öppnas ritverktyget automatiskt för alla tilldelade ritare. Bilder visas sedan i serverns blandade ordning, en i taget med motivet synligt och konstnären anonym. Dölj metadata och förutsägbara filvägar som avslöjar konstnär. Författarens egen röst spärras på servern. Röst 1–10 och reaktioner finns i samma moment. Momentet räknar ner från 10 sekunder och går vidare vid noll eller så snart alla röstberättigade aktiva har röstat och reagerat. Åskådare blockerar inte. Om inga reaktioner är aktiverade räcker rösterna.
+6. Efter sista bilden visas omgångsresultatet med konstnärer och betyg i 15 sekunder. Aktiva kan klicka Redo för att gå vidare tidigare. När alla aktiva är redo går spelet vidare automatiskt. Värden behöver inte klicka vidare.
+7. Därefter får nästa väljare välja motiv eller så avslutas sessionen enligt rundantalet.
 8. Efter sessionen: totalvinnare, prisutdelning en utmärkelse i taget (host Nästa), galleri. Möjlighet spela igen eller byt spel med samma rum.
 
 ## Betyg och utmärkelser
@@ -34,7 +44,7 @@ Vid lika reaktionsantal kan flera bilder dela pris. Samma bild kan vinna flera p
 | 🧠 | Mest kreativa |
 | ⭐ (beräknad, ej extra röst) | Kvällens mästerverk, högsta genomsnitt |
 
-Reaktioner: flera olika tillåtna, max 1 av varje typ per bild/person, toggle fram till nästa bild, endast under avslöjande, inga egna. Åskådare valfria enligt settings. Servern räknar distinkta personer och uppdaterar realtid. Fryser när host går vidare. Personliga föreslagna priser över sessionen: Konstnären (penslar), Komikern (skratt), Folkets favorit (hjärtan), Kaosmakaren (katastrof), Den kreativa (hjärna), Allroundtalangen (bredd i typer; besluta exakt tie-break). Visa antal och delad vinst.
+Reaktioner: flera olika tillåtna, max 1 av varje typ per bild/person, ändringsbara under röstningen fram till nästa bild, inga egna. Åskådare valfria enligt settings. Servern räknar distinkta personer och fryser vid fasbyte. Personliga föreslagna priser över sessionen: Konstnären (penslar), Komikern (skratt), Folkets favorit (hjärtan), Kaosmakaren (katastrof), Den kreativa (hjärna), Allroundtalangen (bredd i typer; besluta exakt tie-break). Visa antal och delad vinst.
 Galleri med alla finalbilder (5 × 5 = 25 vid fem fulldeltagande spelare), sortera/filter betyg, reaktion, skapare, motiv, visa enskilda, PNG och ZIP av sessionen. Spara bara åtkomstskyddad data; innehåll i privata rum delas inte offentligt. Sessionens vinnare visas tillsammans med kategorivinnarnas teckningar, konstnär och reaktionsantal.
 
 ## Motivdatabas

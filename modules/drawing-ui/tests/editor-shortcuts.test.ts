@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bindEditorShortcuts, type ShortcutTool } from "../src/editor-shortcuts.ts";
+import { bindEditorShortcuts, paintShortcutKeys, paintShortcutTitle, type ShortcutTool } from "../src/editor-shortcuts.ts";
 
 type TestKey = Partial<KeyboardEvent> & { key: string; target?: EventTarget | null; prevented?: boolean };
 
@@ -25,6 +25,21 @@ function targetStub() {
     },
   };
 }
+
+test("Paint tooltips and actions use the same keyboard shortcuts", () => {
+  const keyboard = targetStub();
+  const actions: string[] = [];
+  const controller = bindEditorShortcuts({ target: keyboard.target, selectTool: (tool) => actions.push(tool),
+    action: (action) => actions.push(action), undo() {}, redo() {} });
+  for (const [name, key] of Object.entries(paintShortcutKeys)) {
+    assert.equal(paintShortcutTitle(name, name as keyof typeof paintShortcutKeys), `${name} (${key})`);
+    assert.equal(keyboard.dispatch({ key }).prevented, true);
+    assert.equal(actions.at(-1), name);
+  }
+  assert.equal(keyboard.dispatch({ key: "z", ctrlKey: true }).prevented, true);
+  assert.equal(keyboard.dispatch({ key: "F7", repeat: true }).prevented, undefined);
+  controller.destroy();
+});
 
 test("D01 editor shortcuts select each documented drawing tool", () => {
   const keyboard = targetStub();

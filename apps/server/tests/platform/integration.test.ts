@@ -86,10 +86,11 @@ test("platform persists a private drawing game through voting", async () => {
     assert.ok(ref);
     await assert.rejects(platform.drawings.image(host, ref), ServerDenied);
     const expire = async () => {
-      await db.query(`UPDATE jb_sessions SET state=jsonb_set(jsonb_set(state,'{clock,deadlineMs}','0'),
-        '{data,platform,game,phase,clock,deadlineMs}','0') WHERE id=$1`, [sessionId]);
-      await db.query("UPDATE jb_deadlines SET due_at_ms=0 WHERE session_id=$1 AND phase_revision=$2",
-        [sessionId, (await view(host)).phaseRevision]);
+      const due = Date.now() - 1;
+      await db.query(`UPDATE jb_sessions SET state=jsonb_set(jsonb_set(state,'{clock,deadlineMs}',to_jsonb($2::bigint)),
+        '{data,platform,game,phase,clock,deadlineMs}',to_jsonb($2::bigint)) WHERE id=$1`, [sessionId, due]);
+      await db.query("UPDATE jb_deadlines SET due_at_ms=$3 WHERE session_id=$1 AND phase_revision=$2",
+        [sessionId, (await view(host)).phaseRevision, due]);
       const job = await sessions.claim();
       assert.ok(job);
       assert.equal(await sessions.runJob(job, platform.expire), true);
@@ -108,5 +109,40 @@ test("platform persists a private drawing game through voting", async () => {
     await assert.rejects(platform.drawings.image(stranger, voterView.phase.imageRef), ServerDenied);
     await gameCommand(voter, "vote", { drawingId: voterView.phase.drawingId, rating: 8 });
     await assert.rejects(gameCommand(voter, "vote", { drawingId: voterView.phase.drawingId, rating: 9 }));
+  } finally { await db.close(); }
+});
+
+test("members can leave and host ownership transfers in lobby and active rooms", async () => {
+  const db = new PGlite();
+  const query = async (sql: string, args?: unknown[]) => {
+    if (sql.includes("CREATE TABLE")) { await db.exec(sql); return { rows: [] }; }
+    return db.query(sql, args);
+  };
+  const pool = { query, connect: async () => ({ query, release() {} }) } as unknown as Pool;
+  const sessions = new SessionRepository(pool);
+  const platform = createPlatform(pool, sessions, new RoomRepository(pool, sessions));
+  const command = (fields: object) => CommandEnvelope.parse({ schemaVersion: 1, commandId: randomUUID(), ...fields });
+  try {
+    await sessions.migrate();
+    for (const active of [false, true]) for (const hostFirst of [false, true]) {
+      const host = randomUUID(), guest = randomUUID();
+      const created = await platform.handle(host, command({ kind: "createRoom", payload: { nickname: "Host", settings: roomFixture().settings } })) as { room: RoomSnapshot };
+      const roomId = created.room.roomId;
+      await platform.handle(guest, command({ kind: "join", payload: { code: created.room.code, nickname: "Guest" } }));
+      const room = async (subject: string) => await platform.view(subject, "room", roomId) as RoomSnapshot;
+      if (active) for (const kind of ["setReady", "confirmStart"]) for (const subject of [host, guest]) {
+        const current = await room(subject);
+        await platform.handle(subject, command({ kind, roomId, expectedLobbyRevision: current.lobbyRevision,
+          payload: kind === "setReady" ? { ready: true } : {} }));
+      }
+      const leaving = hostFirst ? host : guest, remaining = hostFirst ? guest : host;
+      await platform.handle(leaving, command({ kind: "leave", roomId, payload: {} }));
+      const after = await room(remaining);
+      assert.equal(after.players.length, 1);
+      assert.equal(after.players[0]?.playerId, after.hostPlayerId);
+      await assert.rejects(room(leaving), ServerDenied);
+      await platform.handle(remaining, command({ kind: "leave", roomId, payload: {} }));
+      await assert.rejects(room(remaining), ServerDenied);
+    }
   } finally { await db.close(); }
 });

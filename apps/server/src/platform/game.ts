@@ -3,7 +3,7 @@ import { subjectFromKey } from "../identity.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { createDrawVotePlugin, type DrawVoteSession } from "@jackbox/draw-and-vote/session";
 import { selectPromptChoices } from "@jackbox/draw-and-vote/prompts";
-import { createRelayPlugin, type RelayState } from "@jackbox/drawing-relay/plugin";
+import { createBlindRelayPlugin, createRelayPlugin, type BlindRelayState, type RelayState } from "@jackbox/drawing-relay/plugin";
 import {
   ChainId, DrawingId, type CommandEnvelope, type FrozenDrawingRef, type GameView, Prompt,
   type PlayerId, type RoomId, type SessionId, type Settings, ViewerContext,
@@ -12,9 +12,10 @@ import { StoredState, ServerConflict, ServerDenied } from "../repository.ts";
 import type { LobbyState } from "./lobby.ts";
 import { drawingLabel } from "./messages.ts";
 
-type GameState = DrawVoteSession | RelayState;
+type GameState = DrawVoteSession | RelayState | BlindRelayState;
 export type PlatformGame = {
   roomId: RoomId; sessionId: SessionId; lobby: LobbyState; seed: string;
+  archived?: boolean;
   gameKey: "draw-and-vote" | "drawing-relay"; game: GameState;
 };
 const sourceCatalog = new URL("../../catalog.json", import.meta.url);
@@ -27,6 +28,8 @@ const catalogCategories = new Set(catalog.flatMap((prompt) => prompt.categories)
 export function validGameCategories(settings: Settings): boolean {
   if (new Set(settings.categories).size !== settings.categories.length ||
     settings.categories.some((category) => !catalogCategories.has(category))) return false;
+  if (settings.gameKey === "drawing-relay" && settings.relaySettings?.mode === "blind")
+    return selectPromptChoices(catalog, { ...settings, gameKey: "draw-and-vote", relaySettings: undefined }, [], () => 0).kind === "choices";
   return settings.gameKey !== "draw-and-vote" || selectPromptChoices(catalog, settings, [], () => 0).kind === "choices";
 }
 
@@ -58,7 +61,7 @@ export function pack(data: PlatformGame): StoredState {
   });
 }
 function plugin(data: Pick<PlatformGame, "roomId" | "sessionId" | "seed" | "lobby">, now: number,
-  frozen: FrozenDrawingRef | null = null) {
+  frozen: FrozenDrawingRef | null = null, latest = new Map<DrawingId, FrozenDrawingRef>()) {
   const clock = { nowMs: () => now };
   const draw = createDrawVotePlugin({
     roomId: data.roomId, sessionId: data.sessionId, clock, catalog,
@@ -77,7 +80,27 @@ function plugin(data: Pick<PlatformGame, "roomId" | "sessionId" | "seed" | "lobb
       Extract<GameView["phase"], { phaseKey: "describe" }>["assignment"]>["previousImageRef"],
     publicDrawLabel: drawingLabel(data.lobby.room.settings.locale),
   });
-  return { draw, relay, clock };
+  const blind = createBlindRelayPlugin({
+    roomId: data.roomId, sessionId: data.sessionId, clock,
+    chainIds: (_seed, count) => Array.from({ length: count }, (_, i) => ChainId.parse(privateId(data.seed, `chain:${i}`))),
+    drawingFor: (chain, step) => relayDrawId(data.seed, chain, step),
+    frozenDrawing: (id, revision) => frozen?.drawingId === id && frozen.revision === revision ? frozen : null,
+    latestDrawing: (id) => latest.get(id) ?? null,
+    presentationFor: (ref) => ref.finalImageRef as unknown as NonNullable<
+      Extract<GameView["phase"], { phaseKey: "describe" }>["assignment"]>["previousImageRef"],
+    selectOptions: (player) => {
+      let counter = 0;
+      const random = () => {
+        const bytes = createHash("sha256").update(data.seed).update(player).update(String(counter++)).digest();
+        return bytes.readUInt32BE(0) / 4294967296;
+      };
+      const result = selectPromptChoices(catalog, { ...data.lobby.room.settings, gameKey: "draw-and-vote", relaySettings: undefined }, [], random);
+      if (result.kind !== "choices") throw Error("insufficientPrompts");
+      return result.options;
+    },
+    publicDrawLabel: drawingLabel(data.lobby.room.settings.locale),
+  });
+  return { draw, relay, blind, clock };
 }
 export function startGame(lobby: LobbyState, sessionId: SessionId, now: number): PlatformGame {
   if (!validGameCategories(lobby.room.settings)) throw new ServerConflict("invalidCategories");
@@ -86,17 +109,21 @@ export function startGame(lobby: LobbyState, sessionId: SessionId, now: number):
   const gameKey = lobby.room.settings.gameKey;
   const game = gameKey === "draw-and-vote"
     ? plugins.draw.initialState(lobby.room.settings, lobby.room.players, base.seed)
-    : plugins.relay.initialState(lobby.room.settings, lobby.room.players, base.seed);
+    : lobby.room.settings.relaySettings?.mode === "blind"
+      ? plugins.blind.initialState(lobby.room.settings, lobby.room.players, base.seed)
+      : plugins.relay.initialState(lobby.room.settings, lobby.room.players, base.seed);
   return { ...base, lobby, gameKey, game };
 }
 export function viewerFor(data: PlatformGame, subject: string) {
   const member = data.lobby.members.find((m) => m.subject === subject);
   const player = data.lobby.room.players.find((p) => p.playerId === member?.playerId);
-  if (!player?.connected) throw new ServerDenied("denied");
+  if (!player || (!player.connected && !data.archived)) throw new ServerDenied("denied");
   const permissions: ViewerContext["permissions"] = [];
   const assignedDrawingIds: DrawingId[] = [];
-  if (player.isHost) permissions.push("admin");
-  if (player.role === "active") {
+  if (data.archived) {
+    permissions.push("watch");
+  } else if (player.role === "active") {
+    if (player.isHost) permissions.push("admin");
     if (data.gameKey === "draw-and-vote") {
       const state = data.game as DrawVoteSession;
       if (state.phase.phaseKey === "promptSelect") permissions.push("selectPrompt");
@@ -105,9 +132,19 @@ export function viewerFor(data: PlatformGame, subject: string) {
         const assignment = state.assignments.find((a) => a.authorId === player.playerId);
         if (assignment) assignedDrawingIds.push(assignment.drawingId);
       }
+    } else if (data.lobby.room.settings.relaySettings?.mode === "blind") {
+      const state = data.game as BlindRelayState;
+      if (state.phase.phaseKey === "promptSelect") permissions.push("selectPrompt");
+      if (state.phase.phaseKey === "draw") {
+        permissions.push("draw");
+        const assignment = state.plan[state.step]?.find((a) => a.drawerId === player.playerId);
+        if (assignment && !state.entries.some((e) => e.chainId === assignment.chainId && e.step === state.step))
+          assignedDrawingIds.push(relayDrawId(data.seed, assignment.chainId, state.step));
+      }
     } else {
       const state = data.game as RelayState;
-      if (state.phase.phaseKey === "describe") permissions.push("describe");
+      if (state.phase.phaseKey === "describe" && state.plan[state.step]?.some((a) => a.describerId === player.playerId))
+        permissions.push("describe");
       if (state.phase.phaseKey === "draw") {
         permissions.push("draw");
         const assignment = state.plan[state.step]?.find((a) => a.drawerId === player.playerId);
@@ -115,10 +152,13 @@ export function viewerFor(data: PlatformGame, subject: string) {
           assignedDrawingIds.push(relayDrawId(data.seed, assignment.chainId, state.step));
       }
     }
-    permissions.push("vote", "react");
+    if (data.gameKey === "draw-and-vote" || data.lobby.room.settings.relaySettings?.mode === "blind") permissions.push("vote");
+    permissions.push("react");
   } else {
-    if (data.lobby.room.settings.spectatorsEnabled) permissions.push("watch");
-    if (data.lobby.room.settings.spectatorsCanVote) permissions.push("vote");
+    if (player.isHost) permissions.push("admin");
+    if (data.lobby.room.settings.spectatorsEnabled || player.afk) permissions.push("watch");
+    if ((data.gameKey === "draw-and-vote" || data.lobby.room.settings.relaySettings?.mode === "blind") &&
+      data.lobby.room.settings.spectatorsCanVote) permissions.push("vote");
     permissions.push("react");
   }
   return ViewerContext.parse({
@@ -132,7 +172,9 @@ export function projectGame(data: PlatformGame, subject: string, now: number) {
   const p = plugin(data, now);
   return data.gameKey === "draw-and-vote"
     ? p.draw.projectView(data.game as DrawVoteSession, viewer)
-    : p.relay.projectView(data.game as RelayState, viewer);
+    : data.lobby.room.settings.relaySettings?.mode === "blind"
+      ? p.blind.projectView(data.game as BlindRelayState, viewer)
+      : p.relay.projectView(data.game as RelayState, viewer);
 }
 export function changeGame(data: PlatformGame, subject: string, command: CommandEnvelope, now: number,
   frozen: FrozenDrawingRef | null) {
@@ -145,17 +187,25 @@ export function changeGame(data: PlatformGame, subject: string, command: Command
     if (!result.ok) return result;
     return { ok: true as const, data: { ...data, game: p.draw.reduce(state, result.command) } };
   }
+  if (data.lobby.room.settings.relaySettings?.mode === "blind") {
+    const state = data.game as BlindRelayState;
+    const result = p.blind.validateCommand(state, viewer, command, p.clock);
+    if (!result.ok) return result;
+    return { ok: true as const, data: { ...data, game: p.blind.reduce(state, result.command) } };
+  }
   const state = data.game as RelayState;
   const result = p.relay.validateCommand(state, viewer, command, p.clock);
   if (!result.ok) return result;
   return { ok: true as const, data: { ...data, game: p.relay.reduce(state, result.command) } };
 }
-export function expireGame(stored: StoredState, now: number) {
+export function expireGame(stored: StoredState, now: number, latest = new Map<DrawingId, FrozenDrawingRef>()) {
   const data = unpack(stored);
-  const p = plugin(data, now);
+  const p = plugin(data, now, null, latest);
   const game = data.gameKey === "draw-and-vote"
     ? p.draw.handleDeadline(data.game as DrawVoteSession, stored.phaseRevision, p.clock)
-    : p.relay.handleDeadline(data.game as RelayState, stored.phaseRevision, p.clock);
+    : data.lobby.room.settings.relaySettings?.mode === "blind"
+      ? p.blind.handleDeadline(data.game as BlindRelayState, stored.phaseRevision, p.clock)
+      : p.relay.handleDeadline(data.game as RelayState, stored.phaseRevision, p.clock);
   if (game.phase.phaseRevision === stored.phaseRevision) return null;
   const state = pack({ ...data, game });
   return { state, event: { kind: "phaseChanged" }, result: null };

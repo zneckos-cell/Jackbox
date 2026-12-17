@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { inflateSync } from "node:zlib";
 import { PGlite } from "@electric-sql/pglite";
 import { ViewerContext } from "@jackbox/types";
-import { DrawingDocument, LayerId } from "@jackbox/types/drawing";
+import { DRAWING_ENGINE_VERSION, DrawingDocument, LayerId } from "@jackbox/types/drawing";
 import type { PoolClient } from "pg";
 import { DrawingStore, type DrawingAccess } from "../../src/platform/drawings.ts";
 import { ServerConflict, ServerDenied } from "../../src/repository.ts";
@@ -34,7 +35,8 @@ test("trusted drawing journal enforces ownership, layers, deadlines and immutabl
   try {
     await db.exec("CREATE TABLE jb_sessions(id text PRIMARY KEY)");
     await db.query("INSERT INTO jb_sessions(id) VALUES($1)", [sessionId]);
-    await db.exec(await readFile(new URL("../../../schema-drawings.sql", import.meta.url), "utf8"));
+    const schema = new URL("../../schema-drawings.sql", import.meta.url);
+    await db.exec(await readFile(existsSync(schema) ? schema : new URL("../../../schema-drawings.sql", import.meta.url), "utf8"));
     const store = new DrawingStore(client);
     await store.create(access, initial);
     await assert.rejects(store.append({ ...access, writableLayers: [] }, [operation]), ServerDenied);
@@ -57,6 +59,26 @@ test("trusted drawing journal enforces ownership, layers, deadlines and immutabl
     const rgba = inflateSync(png.subarray(idat + 4, idat + 4 + length));
     assert.equal(rgba.length, 8 * (8 * 4 + 1));
     assert.deepEqual([...rgba.subarray(1, 5)], [255, 0, 0, 255]);
+    const selectionDrawing = DrawingDocument.parse({ ...initial, drawingId: id(), engineVersion: DRAWING_ENGINE_VERSION });
+    const selectionAccess: DrawingAccess = { ...access, drawingId: selectionDrawing.drawingId,
+      viewer: { ...viewer, assignedDrawingIds: [selectionDrawing.drawingId] } };
+    await store.create(selectionAccess, selectionDrawing);
+    const copiedLayer = LayerId.parse(id());
+    const copyId = id();
+    const corner = { x: 0, y: 0, pressure: 1 };
+    const copy = { formatVersion: 1, drawingId: selectionDrawing.drawingId, opId: copyId, baseRevision: 0,
+      kind: "selectionTransform", payload: { layerId, from: corner, to: { ...corner, x: 1, y: 1 },
+        degrees: 90, translation: { x: 0, y: 0 }, mode: "copy", newLayerId: copiedLayer, name: "Copy" } };
+    await assert.rejects(store.append({ ...selectionAccess, writableLayers: [] }, [copy]), ServerDenied);
+    await assert.rejects(store.append(selectionAccess, [{ ...copy, payload: { ...copy.payload, newLayerId: layerId } }]), ServerConflict);
+    let selectionRevision = await store.append(selectionAccess, [copy]);
+    const historyOp = (kind: string, baseRevision: number) => ({ formatVersion: 1, drawingId: selectionDrawing.drawingId,
+      opId: id(), baseRevision, kind, payload: { targetOpId: copyId } });
+    await assert.rejects(store.append(selectionAccess, [historyOp("undo", selectionRevision)]), ServerDenied);
+    selectionRevision = await store.append({ ...selectionAccess, writableLayers: [...selectionAccess.writableLayers, copiedLayer] }, [
+      historyOp("undo", selectionRevision), historyOp("redo", selectionRevision + 1),
+    ]);
+    assert.equal(selectionRevision, 3);
     const nextDrawing = id();
     const nextLayer = LayerId.parse(id());
     const nextViewer = ViewerContext.parse({ ...viewer, playerId: id(), assignedDrawingIds: [nextDrawing], phaseRevision: 2 });
@@ -159,5 +181,73 @@ test("trusted drawing journal enforces ownership, layers, deadlines and immutabl
     assert.ok(records[0]);
     assert.deepEqual(Buffer.from(records[0].png), Buffer.from(predecessorPng));
     assert.ok(Object.values(records[0].layer_owners).some((owners) => Array.isArray(owners) && owners.length > 1));
+    // An editable relay also has to continue past the ten-layer limit.
+    let editablePredecessor = frozen;
+    for (let step = 1; step < 12; step++) {
+      const drawingId = id();
+      const layerId = LayerId.parse(id());
+      const actor = ViewerContext.parse({ ...viewer, playerId: id(), assignedDrawingIds: [drawingId], phaseRevision: step + 1 });
+      const editable = { ...access, viewer: actor, drawingId: actor.assignedDrawingIds[0] ?? initial.drawingId,
+        phaseRevision: step + 1, writableLayers: [layerId] };
+      const continuation = await store.createFromFrozen(editable, editablePredecessor, {
+        lockPrevious: false, newLayerId: layerId, layerName: "Next",
+      });
+      editablePredecessor = await store.freeze(editable, continuation.revision);
+    }
+    const editablePng = (await db.query<{ png: Uint8Array }>(
+      "SELECT png FROM jb_drawings WHERE drawing_id=$1", [editablePredecessor.drawingId],
+    )).rows[0]?.png;
+    assert.ok(editablePng);
+    assert.deepEqual(Buffer.from(editablePng), Buffer.from(png));
+    const complexId = id();
+    const complexLayers = Array.from({ length: 10 }, (_, index) => ({
+      id: id(), name: `Layer ${index}`, locked: false, visible: index !== 4,
+      opacity: 1, blendMode: "normal",
+    }));
+    const complex = DrawingDocument.parse({ ...initial, drawingId: complexId, orderedLayers: complexLayers });
+    const complexViewer = ViewerContext.parse({ ...viewer, assignedDrawingIds: [complexId] });
+    const complexAccess = { ...access, viewer: complexViewer, drawingId: complex.drawingId,
+      writableLayers: complex.orderedLayers.map((layer) => layer.id) };
+    await store.create(complexAccess, complex);
+    await assert.rejects(store.append(complexAccess, [{ formatVersion: 1, drawingId: complexId, opId: id(),
+      baseRevision: 0, kind: "layerFlatten", payload: { id: id(), name: "Flatten" } }]), ServerDenied);
+    const firstLayer = complex.orderedLayers[0];
+    assert.ok(firstLayer);
+    const complexMark = { formatVersion: 1, drawingId: complexId, opId: id(), baseRevision: 0, kind: "shape",
+      payload: { layerId: firstLayer.id, shape: "rectangle", start: { x: 0, y: 0, pressure: 1 },
+        end: { x: 1, y: 1, pressure: 1 }, color: "#ff0000ff", sizePx: 1, filled: true } };
+    const blendOperations = complex.orderedLayers.map((layer, index) => ({
+      formatVersion: 1, drawingId: complexId, opId: id(), baseRevision: index + 1,
+      kind: "layerBlend", payload: { layerId: layer.id, blendMode: "multiply" },
+    }));
+    const complexRevision = await store.append(complexAccess, [complexMark, ...blendOperations]);
+    const complexFrozen = await store.freeze(complexAccess, complexRevision);
+    const continuationId = id();
+    const continuationLayer = LayerId.parse(id());
+    const continuationViewer = ViewerContext.parse({ ...viewer, playerId: id(), assignedDrawingIds: [continuationId] });
+    const continuationAccess = { ...access, viewer: continuationViewer,
+      drawingId: continuationViewer.assignedDrawingIds[0] ?? initial.drawingId, writableLayers: [continuationLayer] };
+    const editableComplex = await store.createFromFrozen(continuationAccess, complexFrozen, {
+      lockPrevious: false, newLayerId: continuationLayer, layerName: "Next",
+    });
+    await store.freeze(continuationAccess, editableComplex.revision);
+    const lockedId = id();
+    const lockedLayer = LayerId.parse(id());
+    const lockedViewer = ViewerContext.parse({ ...continuationViewer, assignedDrawingIds: [lockedId] });
+    const lockedAccess = { ...continuationAccess, viewer: lockedViewer,
+      drawingId: lockedViewer.assignedDrawingIds[0] ?? initial.drawingId, writableLayers: [lockedLayer] };
+    const complexNext = await store.createFromFrozen(lockedAccess, complexFrozen, {
+      lockPrevious: true, newLayerId: lockedLayer, layerName: "Next",
+    });
+    assert.ok(complexNext.revision > 0);
+    const originalImage = (await db.query<{ png: Uint8Array }>(
+      "SELECT png FROM jb_drawings WHERE drawing_id=$1", [complexId],
+    )).rows[0]?.png;
+    await store.freeze(lockedAccess, complexNext.revision);
+    const nextImage = (await db.query<{ png: Uint8Array }>(
+      "SELECT png FROM jb_drawings WHERE drawing_id=$1", [lockedId],
+    )).rows[0]?.png;
+    assert.ok(originalImage && nextImage);
+    assert.deepEqual(Buffer.from(nextImage), Buffer.from(originalImage));
   } finally { await db.close(); }
 });

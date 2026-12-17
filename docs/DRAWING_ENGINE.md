@@ -1,5 +1,19 @@
 # Ritmotor och ritstudio
 
+## Verktygsrad och markering
+
+Ritytan visar en verktygsrad med former, åtta snabbfärger, egen färg och text i vald färg. Penna och pensel har storleks- och opacitetsreglage till vänster. Lagerknappen öppnar lagerpanelen till höger på breda skärmar. Varje lager har ett eget opacitetsreglage. På smala skärmar placeras panelen under bilden.
+
+Markera genom att dra en rektangel. Dra inuti den streckade konturen för att flytta urvalet, ange rotation och tillämpa ändringen. Urvalet kan också raderas eller kopieras och klistras in i ett nytt lager. Ändringar i bilden går att ångra. Urvalet avser det aktiva lagret och använder inga externa bilder.
+
+Det lokala urklippsvalet rensas när dokumentet ändras. Det kan klistras in flera gånger innan andra ändringar görs.
+
+Motorversion 0.16 stöder urvalsoperationer och intern inklistring. Äldre studioprojekt och överlämnade spelbilder uppgraderas när återspelning ger identiska pixlar. I annat fall behålls den äldre versionen. Lagerkopior ärver källans opacitet, blandning och lagerfilter. Servern kontrollerar behörigheten för källagret och ägarskapet för det skapade lagret.
+
+## Serverstyrd sammanfogning vid stafettens lagergräns
+
+Motorversion 0.15 kan återspela `layerFlatten` i en betrodd journal. Operationen bakar den synliga kompositen inklusive filter och blandning till ett normalt lager. Servern skapar operationen vid behov och avvisar den från klienter. Tidigare frysta journaler bevarar de ursprungliga lagren. Se [ADR 0041](decisions/0041-blind-relay.md).
+
 ## Syfte och modulgräns
 En fristående ritmotor utan beroende till React, spel, rum eller nätverk. drawing-ui presenterar samma dokument i enkelt eller avancerat läge. drawing-sync tar emot och skickar ritoperationer via ett definierat kontrakt. Motorn är gemensam för båda spelen och ritstudion. Testa som egen utvecklingsyta innan multiplayeranslutning. Motorn ska kunna köras lokalt utan server.
 
